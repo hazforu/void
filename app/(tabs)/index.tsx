@@ -271,10 +271,11 @@ const styles = StyleSheet.create({
   quickGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.md,
+    justifyContent: 'space-between',
+    rowGap: Spacing.md,
   },
   quickCard: {
-    width: '47.5%',
+    width: '48%',
     padding: Spacing.md,
     borderRadius: Radius.lg,
     borderWidth: 1,
