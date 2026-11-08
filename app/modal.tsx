@@ -28,7 +28,7 @@ export default function QuickAddModal() {
       bgColor: Palette.dustyRoseLight,
       onPress: () => {
         router.dismiss();
-        router.push('/notes/thought-dump');
+        router.push('/notes/thought-dump' as any);
       },
     },
     {
@@ -39,7 +39,7 @@ export default function QuickAddModal() {
       bgColor: Palette.sageGreenLight,
       onPress: () => {
         router.dismiss();
-        router.push('/journal');
+        router.push('/journal' as any);
       },
     },
     {
@@ -50,7 +50,7 @@ export default function QuickAddModal() {
       bgColor: Palette.softCream,
       onPress: () => {
         router.dismiss();
-        router.push('/tasks');
+        router.push('/tasks' as any);
       },
     },
     {
@@ -61,7 +61,7 @@ export default function QuickAddModal() {
       bgColor: '#F2EBF9',
       onPress: () => {
         router.dismiss();
-        router.push('/notes');
+        router.push('/notes' as any);
       },
     },
     {
@@ -72,7 +72,7 @@ export default function QuickAddModal() {
       bgColor: '#FFF8E8',
       onPress: () => {
         router.dismiss();
-        router.push('/create');
+        router.push('/create' as any);
       },
     },
   ];
