@@ -82,21 +82,9 @@ function RootLayoutNav() {
         }} 
       />
       <Stack.Screen 
-        name="garden/index" 
-        options={{ 
-          title: 'Bloom Garden',
-        }} 
-      />
-      <Stack.Screen 
         name="create/index" 
         options={{ 
           title: 'Creative Writing Studio',
-        }} 
-      />
-      <Stack.Screen 
-        name="discover/index" 
-        options={{ 
-          title: 'Awareness Library',
         }} 
       />
       <Stack.Screen 

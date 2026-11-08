@@ -1,37 +1,131 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { 
   StyleSheet, 
   ScrollView, 
   View, 
   Text, 
-  Pressable 
+  Pressable, 
+  Modal 
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import Svg, { Circle } from 'react-native-svg';
 import { 
-  Feather, 
+  Sun, 
+  Check, 
+  Calendar as CalendarIcon, 
+  ChevronRight, 
+  X, 
   Sparkles, 
-  BookOpen, 
+  BookHeart, 
   CheckCircle2, 
-  Sprout, 
-  Heart, 
-  ArrowRight,
-  Sun
+  Heart 
 } from 'lucide-react-native';
 
 import Colors, { Palette } from '@/constants/Colors';
 import { Typography, Spacing, Radius, Shadows } from '@/constants/Theme';
 import { useColorScheme } from '@/components/useColorScheme';
 
+type EmotionType = 'peaceful' | 'grateful' | 'gentle' | 'tired' | 'heavy' | 'anxious';
+
+interface DayBloom {
+  day: number;
+  weekday: string;
+  emotion?: EmotionType;
+  tasksCompleted?: number;
+  hasNote?: boolean;
+}
+
+const emotionConfig: Record<EmotionType, { label: string; color: string; desc: string }> = {
+  peaceful: { label: 'Peaceful', color: '#8A9A86', desc: 'Grounded and quiet' },
+  grateful: { label: 'Grateful', color: '#E2A96F', desc: 'Sunlit and appreciative' },
+  gentle: { label: 'Gentle', color: '#C89F9C', desc: 'Soft and kind to yourself' },
+  tired: { label: 'Tired', color: '#B8A99A', desc: 'Resting and slowing down' },
+  heavy: { label: 'Heavy', color: '#9B8EB9', desc: 'Holding space for tender sadness' },
+  anxious: { label: 'Anxious', color: '#C87D75', desc: 'Big feelings being processed' },
+};
+
+function FlowerBloom({ color = '#8A9A86', size = 20 }: { color?: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx="12" cy="7.5" r="4" fill={color} opacity={0.9} />
+      <Circle cx="7.5" cy="12" r="4" fill={color} opacity={0.9} />
+      <Circle cx="16.5" cy="12" r="4" fill={color} opacity={0.9} />
+      <Circle cx="9" cy="16" r="4" fill={color} opacity={0.9} />
+      <Circle cx="15" cy="16" r="4" fill={color} opacity={0.9} />
+      <Circle cx="12" cy="12.5" r="2.8" fill="#FFF6DA" />
+    </Svg>
+  );
+}
+
 export default function HomeScreen() {
   const router = useRouter();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme];
+
+  const [selectedEmotion, setSelectedEmotion] = useState<EmotionType>('peaceful');
+  const [calendarVisible, setCalendarVisible] = useState(false);
+  const [selectedDayRecord, setSelectedDayRecord] = useState<DayBloom | null>(null);
+
+  const [tasks, setTasks] = useState([
+    { id: '1', title: 'Take 5 minutes for "The Pause"', category: 'Habit Reset', done: false },
+    { id: '2', title: 'Evening walk or calm breathing', category: 'Personal Wellbeing', done: true },
+    { id: '3', title: 'Write down one quiet thought', category: 'Thought Dump', done: false },
+  ]);
+
+  const toggleTask = (id: string) => {
+    setTasks((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t))
+    );
+  };
 
   const currentDate = new Date().toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'short',
     day: 'numeric',
   });
+
+  const weekBlooms: DayBloom[] = [
+    { day: 2, weekday: 'M', emotion: 'grateful', tasksCompleted: 2, hasNote: true },
+    { day: 3, weekday: 'T', emotion: 'peaceful', tasksCompleted: 3, hasNote: true },
+    { day: 4, weekday: 'W', emotion: 'heavy', tasksCompleted: 1, hasNote: false },
+    { day: 5, weekday: 'T', emotion: 'tired', tasksCompleted: 1, hasNote: true },
+    { day: 6, weekday: 'F', emotion: 'gentle', tasksCompleted: 2, hasNote: false },
+    { day: 7, weekday: 'S' },
+    { day: 8, weekday: 'S', emotion: selectedEmotion, tasksCompleted: 1, hasNote: true },
+  ];
+
+  const monthDays: DayBloom[] = [
+    { day: 1, weekday: 'S', emotion: 'grateful', tasksCompleted: 2, hasNote: true },
+    { day: 2, weekday: 'M', emotion: 'grateful', tasksCompleted: 2, hasNote: true },
+    { day: 3, weekday: 'T', emotion: 'peaceful', tasksCompleted: 3, hasNote: true },
+    { day: 4, weekday: 'W', emotion: 'heavy', tasksCompleted: 1, hasNote: false },
+    { day: 5, weekday: 'T', emotion: 'tired', tasksCompleted: 1, hasNote: true },
+    { day: 6, weekday: 'F', emotion: 'gentle', tasksCompleted: 2, hasNote: false },
+    { day: 7, weekday: 'S' },
+    { day: 8, weekday: 'S', emotion: selectedEmotion, tasksCompleted: 1, hasNote: true },
+    { day: 9, weekday: 'M' },
+    { day: 10, weekday: 'T' },
+    { day: 11, weekday: 'W' },
+    { day: 12, weekday: 'T' },
+    { day: 13, weekday: 'F' },
+    { day: 14, weekday: 'S' },
+    { day: 15, weekday: 'S' },
+    { day: 16, weekday: 'M' },
+    { day: 17, weekday: 'T' },
+    { day: 18, weekday: 'W' },
+    { day: 19, weekday: 'T' },
+    { day: 20, weekday: 'F' },
+    { day: 21, weekday: 'S' },
+    { day: 22, weekday: 'S' },
+    { day: 23, weekday: 'M' },
+    { day: 24, weekday: 'T' },
+    { day: 25, weekday: 'W' },
+    { day: 26, weekday: 'T' },
+    { day: 27, weekday: 'F' },
+    { day: 28, weekday: 'S' },
+    { day: 29, weekday: 'S' },
+    { day: 30, weekday: 'M' },
+  ];
 
   return (
     <ScrollView 
@@ -46,157 +140,279 @@ export default function HomeScreen() {
         <Text style={[styles.titleText, { color: theme.text }]}>
           A little space to grow.
         </Text>
-        <Text style={[styles.subtitleText, { color: theme.textMuted }]}>
-          Your thoughts, your plans, and everything in between.
-        </Text>
       </View>
 
-      <View style={[styles.calmBanner, { backgroundColor: theme.accentSubtle, borderColor: theme.border }]}>
-        <Sun size={20} color={Palette.sageGreen} style={{ marginTop: 2 }} />
-        <View style={{ flex: 1, marginLeft: 12 }}>
+      <View style={[styles.calmBanner, { backgroundColor: theme.surfaceSubtle, borderColor: theme.border }]}>
+        <Sun size={18} color={Palette.sageGreen} style={{ marginTop: 2 }} />
+        <View style={{ flex: 1, marginLeft: 10 }}>
           <Text style={[styles.calmQuote, { color: theme.text }]}>
             "Rest is part of the journey too. You can begin again at your own pace."
           </Text>
         </View>
       </View>
 
-      <Text style={[styles.sectionTitle, { color: theme.text }]}>Quick Capture</Text>
-      <View style={styles.quickGrid}>
-        <Pressable 
-          style={[styles.quickCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
-          onPress={() => router.push('/notes/thought-dump' as any)}
-        >
-          <View style={[styles.quickIconWrapper, { backgroundColor: Palette.dustyRoseLight }]}>
-            <Sparkles size={20} color={Palette.dustyRose} />
-          </View>
-          <Text style={[styles.quickCardTitle, { color: theme.text }]}>Thought Dump</Text>
-          <Text style={[styles.quickCardDesc, { color: theme.textMuted }]}>Empty your mind freely</Text>
-        </Pressable>
-
-        <Pressable 
-          style={[styles.quickCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
-          onPress={() => router.push('/journal' as any)}
-        >
-          <View style={[styles.quickIconWrapper, { backgroundColor: Palette.sageGreenLight }]}>
-            <BookOpen size={20} color={Palette.sageGreen} />
-          </View>
-          <Text style={[styles.quickCardTitle, { color: theme.text }]}>Daily Journal</Text>
-          <Text style={[styles.quickCardDesc, { color: theme.textMuted }]}>Reflect on today</Text>
-        </Pressable>
-
-        <Pressable 
-          style={[styles.quickCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
-          onPress={() => router.push('/tasks' as any)}
-        >
-          <View style={[styles.quickIconWrapper, { backgroundColor: Palette.softCream }]}>
-            <CheckCircle2 size={20} color={Palette.deepPlum} />
-          </View>
-          <Text style={[styles.quickCardTitle, { color: theme.text }]}>Add Task</Text>
-          <Text style={[styles.quickCardDesc, { color: theme.textMuted }]}>Gentle to-do</Text>
-        </Pressable>
-
-        <Pressable 
-          style={[styles.quickCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
-          onPress={() => router.push('/notes' as any)}
-        >
-          <View style={[styles.quickIconWrapper, { backgroundColor: '#F0EAF8' }]}>
-            <Feather size={20} color="#7C5295" />
-          </View>
-          <Text style={[styles.quickCardTitle, { color: theme.text }]}>Quick Note</Text>
-          <Text style={[styles.quickCardDesc, { color: theme.textMuted }]}>Ideas & snippets</Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.sectionHeaderRow}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Bloom Garden</Text>
-        <Pressable onPress={() => router.push('/garden' as any)} style={styles.seeAllRow}>
-          <Text style={[styles.seeAllText, { color: theme.primary }]}>Visit</Text>
-          <ArrowRight size={14} color={theme.primary} />
-        </Pressable>
-      </View>
-
-      <Pressable 
-        style={[styles.gardenCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
-        onPress={() => router.push('/garden' as any)}
-      >
-        <View style={styles.gardenCardHeader}>
-          <View style={styles.gardenBadge}>
-            <Sprout size={16} color={Palette.leafGreen} />
-            <Text style={styles.gardenBadgeText}>Morning Garden</Text>
-          </View>
-          <Text style={[styles.gardenStageText, { color: theme.textMuted }]}>Sprout Stage</Text>
-        </View>
-
-        <View style={[styles.gardenVisual, { backgroundColor: colorScheme === 'dark' ? '#222920' : '#F2F7F0' }]}>
-          <View style={styles.sproutCenter}>
-            <Sprout size={48} color={Palette.leafGreen} />
-            <Text style={[styles.gardenMessage, { color: theme.text }]}>
-              Your garden is resting peacefully.
-            </Text>
-            <Text style={[styles.gardenSubmessage, { color: theme.textMuted }]}>
-              Flowers never wither here. Every gentle step counts.
-            </Text>
-          </View>
-        </View>
-      </Pressable>
-
       <View style={styles.sectionHeaderRow}>
         <Text style={[styles.sectionTitle, { color: theme.text }]}>Today's Focus</Text>
-        <Pressable onPress={() => router.push('/tasks' as any)} style={styles.seeAllRow}>
-          <Text style={[styles.seeAllText, { color: theme.primary }]}>View all</Text>
-          <ArrowRight size={14} color={theme.primary} />
+        <Pressable onPress={() => router.push('/tasks' as any)} style={styles.arrowLink}>
+          <Text style={[styles.arrowLinkText, { color: theme.primary }]}>All tasks</Text>
+          <ChevronRight size={14} color={theme.primary} />
         </Pressable>
       </View>
 
-      <View style={[styles.cardContainer, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        <Pressable 
-          style={styles.taskItem}
-          onPress={() => router.push('/tasks' as any)}
-        >
-          <View style={[styles.taskCheckbox, { borderColor: theme.border }]} />
-          <View style={{ flex: 1, marginLeft: 12 }}>
-            <Text style={[styles.taskTitle, { color: theme.text }]}>Take 5 minutes for "The Pause"</Text>
-            <Text style={[styles.taskSubtext, { color: theme.textMuted }]}>Habit reflection • No pressure</Text>
-          </View>
-        </Pressable>
-        <View style={[styles.divider, { backgroundColor: theme.borderSubtle }]} />
-        <Pressable 
-          style={styles.taskItem}
-          onPress={() => router.push('/tasks' as any)}
-        >
-          <View style={[styles.taskCheckbox, { borderColor: theme.border }]} />
-          <View style={{ flex: 1, marginLeft: 12 }}>
-            <Text style={[styles.taskTitle, { color: theme.text }]}>Evening walk or calm breathing</Text>
-            <Text style={[styles.taskSubtext, { color: theme.textMuted }]}>Personal wellbeing</Text>
-          </View>
-        </Pressable>
+      <View style={[styles.focusCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        {tasks.map((task, idx) => (
+          <React.Fragment key={task.id}>
+            <Pressable 
+              style={styles.taskRow}
+              onPress={() => toggleTask(task.id)}
+            >
+              <View 
+                style={[
+                  styles.taskCheckbox, 
+                  { 
+                    borderColor: task.done ? Palette.leafGreen : theme.border,
+                    backgroundColor: task.done ? Palette.leafGreen : 'transparent' 
+                  }
+                ]}
+              >
+                {task.done && <Check size={12} color="#FFFFFF" strokeWidth={3} />}
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text 
+                  style={[
+                    styles.taskTitle, 
+                    { 
+                      color: task.done ? theme.textMuted : theme.text,
+                      textDecorationLine: task.done ? 'line-through' : 'none' 
+                    }
+                  ]}
+                >
+                  {task.title}
+                </Text>
+                <Text style={[styles.taskCategory, { color: theme.textMuted }]}>
+                  {task.category}
+                </Text>
+              </View>
+            </Pressable>
+            {idx < tasks.length - 1 && (
+              <View style={[styles.divider, { backgroundColor: theme.borderSubtle }]} />
+            )}
+          </React.Fragment>
+        ))}
       </View>
 
       <View style={styles.sectionHeaderRow}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Mood Reflection</Text>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>How is your heart feeling today?</Text>
       </View>
-      <View style={[styles.moodCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        <View style={styles.moodHeader}>
-          <Heart size={20} color={Palette.dustyRose} />
-          <Text style={[styles.moodQuestion, { color: theme.text }]}>
-            How is your heart feeling right now?
+
+      <View style={styles.emotionRow}>
+        {(Object.keys(emotionConfig) as EmotionType[]).map((emo) => {
+          const cfg = emotionConfig[emo];
+          const isSelected = selectedEmotion === emo;
+          return (
+            <Pressable
+              key={emo}
+              style={[
+                styles.emotionChip,
+                {
+                  backgroundColor: isSelected ? cfg.color : theme.surface,
+                  borderColor: isSelected ? cfg.color : theme.border,
+                }
+              ]}
+              onPress={() => setSelectedEmotion(emo)}
+            >
+              <Text 
+                style={[
+                  styles.emotionChipText, 
+                  { color: isSelected ? '#FFFFFF' : theme.text }
+                ]}
+              >
+                {cfg.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <View style={styles.sectionHeaderRow}>
+        <View>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>This Week's Bloom</Text>
+          <Text style={[styles.sectionSubtitle, { color: theme.textMuted }]}>
+            Flowers bloom in your heart's color
           </Text>
         </View>
-        <Text style={[styles.moodDisclaimer, { color: theme.textMuted }]}>
-          Private and non-judgmental. Not connected to garden scores.
-        </Text>
-        <View style={styles.moodOptionsRow}>
-          {['Peaceful', 'Grateful', 'Gentle', 'Tired', 'Heavy', 'Unsure'].map((mood) => (
-            <Pressable 
-              key={mood}
-              style={[styles.moodChip, { backgroundColor: theme.surfaceSubtle, borderColor: theme.border }]}
-              onPress={() => router.push('/grow' as any)}
-            >
-              <Text style={[styles.moodChipText, { color: theme.text }]}>{mood}</Text>
-            </Pressable>
-          ))}
+        <Pressable 
+          style={[styles.calendarExpandButton, { backgroundColor: theme.surfaceSubtle, borderColor: theme.border }]}
+          onPress={() => setCalendarVisible(true)}
+        >
+          <CalendarIcon size={14} color={theme.text} />
+          <Text style={[styles.calendarButtonText, { color: theme.text }]}>View Month</Text>
+          <ChevronRight size={14} color={theme.text} />
+        </Pressable>
+      </View>
+
+      <View style={[styles.weeklyBloomCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={styles.weekGrid}>
+          {weekBlooms.map((wb, index) => {
+            const isToday = index === weekBlooms.length - 1;
+            const emoCfg = wb.emotion ? emotionConfig[wb.emotion] : null;
+
+            return (
+              <Pressable
+                key={index}
+                style={[
+                  styles.dayColumn,
+                  isToday && { backgroundColor: theme.surfaceSubtle, borderRadius: Radius.md }
+                ]}
+                onPress={() => {
+                  setSelectedDayRecord(wb);
+                  setCalendarVisible(true);
+                }}
+              >
+                <Text style={[styles.weekdayLabel, { color: theme.textMuted }]}>
+                  {wb.weekday}
+                </Text>
+
+                <View style={styles.bloomSpot}>
+                  {emoCfg ? (
+                    <FlowerBloom color={emoCfg.color} size={22} />
+                  ) : (
+                    <View style={[styles.restDot, { backgroundColor: theme.border }]} />
+                  )}
+                </View>
+
+                <View style={styles.dateNumberRow}>
+                  <Text style={[styles.dayNumber, { color: isToday ? theme.primary : theme.text }]}>
+                    {wb.day}
+                  </Text>
+                  {wb.tasksCompleted && wb.tasksCompleted > 0 ? (
+                    <View style={[styles.taskMiniDot, { backgroundColor: Palette.leafGreen }]} />
+                  ) : null}
+                </View>
+              </Pressable>
+            );
+          })}
         </View>
       </View>
+
+      <Modal
+        visible={calendarVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => {
+          setCalendarVisible(false);
+          setSelectedDayRecord(null);
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalSheet, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <View style={styles.modalHeader}>
+              <View>
+                <Text style={[styles.modalMonthTitle, { color: theme.text }]}>
+                  November 2026
+                </Text>
+                <Text style={[styles.modalMonthDesc, { color: theme.textMuted }]}>
+                  Every flower reflects your authentic emotional path
+                </Text>
+              </View>
+              <Pressable 
+                onPress={() => {
+                  setCalendarVisible(false);
+                  setSelectedDayRecord(null);
+                }}
+                style={[styles.closeCircle, { backgroundColor: theme.surfaceSubtle }]}
+              >
+                <X size={18} color={theme.text} />
+              </Pressable>
+            </View>
+
+            <View style={styles.monthHeaderRow}>
+              {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, i) => (
+                <Text key={i} style={[styles.monthHeaderDay, { color: theme.textMuted }]}>
+                  {day}
+                </Text>
+              ))}
+            </View>
+
+            <View style={styles.monthGrid}>
+              {monthDays.map((md, idx) => {
+                const emoCfg = md.emotion ? emotionConfig[md.emotion] : null;
+                const isSelected = selectedDayRecord?.day === md.day;
+
+                return (
+                  <Pressable
+                    key={idx}
+                    style={[
+                      styles.calendarCell,
+                      isSelected && { borderColor: theme.primary, borderWidth: 1.5 }
+                    ]}
+                    onPress={() => setSelectedDayRecord(md)}
+                  >
+                    <View style={styles.cellBloom}>
+                      {emoCfg ? (
+                        <FlowerBloom color={emoCfg.color} size={20} />
+                      ) : (
+                        <View style={{ height: 20 }} />
+                      )}
+                    </View>
+                    <View style={styles.cellFooter}>
+                      <Text style={[styles.cellDateText, { color: theme.text }]}>
+                        {md.day}
+                      </Text>
+                      {md.tasksCompleted && md.tasksCompleted > 0 ? (
+                        <View style={[styles.cellTaskDot, { backgroundColor: Palette.leafGreen }]} />
+                      ) : null}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {selectedDayRecord && (
+              <View style={[styles.daySummaryBox, { backgroundColor: theme.surfaceSubtle, borderColor: theme.border }]}>
+                <View style={styles.summaryTop}>
+                  <View style={styles.summaryTitleRow}>
+                    {selectedDayRecord.emotion && (
+                      <FlowerBloom color={emotionConfig[selectedDayRecord.emotion].color} size={22} />
+                    )}
+                    <View style={{ marginLeft: 8 }}>
+                      <Text style={[styles.summaryDateHeading, { color: theme.text }]}>
+                        November {selectedDayRecord.day}, 2026
+                      </Text>
+                      <Text style={[styles.summaryEmotionName, { color: theme.textMuted }]}>
+                        {selectedDayRecord.emotion 
+                          ? `${emotionConfig[selectedDayRecord.emotion].label} Bloom • ${emotionConfig[selectedDayRecord.emotion].desc}`
+                          : 'A peaceful, restful day'}
+                      </Text>
+                    </View>
+                  </View>
+                  <Pressable onPress={() => setSelectedDayRecord(null)}>
+                    <X size={16} color={theme.textMuted} />
+                  </Pressable>
+                </View>
+
+                <View style={styles.summaryMetaRow}>
+                  <View style={styles.metaPill}>
+                    <CheckCircle2 size={13} color={Palette.leafGreen} />
+                    <Text style={[styles.metaPillText, { color: theme.text }]}>
+                      {selectedDayRecord.tasksCompleted ?? 0} tasks completed
+                    </Text>
+                  </View>
+
+                  {selectedDayRecord.hasNote && (
+                    <View style={styles.metaPill}>
+                      <BookHeart size={13} color={theme.primary} />
+                      <Text style={[styles.metaPillText, { color: theme.text }]}>
+                        Personal entry recorded
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              </View>
+            )}
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -210,8 +426,8 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.huge,
   },
   headerSection: {
-    marginTop: Spacing.sm,
-    marginBottom: Spacing.lg,
+    marginTop: Spacing.xs,
+    marginBottom: Spacing.base,
   },
   dateText: {
     fontFamily: Typography.sans,
@@ -224,12 +440,7 @@ const styles = StyleSheet.create({
     fontFamily: Typography.serif,
     fontSize: Typography.size.xxl,
     fontWeight: '700',
-    lineHeight: 38,
-  },
-  subtitleText: {
-    fontFamily: Typography.sans,
-    fontSize: Typography.size.sm,
-    marginTop: Spacing.xs,
+    lineHeight: 36,
   },
   calmBanner: {
     flexDirection: 'row',
@@ -245,172 +456,267 @@ const styles = StyleSheet.create({
     fontSize: Typography.size.sm,
     lineHeight: 20,
   },
-  sectionTitle: {
-    fontFamily: Typography.serif,
-    fontSize: Typography.size.md,
-    fontWeight: '600',
-    marginBottom: Spacing.md,
-  },
   sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: Spacing.xl,
-    marginBottom: Spacing.md,
-  },
-  seeAllRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  seeAllText: {
-    fontFamily: Typography.sans,
-    fontSize: Typography.size.xs,
-    fontWeight: '600',
-  },
-  quickGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    rowGap: Spacing.md,
-  },
-  quickCard: {
-    width: '48%',
-    padding: Spacing.md,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    ...Shadows.soft,
-  },
-  quickIconWrapper: {
-    width: 38,
-    height: 38,
-    borderRadius: Radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
     marginBottom: Spacing.sm,
   },
-  quickCardTitle: {
+  sectionTitle: {
     fontFamily: Typography.serif,
     fontSize: Typography.size.base,
     fontWeight: '600',
   },
-  quickCardDesc: {
+  sectionSubtitle: {
     fontFamily: Typography.sans,
     fontSize: Typography.size.xs,
     marginTop: 2,
   },
-  gardenCard: {
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    overflow: 'hidden',
-    ...Shadows.soft,
-  },
-  gardenCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: Spacing.md,
-  },
-  gardenBadge: {
+  arrowLink: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
   },
-  gardenBadgeText: {
+  arrowLinkText: {
     fontFamily: Typography.sans,
     fontSize: Typography.size.xs,
     fontWeight: '600',
-    color: Palette.leafGreen,
   },
-  gardenStageText: {
-    fontFamily: Typography.sans,
-    fontSize: Typography.size.xs,
-  },
-  gardenVisual: {
-    padding: Spacing.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sproutCenter: {
-    alignItems: 'center',
-  },
-  gardenMessage: {
-    fontFamily: Typography.serif,
-    fontSize: Typography.size.base,
-    fontWeight: '600',
-    marginTop: Spacing.sm,
-  },
-  gardenSubmessage: {
-    fontFamily: Typography.sans,
-    fontSize: Typography.size.xs,
-    marginTop: 4,
-    textAlign: 'center',
-  },
-  cardContainer: {
+  focusCard: {
     borderRadius: Radius.lg,
     borderWidth: 1,
-    padding: Spacing.md,
+    padding: Spacing.base,
+    marginBottom: Spacing.xl,
     ...Shadows.soft,
   },
-  taskItem: {
+  taskRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.xs,
   },
   taskCheckbox: {
     width: 22,
     height: 22,
     borderRadius: 6,
     borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   taskTitle: {
     fontFamily: Typography.sans,
     fontSize: Typography.size.sm,
     fontWeight: '500',
   },
-  taskSubtext: {
+  taskCategory: {
     fontFamily: Typography.sans,
     fontSize: Typography.size.xs,
     marginTop: 2,
   },
   divider: {
     height: 1,
-    marginVertical: Spacing.xs,
+    marginVertical: Spacing.sm,
   },
-  moodCard: {
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    padding: Spacing.base,
-    ...Shadows.soft,
-  },
-  moodHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  moodQuestion: {
-    fontFamily: Typography.serif,
-    fontSize: Typography.size.base,
-    fontWeight: '600',
-  },
-  moodDisclaimer: {
-    fontFamily: Typography.sans,
-    fontSize: Typography.size.xs,
-    marginTop: 4,
-    marginBottom: Spacing.md,
-  },
-  moodOptionsRow: {
+  emotionRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.xs,
+    marginBottom: Spacing.xl,
   },
-  moodChip: {
+  emotionChip: {
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
+    paddingVertical: 6,
     borderRadius: Radius.full,
     borderWidth: 1,
   },
-  moodChipText: {
+  emotionChipText: {
+    fontFamily: Typography.sans,
+    fontSize: Typography.size.xs,
+    fontWeight: '600',
+  },
+  calendarExpandButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+  },
+  calendarButtonText: {
+    fontFamily: Typography.sans,
+    fontSize: Typography.size.xs,
+    fontWeight: '600',
+  },
+  weeklyBloomCard: {
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    padding: Spacing.md,
+    marginBottom: Spacing.xl,
+    ...Shadows.soft,
+  },
+  weekGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  dayColumn: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: Spacing.xs,
+  },
+  weekdayLabel: {
+    fontFamily: Typography.sans,
+    fontSize: 11,
+    fontWeight: '600',
+    marginBottom: 6,
+  },
+  bloomSpot: {
+    height: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  restDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  dateNumberRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    marginTop: 4,
+  },
+  dayNumber: {
+    fontFamily: Typography.sans,
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  taskMiniDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    height: '88%',
+    borderTopLeftRadius: Radius.xl,
+    borderTopRightRadius: Radius.xl,
+    borderTopWidth: 1,
+    padding: Spacing.base,
+    ...Shadows.gentle,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: Spacing.md,
+    paddingBottom: Spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(0, 0, 0, 0.06)',
+  },
+  modalMonthTitle: {
+    fontFamily: Typography.serif,
+    fontSize: Typography.size.lg,
+    fontWeight: '700',
+  },
+  modalMonthDesc: {
+    fontFamily: Typography.sans,
+    fontSize: Typography.size.xs,
+    marginTop: 2,
+  },
+  closeCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  monthHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.sm,
+  },
+  monthHeaderDay: {
+    flex: 1,
+    textAlign: 'center',
+    fontFamily: Typography.sans,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  monthGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  calendarCell: {
+    width: '14.28%',
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radius.sm,
+    paddingVertical: 2,
+  },
+  cellBloom: {
+    height: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cellFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    marginTop: 1,
+  },
+  cellDateText: {
+    fontFamily: Typography.sans,
+    fontSize: 10,
+    fontWeight: '500',
+  },
+  cellTaskDot: {
+    width: 3,
+    height: 3,
+    borderRadius: 1.5,
+  },
+  daySummaryBox: {
+    marginTop: Spacing.md,
+    padding: Spacing.base,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    ...Shadows.soft,
+  },
+  summaryTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: Spacing.sm,
+  },
+  summaryTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  summaryDateHeading: {
+    fontFamily: Typography.serif,
+    fontSize: Typography.size.sm,
+    fontWeight: '600',
+  },
+  summaryEmotionName: {
+    fontFamily: Typography.sans,
+    fontSize: Typography.size.xs,
+    marginTop: 2,
+  },
+  summaryMetaRow: {
+    flexDirection: 'row',
+    gap: Spacing.md,
+    marginTop: Spacing.xs,
+  },
+  metaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  metaPillText: {
     fontFamily: Typography.sans,
     fontSize: Typography.size.xs,
   },

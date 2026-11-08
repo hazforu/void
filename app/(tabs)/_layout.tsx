@@ -2,11 +2,11 @@ import React from 'react';
 import { Link, Tabs } from 'expo-router';
 import { Pressable, StyleSheet } from 'react-native';
 import { 
-  Compass, 
+  Sun, 
   BookHeart, 
   CheckCircle2, 
   Sprout, 
-  LayoutGrid, 
+  Compass, 
   Plus 
 } from 'lucide-react-native';
 
@@ -69,7 +69,7 @@ export default function TabLayout() {
           title: 'Home',
           headerTitle: 'VOID',
           tabBarIcon: ({ color, focused }) => (
-            <Compass size={22} color={color} strokeWidth={focused ? 2.2 : 1.8} />
+            <Sun size={22} color={color} strokeWidth={focused ? 2.2 : 1.8} />
           ),
         }}
       />
@@ -94,22 +94,22 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="grow"
+        name="garden"
         options={{
-          title: 'Grow',
-          headerTitle: 'Grow & Reflect',
+          title: 'Garden',
+          headerTitle: 'Bloom Garden',
           tabBarIcon: ({ color, focused }) => (
             <Sprout size={22} color={color} strokeWidth={focused ? 2.2 : 1.8} />
           ),
         }}
       />
       <Tabs.Screen
-        name="more"
+        name="discover"
         options={{
-          title: 'More',
-          headerTitle: 'Spaces',
+          title: 'Discover',
+          headerTitle: 'Mental Awareness & Wellbeing',
           tabBarIcon: ({ color, focused }) => (
-            <LayoutGrid size={22} color={color} strokeWidth={focused ? 2.2 : 1.8} />
+            <Compass size={22} color={color} strokeWidth={focused ? 2.2 : 1.8} />
           ),
         }}
       />
