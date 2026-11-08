@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, Tabs } from 'expo-router';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { 
   Sun, 
   BookHeart, 
@@ -10,7 +10,7 @@ import {
   Plus 
 } from 'lucide-react-native';
 
-import Colors from '@/constants/Colors';
+import Colors, { Palette } from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { Typography } from '@/constants/Theme';
 
@@ -21,14 +21,14 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: theme.tint,
-        tabBarInactiveTintColor: theme.tabIconDefault,
+        tabBarActiveTintColor: Palette.warmGold,
+        tabBarInactiveTintColor: '#6E6678',
         tabBarStyle: {
-          backgroundColor: theme.surface,
-          borderTopColor: theme.border,
+          backgroundColor: '#07060A',
+          borderTopColor: 'rgba(255, 255, 255, 0.05)',
           borderTopWidth: 1,
-          height: 60,
-          paddingBottom: 8,
+          height: 66,
+          paddingBottom: 10,
           paddingTop: 8,
         },
         tabBarLabelStyle: {
@@ -54,11 +54,11 @@ export default function TabLayout() {
             <Pressable 
               style={({ pressed }) => [
                 styles.quickAddButton,
-                { backgroundColor: theme.primary, opacity: pressed ? 0.75 : 1 }
+                { backgroundColor: Palette.warmGold, opacity: pressed ? 0.75 : 1 }
               ]}
               accessibilityLabel="Quick add"
             >
-              <Plus size={18} color="#FFFFFF" strokeWidth={2.5} />
+              <Plus size={18} color="#07060A" strokeWidth={2.5} />
             </Pressable>
           </Link>
         ),
@@ -66,10 +66,12 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
+          headerShown: false,
           title: 'Home',
-          headerTitle: 'VOID',
           tabBarIcon: ({ color, focused }) => (
-            <Sun size={22} color={color} strokeWidth={focused ? 2.2 : 1.8} />
+            <View style={focused ? styles.activeTabGlow : undefined}>
+              <Sun size={22} color={color} strokeWidth={focused ? 2.3 : 1.8} />
+            </View>
           ),
         }}
       />
@@ -79,7 +81,7 @@ export default function TabLayout() {
           title: 'Journal',
           headerTitle: 'Personal Journal',
           tabBarIcon: ({ color, focused }) => (
-            <BookHeart size={22} color={color} strokeWidth={focused ? 2.2 : 1.8} />
+            <BookHeart size={22} color={color} strokeWidth={focused ? 2.3 : 1.8} />
           ),
         }}
       />
@@ -89,17 +91,17 @@ export default function TabLayout() {
           title: 'Tasks',
           headerTitle: 'Everyday Tasks',
           tabBarIcon: ({ color, focused }) => (
-            <CheckCircle2 size={22} color={color} strokeWidth={focused ? 2.2 : 1.8} />
+            <CheckCircle2 size={22} color={color} strokeWidth={focused ? 2.3 : 1.8} />
           ),
         }}
       />
       <Tabs.Screen
         name="garden"
         options={{
-          title: 'Garden',
+          title: 'Grow',
           headerTitle: 'Bloom Garden',
           tabBarIcon: ({ color, focused }) => (
-            <Sprout size={22} color={color} strokeWidth={focused ? 2.2 : 1.8} />
+            <Sprout size={22} color={color} strokeWidth={focused ? 2.3 : 1.8} />
           ),
         }}
       />
@@ -109,7 +111,7 @@ export default function TabLayout() {
           title: 'Discover',
           headerTitle: 'Mental Awareness & Wellbeing',
           tabBarIcon: ({ color, focused }) => (
-            <Compass size={22} color={color} strokeWidth={focused ? 2.2 : 1.8} />
+            <Compass size={22} color={color} strokeWidth={focused ? 2.3 : 1.8} />
           ),
         }}
       />
@@ -123,6 +125,10 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: 16,
     marginRight: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activeTabGlow: {
     alignItems: 'center',
     justifyContent: 'center',
   },

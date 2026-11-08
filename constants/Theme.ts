@@ -4,13 +4,13 @@ export const Typography = {
   serif: Platform.select({
     ios: 'Georgia',
     android: 'serif',
-    web: 'Georgia, Cambria, "Times New Roman", serif',
+    web: '"Playfair Display", "Cormorant Garamond", Georgia, Cambria, "Times New Roman", serif',
     default: 'serif',
   }),
   sans: Platform.select({
     ios: 'System',
     android: 'sans-serif',
-    web: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+    web: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
     default: 'sans-serif',
   }),
   mono: Platform.select({
@@ -52,7 +52,8 @@ export const Radius = {
   sm: 8,
   md: 12,
   lg: 16,
-  xl: 24,
+  xl: 22,
+  pill: 30,
   full: 9999,
 };
 
@@ -60,15 +61,15 @@ export const Shadows = {
   soft: {
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 3,
   },
   gentle: {
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    elevation: 6,
   },
 };

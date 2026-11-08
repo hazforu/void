@@ -1,5 +1,3 @@
-import { Appearance } from 'react-native';
-
-export function useColorScheme() {
-  return Appearance.getColorScheme() ?? 'light';
+export function useColorScheme(): 'light' | 'dark' {
+  return 'dark';
 }
