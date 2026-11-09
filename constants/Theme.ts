@@ -4,19 +4,19 @@ export const Typography = {
   serif: Platform.select({
     ios: 'Georgia',
     android: 'serif',
-    web: '"Playfair Display", "Cormorant Garamond", Georgia, Cambria, "Times New Roman", serif',
+    web: '"Fraunces", "Playfair Display", "Cormorant Garamond", Georgia, serif',
     default: 'serif',
   }),
   sans: Platform.select({
     ios: 'System',
     android: 'sans-serif',
-    web: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+    web: '"Geist", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
     default: 'sans-serif',
   }),
   mono: Platform.select({
     ios: 'Courier',
     android: 'monospace',
-    web: 'ui-monospace, monospace',
+    web: '"Geist Mono", ui-monospace, monospace',
     default: 'monospace',
   }),
   size: {
