@@ -1,66 +1,154 @@
 import React, { useState } from 'react';
-import { 
-  StyleSheet, 
-  ScrollView, 
-  View, 
-  Text, 
-  Pressable, 
+import {
+  StyleSheet,
+  ScrollView,
+  View,
+  Text,
+  Pressable,
   Modal,
-  Image 
+  Image,
+  Platform
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import Svg, { Circle } from 'react-native-svg';
-import { 
-  Check, 
-  Calendar as CalendarIcon, 
-  ChevronRight, 
-  X, 
-  Sparkles, 
-  BookHeart, 
-  CheckCircle2, 
-  Heart, 
-  Wind 
+import Svg, { G, Ellipse, Circle, Defs, RadialGradient, Stop, Path } from 'react-native-svg';
+import {
+  Check,
+  Calendar as CalendarIcon,
+  ChevronRight,
+  X,
+  CheckCircle2,
+  Wind,
+  BookHeart,
+  User
 } from 'lucide-react-native';
 
 import Colors, { Palette } from '@/constants/Colors';
-import { Typography, Spacing, Radius, Shadows } from '@/constants/Theme';
+import { Typography, Spacing, Radius } from '@/constants/Theme';
 import { useColorScheme } from '@/components/useColorScheme';
 
-type EmotionType = 'peaceful' | 'grateful' | 'gentle' | 'tired' | 'heavy' | 'anxious';
+type MoodType = 'Joyful' | 'Calm' | 'Loved' | 'Grateful' | 'Tired' | 'Anxious' | 'Heavy' | 'Angry';
+
+interface MoodConfigItem {
+  name: MoodType;
+  color: string;
+}
+
+const moodConfig: Record<MoodType, MoodConfigItem> = {
+  Joyful: { name: 'Joyful', color: Palette.moodJoyful },
+  Calm: { name: 'Calm', color: Palette.moodCalm },
+  Loved: { name: 'Loved', color: Palette.moodLoved },
+  Grateful: { name: 'Grateful', color: Palette.moodGrateful },
+  Tired: { name: 'Tired', color: Palette.moodTired },
+  Anxious: { name: 'Anxious', color: Palette.moodAnxious },
+  Heavy: { name: 'Heavy', color: Palette.moodHeavy },
+  Angry: { name: 'Angry', color: Palette.moodAngry },
+};
+
+const moodRows: [MoodType[], MoodType[]] = [
+  ['Joyful', 'Calm', 'Loved', 'Grateful'],
+  ['Tired', 'Anxious', 'Heavy', 'Angry']
+];
 
 interface DayBloom {
   day: number;
   weekday: string;
-  emotion?: EmotionType;
+  dayName: string;
+  mood?: MoodType;
+  taskText?: string;
   tasksCompleted?: number;
-  hasNote?: boolean;
 }
 
-const emotionConfig: Record<EmotionType, { label: string; color: string; desc: string }> = {
-  peaceful: { label: 'Peaceful', color: '#8FA287', desc: 'Grounded and quiet' },
-  grateful: { label: 'Grateful', color: Palette.warmCaramel, desc: 'Sunlit and appreciative' },
-  gentle: { label: 'Gentle', color: '#A89CD6', desc: 'Kind and soft to yourself' },
-  tired: { label: 'Tired', color: '#CBA09A', desc: 'Resting and slowing down' },
-  heavy: { label: 'Heavy', color: '#9B8FC4', desc: 'Holding space for tender sadness' },
-  anxious: { label: 'Anxious', color: '#C87D75', desc: 'Big feelings being processed' },
-};
-
-function FlowerBloom({ 
-  color = '#8FA287', 
-  size = 26 
-}: { 
-  color?: string; 
-  size?: number 
+function FigmaFlower({
+  color = Palette.flowerNeutral,
+  size = 28
+}: {
+  color?: string;
+  size?: number
 }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 28 28" fill="none">
-      <Circle cx="14" cy="8.2" r="4.8" fill={color} opacity={0.95} />
-      <Circle cx="8.6" cy="13.6" r="4.8" fill={color} opacity={0.95} />
-      <Circle cx="19.4" cy="13.6" r="4.8" fill={color} opacity={0.95} />
-      <Circle cx="10.6" cy="19.6" r="4.8" fill={color} opacity={0.95} />
-      <Circle cx="17.4" cy="19.6" r="4.8" fill={color} opacity={0.95} />
-      <Circle cx="14" cy="14" r="3.2" fill="#FFF8E7" />
-      <Circle cx="14" cy="14" r="1.6" fill={Palette.warmGold} opacity={0.9} />
+    <Svg width={size} height={size} viewBox="0 0 40 40">
+      <G fill={color}>
+        <Ellipse cx="20" cy="10" rx="5.2" ry="8" />
+        <Ellipse cx="20" cy="10" rx="5.2" ry="8" transform="rotate(72 20 20)" />
+        <Ellipse cx="20" cy="10" rx="5.2" ry="8" transform="rotate(144 20 20)" />
+        <Ellipse cx="20" cy="10" rx="5.2" ry="8" transform="rotate(216 20 20)" />
+        <Ellipse cx="20" cy="10" rx="5.2" ry="8" transform="rotate(288 20 20)" />
+      </G>
+      <Circle cx="20" cy="20" r="4" fill={Palette.flowerCenterDark} />
+    </Svg>
+  );
+}
+
+function HeroMoonSvg({ size = 204 }: { size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 200 200">
+      <Defs>
+        <RadialGradient id="heroMoonGrad" cx="32%" cy="27%" r="75%">
+          <Stop offset="0%" stopColor="#FFF3D9" />
+          <Stop offset="65%" stopColor="#EAD8B7" />
+          <Stop offset="100%" stopColor="#C8AA83" />
+        </RadialGradient>
+      </Defs>
+
+      <Circle cx="100" cy="100" r="72" fill="url(#heroMoonGrad)" />
+
+      <G fill="#B99C78" opacity={0.22}>
+        <Circle cx="72" cy="72" r="10" />
+        <Circle cx="124" cy="62" r="6" />
+        <Circle cx="139" cy="111" r="12" />
+        <Circle cx="88" cy="132" r="7" />
+        <Circle cx="58" cy="108" r="4" />
+      </G>
+
+      <G fill="none" stroke="#FFF8E9" strokeOpacity={0.35} strokeWidth={2}>
+        <Circle cx="72" cy="72" r="10" />
+        <Circle cx="124" cy="62" r="6" />
+        <Circle cx="139" cy="111" r="12" />
+      </G>
+
+      <Path
+        d="M55 57 Q79 27 111 31"
+        fill="none"
+        stroke="#FFF9E9"
+        strokeOpacity={0.5}
+        strokeWidth={3}
+        strokeLinecap="round"
+      />
+
+      <Circle cx="158" cy="42" r="2" fill="#E3C26B" />
+      <Path
+        d="M39 48l3 6 6 3-6 3-3 6-3-6-6-3 6-3z"
+        fill="#E3C26B"
+      />
+    </Svg>
+  );
+}
+
+function MoodCircleSvg({
+  color,
+  isSelected
+}: {
+  color: string;
+  isSelected: boolean;
+}) {
+  return (
+    <Svg width={44} height={44} viewBox="0 0 44 44">
+      {isSelected && (
+        <Circle
+          cx="22"
+          cy="22"
+          r="20"
+          stroke="#FAF5EE"
+          strokeWidth="2"
+          fill="none"
+        />
+      )}
+      <Circle
+        cx="22"
+        cy="22"
+        r="15"
+        fill={color}
+      />
     </Svg>
   );
 }
@@ -70,14 +158,15 @@ export default function HomeScreen() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme];
 
-  const [selectedEmotion, setSelectedEmotion] = useState<EmotionType>('grateful');
+  const [selectedMood, setSelectedMood] = useState<MoodType>('Joyful');
+  const [selectedDay, setSelectedDay] = useState<number>(11);
   const [calendarVisible, setCalendarVisible] = useState(false);
-  const [selectedDayRecord, setSelectedDayRecord] = useState<DayBloom | null>(null);
+  const [modalSelectedRecord, setModalSelectedRecord] = useState<DayBloom | null>(null);
 
   const [tasks, setTasks] = useState([
-    { id: '1', title: 'Read a chapter', accentColor: Palette.warmCaramel, done: true, hasArrow: false },
-    { id: '2', title: 'Practice the Pause', accentColor: Palette.flowerSage, done: false, hasArrow: true },
-    { id: '3', title: 'Write something', accentColor: Palette.flowerLavender, done: false, hasArrow: true },
+    { id: '1', title: 'Read a chapter', done: true, color: Palette.moodCalm },
+    { id: '2', title: 'Practice the Pause', done: false, color: Palette.moodJoyful },
+    { id: '3', title: 'Write something', done: false, color: Palette.moodLoved },
   ]);
 
   const toggleTask = (id: string) => {
@@ -88,293 +177,286 @@ export default function HomeScreen() {
 
   const completedCount = tasks.filter((t) => t.done).length;
 
-  const currentDateText = new Date().toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  });
-
   const weekBlooms: DayBloom[] = [
-    { day: 2, weekday: 'M', emotion: 'grateful', tasksCompleted: 2, hasNote: true },
-    { day: 3, weekday: 'T', emotion: 'peaceful', tasksCompleted: 3, hasNote: true },
-    { day: 4, weekday: 'W', emotion: 'heavy', tasksCompleted: 1, hasNote: false },
-    { day: 5, weekday: 'T', emotion: 'tired', tasksCompleted: 1, hasNote: true },
-    { day: 6, weekday: 'F', emotion: 'gentle', tasksCompleted: 2, hasNote: false },
-    { day: 7, weekday: 'S', tasksCompleted: 0 },
-    { day: 8, weekday: 'S', emotion: selectedEmotion, tasksCompleted: completedCount, hasNote: true },
+    { day: 9, weekday: 'M', dayName: 'Monday', mood: 'Joyful', taskText: 'Morning meditation', tasksCompleted: 1 },
+    { day: 10, weekday: 'T', dayName: 'Tuesday', mood: undefined, taskText: 'Gentle walk', tasksCompleted: 1 },
+    { day: 11, weekday: 'W', dayName: 'Wednesday', mood: 'Joyful', taskText: 'Finshed reading', tasksCompleted: 1 },
+    { day: 12, weekday: 'T', dayName: 'Thursday', mood: undefined, taskText: 'Quiet breathing', tasksCompleted: 1 },
+    { day: 13, weekday: 'F', dayName: 'Friday', mood: 'Tired', taskText: 'Write in journal', tasksCompleted: 1 },
+    { day: 14, weekday: 'S', dayName: 'Saturday', mood: 'Heavy', taskText: 'Water the plants', tasksCompleted: 1 },
+    { day: 15, weekday: 'S', dayName: 'Sunday', mood: 'Grateful', taskText: 'Evening gratitude', tasksCompleted: 1 },
   ];
 
+  const currentSelectedRecord = weekBlooms.find((w) => w.day === selectedDay) ?? weekBlooms[2];
+
   const monthDays: DayBloom[] = [
-    { day: 1, weekday: 'S', emotion: 'grateful', tasksCompleted: 2, hasNote: true },
-    { day: 2, weekday: 'M', emotion: 'grateful', tasksCompleted: 2, hasNote: true },
-    { day: 3, weekday: 'T', emotion: 'peaceful', tasksCompleted: 3, hasNote: true },
-    { day: 4, weekday: 'W', emotion: 'heavy', tasksCompleted: 1, hasNote: false },
-    { day: 5, weekday: 'T', emotion: 'tired', tasksCompleted: 1, hasNote: true },
-    { day: 6, weekday: 'F', emotion: 'gentle', tasksCompleted: 2, hasNote: false },
-    { day: 7, weekday: 'S' },
-    { day: 8, weekday: 'S', emotion: selectedEmotion, tasksCompleted: completedCount, hasNote: true },
-    { day: 9, weekday: 'M' },
-    { day: 10, weekday: 'T' },
-    { day: 11, weekday: 'W' },
-    { day: 12, weekday: 'T' },
-    { day: 13, weekday: 'F' },
-    { day: 14, weekday: 'S' },
-    { day: 15, weekday: 'S' },
-    { day: 16, weekday: 'M' },
-    { day: 17, weekday: 'T' },
-    { day: 18, weekday: 'W' },
-    { day: 19, weekday: 'T' },
-    { day: 20, weekday: 'F' },
-    { day: 21, weekday: 'S' },
-    { day: 22, weekday: 'S' },
-    { day: 23, weekday: 'M' },
-    { day: 24, weekday: 'T' },
-    { day: 25, weekday: 'W' },
-    { day: 26, weekday: 'T' },
-    { day: 27, weekday: 'F' },
-    { day: 28, weekday: 'S' },
-    { day: 29, weekday: 'S' },
-    { day: 30, weekday: 'M' },
+    { day: 1, weekday: 'S', dayName: 'Sunday', mood: 'Joyful', tasksCompleted: 1 },
+    { day: 2, weekday: 'M', dayName: 'Monday', mood: 'Grateful', tasksCompleted: 1 },
+    { day: 3, weekday: 'T', dayName: 'Tuesday', mood: 'Calm', tasksCompleted: 1 },
+    { day: 4, weekday: 'W', dayName: 'Wednesday', mood: 'Heavy', tasksCompleted: 1 },
+    { day: 5, weekday: 'T', dayName: 'Thursday', mood: 'Tired', tasksCompleted: 1 },
+    { day: 6, weekday: 'F', dayName: 'Friday', mood: 'Loved', tasksCompleted: 1 },
+    { day: 7, weekday: 'S', dayName: 'Saturday', tasksCompleted: 0 },
+    { day: 8, weekday: 'S', dayName: 'Sunday', mood: 'Calm', tasksCompleted: 1 },
+    { day: 9, weekday: 'M', dayName: 'Monday', mood: 'Joyful', tasksCompleted: 1 },
+    { day: 10, weekday: 'T', dayName: 'Tuesday', tasksCompleted: 1 },
+    { day: 11, weekday: 'W', dayName: 'Wednesday', mood: 'Joyful', tasksCompleted: 1 },
+    { day: 12, weekday: 'T', dayName: 'Thursday', tasksCompleted: 1 },
+    { day: 13, weekday: 'F', dayName: 'Friday', mood: 'Tired', tasksCompleted: 1 },
+    { day: 14, weekday: 'S', dayName: 'Saturday', mood: 'Heavy', tasksCompleted: 1 },
+    { day: 15, weekday: 'S', dayName: 'Sunday', mood: 'Grateful', tasksCompleted: 1 },
+    { day: 16, weekday: 'M', dayName: 'Monday' },
+    { day: 17, weekday: 'T', dayName: 'Tuesday' },
+    { day: 18, weekday: 'W', dayName: 'Wednesday' },
+    { day: 19, weekday: 'T', dayName: 'Thursday' },
+    { day: 20, weekday: 'F', dayName: 'Friday' },
+    { day: 21, weekday: 'S', dayName: 'Saturday' },
+    { day: 22, weekday: 'S', dayName: 'Sunday' },
+    { day: 23, weekday: 'M', dayName: 'Monday' },
+    { day: 24, weekday: 'T', dayName: 'Tuesday' },
+    { day: 25, weekday: 'W', dayName: 'Wednesday' },
+    { day: 26, weekday: 'T', dayName: 'Thursday' },
+    { day: 27, weekday: 'F', dayName: 'Friday' },
+    { day: 28, weekday: 'S', dayName: 'Saturday' },
+    { day: 29, weekday: 'S', dayName: 'Sunday' },
+    { day: 30, weekday: 'M', dayName: 'Monday' },
   ];
 
   return (
-    <ScrollView 
-      style={[styles.container, { backgroundColor: theme.background }]}
+    <ScrollView
+      style={[styles.container, { backgroundColor: Palette.obsidianBg }]}
       contentContainerStyle={styles.contentContainer}
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.headerRow}>
         <View style={styles.greetingColumn}>
-          <Text style={[styles.greetingSmallText, { color: theme.textMuted }]}>
-            Good evening,
+          <Text style={styles.greetingSmallText}>
+            GOOD EVENING
           </Text>
-          <View style={styles.greetingTitleRow}>
-            <Text style={[styles.greetingLargeText, { color: theme.text }]}>
-              You're doing great
-            </Text>
-            <Heart size={16} color={Palette.warmSand} style={{ marginLeft: 6, marginTop: 2 }} />
-          </View>
+          <Text style={styles.greetingLargeText}>
+            You're doing great
+          </Text>
         </View>
 
-        <Pressable 
+        <Pressable
           style={styles.avatarButton}
           onPress={() => router.push('/settings' as any)}
+          accessibilityLabel="Open settings"
         >
-          <View style={styles.avatarOuterRing}>
-            <View style={styles.avatarHead} />
-            <View style={styles.avatarBody} />
-          </View>
+          <User size={20} color="#FAF5EE" strokeWidth={1.8} />
         </Pressable>
       </View>
 
-      <View style={styles.heroCardContainer}>
-        <Image 
-          source={require('@/assets/images/garden-flowers.webp')} 
-          style={styles.heroBannerImage}
-          resizeMode="stretch"
-        />
-        <View style={styles.heroTextOverlay}>
-          <View style={styles.heroTextBackdrop}>
-            <Text style={styles.heroDateTag}>
-              {currentDateText.toUpperCase()}
-            </Text>
-            <Text style={styles.heroQuoteSerif}>
-              "Rest is part of the journey too."
-            </Text>
-            <Text style={styles.heroSubQuote}>
-              Begin again at your own pace.
-            </Text>
+      <View style={styles.heroCard}>
+        <View style={styles.heroTextSection}>
+          <Text style={styles.heroDateTag}>
+            THU, NOV 7
+          </Text>
+          <Text style={styles.heroQuoteSerif}>
+            Small steps{'\n'}create big changes.
+          </Text>
+        </View>
+
+        <View style={styles.heroArtworkContainer} pointerEvents="none">
+          <View style={styles.heroMoonWrapper}>
+            <HeroMoonSvg size={256} />
           </View>
+
+          <View style={styles.heroStairLower} />
+          <View style={styles.heroStairUpper} />
+
+          <Image
+            source={require('@/assets/illustration/hero_plant.png')}
+            style={styles.heroPlantIllustration}
+            resizeMode="cover"
+          />
         </View>
       </View>
 
       <View style={styles.sectionHeaderRow}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Today's Focus</Text>
-        <Pressable onPress={() => router.push('/tasks' as any)} style={styles.counterBadge}>
-          <Text style={styles.counterText}>
-            {completedCount} / 5
+        <Text style={styles.sectionTitle}>Today's Overview</Text>
+        <Pressable
+          onPress={() => router.push('/tasks' as any)}
+          style={styles.taskCounterPill}
+          accessibilityLabel="View all tasks"
+        >
+          <Text style={styles.taskCounterPillText}>
+            {completedCount} / {tasks.length}
           </Text>
-          <ChevronRight size={13} color={Palette.warmSand} style={{ marginLeft: 2 }} />
+          <ChevronRight size={13} color={Palette.warmApricot} style={{ marginLeft: 3 }} />
         </Pressable>
       </View>
 
-      <View style={[styles.darkFocusCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        {tasks.map((task, idx) => (
+      <View style={styles.cardSurface}>
+        {tasks.map((task, index) => (
           <React.Fragment key={task.id}>
-            <Pressable 
+            {index > 0 && <View style={styles.taskDivider} />}
+            <Pressable
               style={styles.taskItemRow}
               onPress={() => toggleTask(task.id)}
             >
-              <View 
+              <View
                 style={[
-                  styles.taskCircleButton, 
-                  { 
-                    borderColor: task.done ? task.accentColor : 'rgba(255, 255, 255, 0.18)',
-                    backgroundColor: task.done ? task.accentColor : 'rgba(255, 255, 255, 0.04)' 
+                  styles.taskCircleButton,
+                  {
+                    borderColor: task.color,
+                    backgroundColor: task.done ? task.color : 'transparent'
                   }
                 ]}
               >
-                {task.done && <Check size={12} color="#07060A" strokeWidth={3} />}
+                {task.done && <Check size={14} color="#0C0A09" strokeWidth={3} />}
               </View>
 
-              <Text 
-                style={[
-                  styles.taskLabelText, 
-                  { 
-                    color: task.done ? theme.textMuted : theme.text,
-                    textDecorationLine: task.done ? 'line-through' : 'none' 
-                  }
-                ]}
-              >
+              <Text style={[styles.taskLabelText, task.done && styles.taskLabelDone]}>
                 {task.title}
               </Text>
 
-              {task.hasArrow && (
-                <ChevronRight size={16} color={theme.tabIconDefault} style={{ marginLeft: 'auto' }} />
+              {!task.done && (
+                <ChevronRight size={18} color={Palette.obsidianTextMuted} style={{ marginLeft: 'auto' }} />
               )}
             </Pressable>
-            {idx < tasks.length - 1 && (
-              <View style={[styles.taskDivider, { backgroundColor: theme.borderSubtle }]} />
-            )}
           </React.Fragment>
         ))}
       </View>
 
-      <View style={[styles.moodCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        <Text style={[styles.moodCardSubheader, { color: theme.textMuted }]}>
-          Mood Check-in
-        </Text>
-        <Text style={[styles.moodCardTitle, { color: theme.text }]}>
-          How are you feeling today?
-        </Text>
+      <View style={styles.sectionHeaderRowStacked}>
+        <Text style={styles.sectionTitle}>Mood Check-in</Text>
+        <Text style={styles.sectionSubtitle}>How are you feeling today?</Text>
+      </View>
 
-        <View style={styles.emotionPillsRow}>
-          {(Object.keys(emotionConfig) as EmotionType[]).map((emo) => {
-            const cfg = emotionConfig[emo];
-            const isSelected = selectedEmotion === emo;
-            return (
-              <Pressable
-                key={emo}
-                style={[
-                  styles.emotionNamePill,
-                  {
-                    backgroundColor: isSelected ? 'rgba(255, 255, 255, 0.08)' : '#191424',
-                    borderColor: isSelected ? cfg.color : 'rgba(255, 255, 255, 0.06)',
-                  }
-                ]}
-                onPress={() => setSelectedEmotion(emo)}
-              >
-                <Heart 
-                  size={12} 
-                  color={cfg.color} 
-                  fill={cfg.color} 
-                  style={{ marginRight: 6 }} 
-                />
-                <Text 
-                  style={[
-                    styles.emotionNameText, 
-                    { 
-                      color: cfg.color, 
-                      fontWeight: isSelected ? '700' : '500' 
-                    }
-                  ]}
+      <View style={styles.cardSurfaceMood}>
+        {moodRows.map((row, rowIdx) => (
+          <View key={rowIdx} style={styles.moodRow}>
+            {row.map((mood) => {
+              const cfg = moodConfig[mood];
+              const isSelected = selectedMood === mood;
+              return (
+                <Pressable
+                  key={mood}
+                  style={styles.moodItemContainer}
+                  onPress={() => setSelectedMood(mood)}
+                  accessibilityLabel={cfg.name}
                 >
-                  {cfg.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+                  <View style={styles.moodSvgWrapper}>
+                    <MoodCircleSvg
+                      color={cfg.color}
+                      isSelected={isSelected}
+                    />
+                  </View>
+
+                  <Text
+                    style={[
+                      styles.moodItemLabel,
+                      { color: isSelected ? '#FAF5EE' : Palette.obsidianTextMuted }
+                    ]}
+                  >
+                    {cfg.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
       </View>
 
       <View style={styles.sectionHeaderRow}>
-        <View>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>This Week's Bloom</Text>
-          <Text style={[styles.sectionSubtitle, { color: theme.textMuted }]}>
-            Flowers bloom in your heart's color
-          </Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.sectionTitle}>Weekly Bloom</Text>
+          <Text style={styles.sectionSubtitle}>Every feeling has room to grow.</Text>
         </View>
-        <Pressable 
-          style={styles.monthExpandPill}
+        <Pressable
+          style={styles.viewMonthTabletButton}
           onPress={() => setCalendarVisible(true)}
+          accessibilityLabel="View month"
         >
-          <CalendarIcon size={13} color="#FAF5EE" />
-          <Text style={styles.monthExpandPillText}>View Month</Text>
-          <ChevronRight size={13} color="#A69CAE" />
+          <CalendarIcon size={13} color="#C8B89E" />
+          <Text style={styles.viewMonthTabletText}>View month</Text>
+          <ChevronRight size={13} color="#C8B89E" />
         </Pressable>
       </View>
 
-      <View style={styles.weeklyBloomContainer}>
+      <View style={styles.weeklyBloomCard}>
         <View style={styles.weeklyColumnsRow}>
-          {weekBlooms.map((wb, index) => {
-            const isToday = index === weekBlooms.length - 1;
-            const emoCfg = wb.emotion ? emotionConfig[wb.emotion] : null;
+          {weekBlooms.map((wb) => {
+            const isSelected = selectedDay === wb.day;
+            const flowerColor = wb.mood ? moodConfig[wb.mood].color : Palette.flowerNeutral;
+            const formattedDayNumber = String(wb.day).padStart(2, '0');
 
             return (
               <Pressable
-                key={index}
+                key={wb.day}
                 style={[
                   styles.weekdayColumn,
-                  isToday && styles.todayActiveCapsule
+                  isSelected && styles.weekdayColumnSelected
                 ]}
-                onPress={() => {
-                  setSelectedDayRecord(wb);
-                  setCalendarVisible(true);
-                }}
+                onPress={() => setSelectedDay(wb.day)}
               >
-                <Text style={[styles.weekdayHeaderLabel, isToday && styles.todayHeaderLabel]}>
+                <Text style={styles.weekdayHeaderLabel}>
                   {wb.weekday}
                 </Text>
 
                 <View style={styles.flowerBloomSlot}>
-                  {emoCfg ? (
-                    <FlowerBloom color={emoCfg.color} size={25} />
-                  ) : (
-                    <View style={styles.restingDot} />
-                  )}
+                  <FigmaFlower color={flowerColor} size={28} />
                 </View>
 
-                <View style={styles.dateNumberIndicatorRow}>
-                  <Text style={[styles.dateNumberText, isToday && styles.todayDateNumberText]}>
-                    {wb.day}
-                  </Text>
-                  {wb.tasksCompleted && wb.tasksCompleted > 0 ? (
-                    <View style={styles.taskGreenDot} />
-                  ) : null}
-                </View>
+                <Text style={styles.dateNumberText}>
+                  {formattedDayNumber}
+                </Text>
+
+                <View style={styles.taskDotIndicator} />
               </Pressable>
             );
           })}
         </View>
+
+        <View style={styles.bloomCardDivider} />
+
+        <View style={styles.selectedDayDetailRow}>
+          <Text style={styles.selectedDayDateTitle}>
+            {currentSelectedRecord.dayName}, {String(currentSelectedRecord.day).padStart(2, '0')}
+          </Text>
+          <Text style={styles.selectedDayMetaLabel}>
+            Selected day
+          </Text>
+        </View>
+
+        <View style={styles.selectedDayTaskRow}>
+          <View style={styles.selectedDayTaskCheckCircle}>
+            <Check size={11} color="#D4A373" strokeWidth={2.8} />
+          </View>
+          <Text style={styles.selectedDayTaskText}>
+            {currentSelectedRecord.taskText ?? 'Finished reading'}
+          </Text>
+        </View>
       </View>
 
       <View style={styles.sectionHeaderRow}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Mindful Sanctuary</Text>
+        <Text style={styles.sectionTitle}>Mindful Sanctuary</Text>
       </View>
 
       <View style={styles.sanctuaryGrid}>
-        <Pressable 
-          style={[styles.sanctuaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+        <Pressable
+          style={styles.sanctuaryCard}
           onPress={() => router.push('/tasks' as any)}
         >
-          <View style={[styles.sanctuaryIconBox, { backgroundColor: 'rgba(216, 180, 212, 0.14)' }]}>
+          <View style={[styles.sanctuaryIconBox, { backgroundColor: 'rgba(216, 180, 212, 0.12)' }]}>
             <Wind size={18} color="#D8B4D4" />
           </View>
-          <Text style={[styles.sanctuaryCardTitle, { color: theme.text }]}>The Pause</Text>
-          <Text style={[styles.sanctuaryCardDesc, { color: theme.textMuted }]}>
+          <Text style={styles.sanctuaryCardTitle}>The Pause</Text>
+          <Text style={styles.sanctuaryCardDesc}>
             1-minute calm breath when urges arise
           </Text>
         </Pressable>
 
-        <Pressable 
-          style={[styles.sanctuaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+        <Pressable
+          style={styles.sanctuaryCard}
           onPress={() => router.push('/notes/thought-dump' as any)}
         >
-          <View style={[styles.sanctuaryIconBox, { backgroundColor: 'rgba(244, 114, 182, 0.14)' }]}>
+          <View style={[styles.sanctuaryIconBox, { backgroundColor: 'rgba(244, 114, 182, 0.12)' }]}>
             <BookHeart size={18} color="#F472B6" />
           </View>
-          <Text style={[styles.sanctuaryCardTitle, { color: theme.text }]}>Thought Dump</Text>
-          <Text style={[styles.sanctuaryCardDesc, { color: theme.textMuted }]}>
+          <Text style={styles.sanctuaryCardTitle}>Thought Dump</Text>
+          <Text style={styles.sanctuaryCardDesc}>
             Empty your heavy mind without judgment
           </Text>
         </Pressable>
@@ -386,34 +468,35 @@ export default function HomeScreen() {
         transparent={true}
         onRequestClose={() => {
           setCalendarVisible(false);
-          setSelectedDayRecord(null);
+          setModalSelectedRecord(null);
         }}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalSheet, { backgroundColor: '#100D18', borderColor: theme.border }]}>
+          <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
               <View>
-                <Text style={[styles.modalMonthTitle, { color: theme.text }]}>
+                <Text style={styles.modalMonthTitle}>
                   November 2026
                 </Text>
-                <Text style={[styles.modalMonthDesc, { color: theme.textMuted }]}>
+                <Text style={styles.modalMonthDesc}>
                   Every flower reflects your authentic emotional path
                 </Text>
               </View>
-              <Pressable 
+              <Pressable
                 onPress={() => {
                   setCalendarVisible(false);
-                  setSelectedDayRecord(null);
+                  setModalSelectedRecord(null);
                 }}
-                style={[styles.closeCircle, { backgroundColor: theme.surfaceSubtle }]}
+                style={styles.closeCircle}
+                accessibilityLabel="Close"
               >
-                <X size={18} color={theme.text} />
+                <X size={18} color="#FAF5EE" />
               </Pressable>
             </View>
 
             <View style={styles.monthHeaderRow}>
               {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, i) => (
-                <Text key={i} style={[styles.monthHeaderDay, { color: theme.textMuted }]}>
+                <Text key={i} style={styles.monthHeaderDay}>
                   {day}
                 </Text>
               ))}
@@ -421,31 +504,27 @@ export default function HomeScreen() {
 
             <View style={styles.monthGrid}>
               {monthDays.map((md, idx) => {
-                const emoCfg = md.emotion ? emotionConfig[md.emotion] : null;
-                const isSelected = selectedDayRecord?.day === md.day;
+                const flowerColor = md.mood ? moodConfig[md.mood].color : Palette.flowerNeutral;
+                const isSelected = modalSelectedRecord?.day === md.day;
 
                 return (
                   <Pressable
                     key={idx}
                     style={[
                       styles.calendarCell,
-                      isSelected && { borderColor: Palette.warmGold, borderWidth: 1.5, backgroundColor: '#1D172A' }
+                      isSelected && styles.calendarCellSelected
                     ]}
-                    onPress={() => setSelectedDayRecord(md)}
+                    onPress={() => setModalSelectedRecord(md)}
                   >
                     <View style={styles.cellBloom}>
-                      {emoCfg ? (
-                        <FlowerBloom color={emoCfg.color} size={22} />
-                      ) : (
-                        <View style={[styles.restingDot, { opacity: 0.3 }]} />
-                      )}
+                      <FigmaFlower color={flowerColor} size={22} />
                     </View>
                     <View style={styles.cellFooter}>
-                      <Text style={[styles.cellDateText, { color: theme.text }]}>
+                      <Text style={styles.cellDateText}>
                         {md.day}
                       </Text>
                       {md.tasksCompleted && md.tasksCompleted > 0 ? (
-                        <View style={[styles.cellTaskDot, { backgroundColor: Palette.warmCaramel }]} />
+                        <View style={styles.cellTaskDot} />
                       ) : null}
                     </View>
                   </Pressable>
@@ -453,47 +532,37 @@ export default function HomeScreen() {
               })}
             </View>
 
-            {selectedDayRecord && (
-              <View style={[styles.daySummaryBox, { backgroundColor: '#171322', borderColor: theme.border }]}>
+            {modalSelectedRecord && (
+              <View style={styles.daySummaryBox}>
                 <View style={styles.summaryTop}>
                   <View style={styles.summaryTitleRow}>
-                    {selectedDayRecord.emotion ? (
-                      <FlowerBloom color={emotionConfig[selectedDayRecord.emotion].color} size={28} />
-                    ) : (
-                      <Sparkles size={20} color={Palette.warmGold} />
-                    )}
+                    <FigmaFlower
+                      color={modalSelectedRecord.mood ? moodConfig[modalSelectedRecord.mood].color : Palette.flowerNeutral}
+                      size={28}
+                    />
                     <View style={{ marginLeft: 10 }}>
-                      <Text style={[styles.summaryDateHeading, { color: theme.text }]}>
-                        November {selectedDayRecord.day}, 2026
+                      <Text style={styles.summaryDateHeading}>
+                        November {modalSelectedRecord.day}, 2026
                       </Text>
-                      <Text style={[styles.summaryEmotionName, { color: theme.textMuted }]}>
-                        {selectedDayRecord.emotion 
-                          ? `${emotionConfig[selectedDayRecord.emotion].label} Bloom • ${emotionConfig[selectedDayRecord.emotion].desc}`
-                          : 'A gentle, restful day'}
+                      <Text style={styles.summaryEmotionName}>
+                        {modalSelectedRecord.mood
+                          ? `${moodConfig[modalSelectedRecord.mood].name} Bloom`
+                          : 'A quiet, unrecorded day'}
                       </Text>
                     </View>
                   </View>
-                  <Pressable onPress={() => setSelectedDayRecord(null)}>
-                    <X size={16} color={theme.textMuted} />
+                  <Pressable onPress={() => setModalSelectedRecord(null)}>
+                    <X size={16} color="#A89E96" />
                   </Pressable>
                 </View>
 
                 <View style={styles.summaryMetaRow}>
                   <View style={styles.metaPill}>
-                    <CheckCircle2 size={13} color={Palette.warmCaramel} />
-                    <Text style={[styles.metaPillText, { color: theme.text }]}>
-                      {selectedDayRecord.tasksCompleted ?? 0} tasks completed
+                    <CheckCircle2 size={13} color={Palette.warmApricot} />
+                    <Text style={styles.metaPillText}>
+                      {modalSelectedRecord.tasksCompleted ?? 0} tasks completed
                     </Text>
                   </View>
-
-                  {selectedDayRecord.hasNote && (
-                    <View style={styles.metaPill}>
-                      <BookHeart size={13} color={Palette.warmSand} />
-                      <Text style={[styles.metaPillText, { color: theme.text }]}>
-                        Personal entry recorded
-                      </Text>
-                    </View>
-                  )}
                 </View>
               </View>
             )}
@@ -510,121 +579,114 @@ const styles = StyleSheet.create({
   },
   contentContainer: {
     paddingHorizontal: Spacing.base,
-    paddingTop: 54,
+    paddingTop: Platform.OS === 'ios' ? 16 : 24,
     paddingBottom: Spacing.huge,
   },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.md,
+    marginTop: Platform.OS === 'web' ? 8 : 4,
   },
   greetingColumn: {
     flex: 1,
   },
   greetingSmallText: {
-    fontFamily: Typography.sans,
-    fontSize: 14.5,
-    fontWeight: '500',
-    marginBottom: 2,
-  },
-  greetingTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    fontFamily: Typography.mono,
+    fontSize: 12,
+    letterSpacing: 1.2,
+    color: Palette.obsidianTextMuted,
+    marginBottom: 4,
   },
   greetingLargeText: {
     fontFamily: Typography.serif,
     fontSize: 22,
     fontWeight: '600',
+    color: Palette.obsidianText,
     letterSpacing: -0.3,
   },
   avatarButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#1A1424',
-    borderWidth: 1.5,
-    borderColor: '#382A4A',
+    backgroundColor: Palette.obsidianSurfaceElevated,
+    borderWidth: 1,
+    borderColor: Palette.obsidianBorder,
+    marginRight: 0,
   },
-  avatarOuterRing: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: '#261B36',
-    alignItems: 'center',
-    justifyContent: 'center',
+  heroCard: {
+    height: 180,
+    borderRadius: 22,
+    backgroundColor: Palette.heroBase,
+    borderWidth: 1,
+    borderColor: Palette.obsidianBorder,
     overflow: 'hidden',
-  },
-  avatarHead: {
-    width: 9,
-    height: 9,
-    borderRadius: 4.5,
-    backgroundColor: Palette.warmSand,
-  },
-  avatarBody: {
-    width: 17,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: '#9B8FC4',
-    marginTop: 2,
-  },
-  heroCardContainer: {
+    flexDirection: 'row',
+    marginBottom: Spacing.lg,
     position: 'relative',
-    height: 154,
-    borderRadius: 22,
-    overflow: 'hidden',
-    marginBottom: Spacing.xl,
-    backgroundColor: '#201332',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    ...Shadows.gentle,
   },
-  heroBannerImage: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 22,
-  },
-  heroTextOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    bottom: 0,
-    width: '68%',
-    justifyContent: 'center',
-    paddingLeft: Spacing.md,
-  },
-  heroTextBackdrop: {
-    backgroundColor: 'rgba(15, 11, 22, 0.76)',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+  heroTextSection: {
+    flex: 1,
+    paddingLeft: 22,
+    paddingTop: 18,
+    paddingBottom: 16,
+    justifyContent: 'flex-start',
+    zIndex: 2,
   },
   heroDateTag: {
-    fontFamily: Typography.sans,
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 0.8,
-    color: '#D8B4D4',
-    marginBottom: 4,
+    fontFamily: Typography.mono,
+    fontSize: 12,
+    letterSpacing: 1.5,
+    color: '#A89E96',
+    marginBottom: 6,
   },
   heroQuoteSerif: {
     fontFamily: Typography.serif,
-    fontSize: 17.5,
-    fontWeight: '600',
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: '500',
     color: '#FAF5EE',
-    lineHeight: 24,
-    letterSpacing: -0.2,
+    letterSpacing: -0.4,
   },
-  heroSubQuote: {
-    fontFamily: Typography.sans,
-    fontSize: 11,
-    color: '#D8B4D4',
-    marginTop: 3,
-    opacity: 0.9,
+  heroArtworkContainer: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    top: -2,
+    width: 250,
+    overflow: 'hidden',
+    zIndex: 1,
+  },
+  heroMoonWrapper: {
+    position: 'absolute',
+    right: -10,
+    top: -20,
+  },
+  heroStairLower: {
+    position: 'absolute',
+    right: 138,
+    bottom: 0,
+    width: 104,
+    height: 28,
+    backgroundColor: '#352319',
+  },
+  heroStairUpper: {
+    position: 'absolute',
+    right: 28,
+    bottom: 0,
+    width: 124,
+    height: 52,
+    backgroundColor: '#573824',
+  },
+  heroPlantIllustration: {
+    position: 'absolute',
+    right: -4,
+    bottom: 0,
+    width: 232,
+    height: 154,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -632,125 +694,133 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: Spacing.sm,
   },
+  sectionHeaderRowStacked: {
+    marginBottom: Spacing.sm,
+  },
   sectionTitle: {
     fontFamily: Typography.serif,
-    fontSize: 17.5,
+    fontSize: 22,
     fontWeight: '600',
-    letterSpacing: -0.2,
+    color: Palette.obsidianText,
+    letterSpacing: -0.3,
   },
-  counterBadge: {
+  sectionSubtitle: {
+    fontFamily: Typography.sans,
+    fontSize: 14,
+    color: Palette.obsidianTextMuted,
+    marginTop: 4,
+  },
+  taskCounterPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 14,
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
-  counterText: {
-    fontFamily: Typography.sans,
+  taskCounterPillText: {
+    fontFamily: Typography.mono,
     fontSize: 13,
-    fontWeight: '600',
-    color: Palette.warmSand,
+    fontWeight: '500',
+    color: Palette.warmApricot,
   },
-  sectionSubtitle: {
-    fontFamily: Typography.sans,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  darkFocusCard: {
+  cardSurface: {
+    backgroundColor: Palette.obsidianSurface,
     borderRadius: 22,
     borderWidth: 1,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.xs,
-    marginBottom: Spacing.xl,
-    ...Shadows.soft,
+    borderColor: Palette.obsidianBorder,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    marginBottom: Spacing.lg,
+  },
+  taskDivider: {
+    height: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    marginLeft: 40,
   },
   taskItemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 10,
   },
   taskCircleButton: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     borderWidth: 1.8,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 14,
+    marginRight: 16,
   },
   taskLabelText: {
     fontFamily: Typography.sans,
-    fontSize: 14.5,
-    fontWeight: '500',
+    fontSize: 15,
+    fontWeight: '400',
+    color: '#FAF5EE',
   },
-  taskDivider: {
-    height: 1,
+  taskLabelDone: {
+    textDecorationLine: 'line-through',
+    color: Palette.obsidianTextMuted,
   },
-  moodCard: {
+  cardSurfaceMood: {
+    backgroundColor: Palette.obsidianSurface,
     borderRadius: 22,
     borderWidth: 1,
-    padding: Spacing.base,
-    marginBottom: Spacing.xl,
-    ...Shadows.soft,
+    borderColor: Palette.obsidianBorder,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    marginBottom: Spacing.lg,
   },
-  moodCardSubheader: {
-    fontFamily: Typography.sans,
-    fontSize: 12.5,
-    fontWeight: '600',
-  },
-  moodCardTitle: {
-    fontFamily: Typography.serif,
-    fontSize: 16.5,
-    fontWeight: '600',
-    marginTop: 2,
-    marginBottom: Spacing.md,
-  },
-  emotionPillsRow: {
+  moodRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    justifyContent: 'space-between',
+    paddingVertical: 2,
   },
-  emotionNamePill: {
-    flexDirection: 'row',
+  moodItemContainer: {
+    width: '25%',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 18,
-    borderWidth: 1,
+    justifyContent: 'center',
   },
-  emotionNameText: {
+  moodSvgWrapper: {
+    width: 42,
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  moodItemLabel: {
     fontFamily: Typography.sans,
-    fontSize: 12.5,
+    fontSize: 12,
+    marginTop: 4,
+    textAlign: 'center',
   },
-  monthExpandPill: {
+  viewMonthTabletButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 20,
-    backgroundColor: '#1E172B',
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
     borderWidth: 1,
-    borderColor: '#302544',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
-  monthExpandPillText: {
+  viewMonthTabletText: {
     fontFamily: Typography.sans,
     fontSize: 12,
-    fontWeight: '600',
-    color: '#FAF5EE',
+    fontWeight: '500',
+    color: '#C8B89E',
   },
-  weeklyBloomContainer: {
-    backgroundColor: '#120F18',
+  weeklyBloomCard: {
+    backgroundColor: Palette.obsidianSurface,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
-    paddingVertical: 14,
-    paddingHorizontal: 8,
-    marginBottom: Spacing.xl,
-    ...Shadows.soft,
+    borderColor: Palette.obsidianBorder,
+    paddingHorizontal: 12,
+    paddingTop: 16,
+    paddingBottom: 18,
+    marginBottom: Spacing.lg,
   },
   weeklyColumnsRow: {
     flexDirection: 'row',
@@ -762,24 +832,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 10,
-    borderRadius: 16,
+    borderRadius: 14,
   },
-  todayActiveCapsule: {
-    backgroundColor: '#20182E',
+  weekdayColumnSelected: {
     borderWidth: 1,
-    borderColor: 'rgba(224, 169, 109, 0.28)',
-    borderRadius: 16,
+    borderColor: '#D4A373',
+    borderRadius: 14,
+    backgroundColor: 'rgba(212, 163, 115, 0.08)',
   },
   weekdayHeaderLabel: {
     fontFamily: Typography.sans,
     fontSize: 12,
-    fontWeight: '600',
-    color: '#847B90',
+    color: Palette.obsidianTextMuted,
     marginBottom: 8,
-  },
-  todayHeaderLabel: {
-    color: '#FAF5EE',
-    fontWeight: '700',
   },
   flowerBloomSlot: {
     height: 32,
@@ -787,33 +852,62 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 8,
   },
-  restingDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-  },
-  dateNumberIndicatorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   dateNumberText: {
+    fontFamily: Typography.mono,
+    fontSize: 13,
+    color: '#FAF5EE',
+    marginBottom: 4,
+  },
+  taskDotIndicator: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#D4A373',
+  },
+  bloomCardDivider: {
+    height: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    marginTop: 14,
+    marginBottom: 14,
+  },
+  selectedDayDetailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    marginBottom: 10,
+  },
+  selectedDayDateTitle: {
     fontFamily: Typography.sans,
-    fontSize: 12,
+    fontSize: 15,
     fontWeight: '600',
     color: '#FAF5EE',
   },
-  todayDateNumberText: {
-    color: Palette.warmSand,
-    fontWeight: '700',
+  selectedDayMetaLabel: {
+    fontFamily: Typography.sans,
+    fontSize: 12,
+    color: Palette.obsidianTextMuted,
   },
-  taskGreenDot: {
-    width: 4.5,
-    height: 4.5,
-    borderRadius: 2.5,
-    backgroundColor: Palette.warmCaramel,
-    marginLeft: 3.5,
+  selectedDayTaskRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+  },
+  selectedDayTaskCheckCircle: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1.8,
+    borderColor: '#D4A373',
+    backgroundColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  selectedDayTaskText: {
+    fontFamily: Typography.sans,
+    fontSize: 14,
+    color: '#FAF5EE',
   },
   sanctuaryGrid: {
     flexDirection: 'row',
@@ -822,10 +916,11 @@ const styles = StyleSheet.create({
   },
   sanctuaryCard: {
     flex: 1,
-    borderRadius: Radius.lg,
+    borderRadius: 22,
     borderWidth: 1,
+    borderColor: Palette.obsidianBorder,
+    backgroundColor: Palette.obsidianSurface,
     padding: Spacing.md,
-    ...Shadows.soft,
   },
   sanctuaryIconBox: {
     width: 36,
@@ -839,16 +934,18 @@ const styles = StyleSheet.create({
     fontFamily: Typography.serif,
     fontSize: 14,
     fontWeight: '600',
+    color: Palette.obsidianText,
     marginBottom: 4,
   },
   sanctuaryCardDesc: {
     fontFamily: Typography.sans,
     fontSize: 11.5,
     lineHeight: 16,
+    color: Palette.obsidianTextMuted,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    backgroundColor: 'rgba(0, 0, 0, 0.82)',
     justifyContent: 'flex-end',
   },
   modalSheet: {
@@ -856,8 +953,9 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: Radius.xl,
     borderTopRightRadius: Radius.xl,
     borderTopWidth: 1,
+    borderColor: Palette.obsidianBorder,
+    backgroundColor: '#120F16',
     padding: Spacing.base,
-    ...Shadows.gentle,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -866,17 +964,19 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
     paddingBottom: Spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    borderBottomColor: Palette.obsidianBorderSubtle,
   },
   modalMonthTitle: {
     fontFamily: Typography.serif,
     fontSize: 20,
     fontWeight: '700',
+    color: Palette.obsidianText,
   },
   modalMonthDesc: {
     fontFamily: Typography.sans,
     fontSize: 12,
     marginTop: 2,
+    color: Palette.obsidianTextMuted,
   },
   closeCircle: {
     width: 32,
@@ -884,6 +984,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: Palette.obsidianSurfaceElevated,
   },
   monthHeaderRow: {
     flexDirection: 'row',
@@ -893,9 +994,10 @@ const styles = StyleSheet.create({
   monthHeaderDay: {
     flex: 1,
     textAlign: 'center',
-    fontFamily: Typography.sans,
+    fontFamily: Typography.mono,
     fontSize: 11,
     fontWeight: '700',
+    color: Palette.obsidianTextMuted,
   },
   monthGrid: {
     flexDirection: 'row',
@@ -909,6 +1011,11 @@ const styles = StyleSheet.create({
     borderRadius: Radius.sm,
     paddingVertical: 2,
   },
+  calendarCellSelected: {
+    borderColor: Palette.warmApricot,
+    borderWidth: 1.5,
+    backgroundColor: Palette.obsidianSurfaceElevated,
+  },
   cellBloom: {
     height: 26,
     alignItems: 'center',
@@ -921,21 +1028,24 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   cellDateText: {
-    fontFamily: Typography.sans,
+    fontFamily: Typography.mono,
     fontSize: 10,
     fontWeight: '500',
+    color: Palette.obsidianText,
   },
   cellTaskDot: {
     width: 3.5,
     height: 3.5,
     borderRadius: 2,
+    backgroundColor: Palette.leafGreen,
   },
   daySummaryBox: {
     marginTop: Spacing.md,
     padding: Spacing.base,
     borderRadius: Radius.lg,
     borderWidth: 1,
-    ...Shadows.soft,
+    borderColor: Palette.obsidianBorder,
+    backgroundColor: Palette.obsidianSurface,
   },
   summaryTop: {
     flexDirection: 'row',
@@ -951,10 +1061,12 @@ const styles = StyleSheet.create({
     fontFamily: Typography.serif,
     fontSize: 15,
     fontWeight: '600',
+    color: Palette.obsidianText,
   },
   summaryEmotionName: {
     fontFamily: Typography.sans,
     fontSize: 12,
+    color: Palette.obsidianTextMuted,
     marginTop: 2,
   },
   summaryMetaRow: {
@@ -970,5 +1082,6 @@ const styles = StyleSheet.create({
   metaPillText: {
     fontFamily: Typography.sans,
     fontSize: 11.5,
+    color: Palette.obsidianText,
   },
 });

@@ -21,14 +21,14 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Palette.warmGold,
+        tabBarActiveTintColor: Palette.warmApricot,
         tabBarInactiveTintColor: '#6E6678',
         tabBarStyle: {
-          backgroundColor: '#07060A',
-          borderTopColor: 'rgba(255, 255, 255, 0.05)',
+          backgroundColor: Palette.obsidianBg,
+          borderTopColor: 'rgba(255, 255, 255, 0.07)',
           borderTopWidth: 1,
-          height: 66,
-          paddingBottom: 10,
+          height: 64,
+          paddingBottom: 8,
           paddingTop: 8,
         },
         tabBarLabelStyle: {
@@ -54,11 +54,11 @@ export default function TabLayout() {
             <Pressable 
               style={({ pressed }) => [
                 styles.quickAddButton,
-                { backgroundColor: Palette.warmGold, opacity: pressed ? 0.75 : 1 }
+                { backgroundColor: Palette.warmApricot, opacity: pressed ? 0.75 : 1 }
               ]}
               accessibilityLabel="Quick add"
             >
-              <Plus size={18} color="#07060A" strokeWidth={2.5} />
+              <Plus size={18} color="#0C0A09" strokeWidth={2.5} />
             </Pressable>
           </Link>
         ),
@@ -69,8 +69,9 @@ export default function TabLayout() {
           headerShown: false,
           title: 'Home',
           tabBarIcon: ({ color, focused }) => (
-            <View style={focused ? styles.activeTabGlow : undefined}>
-              <Sun size={22} color={color} strokeWidth={focused ? 2.3 : 1.8} />
+            <View style={styles.tabIconWrapper}>
+              <Sun size={20} color={color} strokeWidth={focused ? 2.2 : 1.7} />
+              {focused && <View style={styles.activeTabUnderline} />}
             </View>
           ),
         }}
@@ -81,7 +82,10 @@ export default function TabLayout() {
           title: 'Journal',
           headerTitle: 'Personal Journal',
           tabBarIcon: ({ color, focused }) => (
-            <BookHeart size={22} color={color} strokeWidth={focused ? 2.3 : 1.8} />
+            <View style={styles.tabIconWrapper}>
+              <BookHeart size={20} color={color} strokeWidth={focused ? 2.2 : 1.7} />
+              {focused && <View style={styles.activeTabUnderline} />}
+            </View>
           ),
         }}
       />
@@ -91,7 +95,10 @@ export default function TabLayout() {
           title: 'Tasks',
           headerTitle: 'Everyday Tasks',
           tabBarIcon: ({ color, focused }) => (
-            <CheckCircle2 size={22} color={color} strokeWidth={focused ? 2.3 : 1.8} />
+            <View style={styles.tabIconWrapper}>
+              <CheckCircle2 size={20} color={color} strokeWidth={focused ? 2.2 : 1.7} />
+              {focused && <View style={styles.activeTabUnderline} />}
+            </View>
           ),
         }}
       />
@@ -101,7 +108,10 @@ export default function TabLayout() {
           title: 'Grow',
           headerTitle: 'Bloom Garden',
           tabBarIcon: ({ color, focused }) => (
-            <Sprout size={22} color={color} strokeWidth={focused ? 2.3 : 1.8} />
+            <View style={styles.tabIconWrapper}>
+              <Sprout size={20} color={color} strokeWidth={focused ? 2.2 : 1.7} />
+              {focused && <View style={styles.activeTabUnderline} />}
+            </View>
           ),
         }}
       />
@@ -111,7 +121,10 @@ export default function TabLayout() {
           title: 'Discover',
           headerTitle: 'Mental Awareness & Wellbeing',
           tabBarIcon: ({ color, focused }) => (
-            <Compass size={22} color={color} strokeWidth={focused ? 2.3 : 1.8} />
+            <View style={styles.tabIconWrapper}>
+              <Compass size={20} color={color} strokeWidth={focused ? 2.2 : 1.7} />
+              {focused && <View style={styles.activeTabUnderline} />}
+            </View>
           ),
         }}
       />
@@ -128,8 +141,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  activeTabGlow: {
+  tabIconWrapper: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  activeTabUnderline: {
+    width: 14,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: Palette.warmApricot,
+    marginTop: 3,
   },
 });

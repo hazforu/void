@@ -36,6 +36,10 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
+# figma design
+*.fig
+assets/design/
+
 # generated native folders
 /ios
 /android

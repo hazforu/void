@@ -49,15 +49,16 @@ export const Palette = {
   flowerCoral: '#E07A6F',
   flowerTerracotta: '#C87D75',
   flowerCenterDark: '#171310',
+  flowerNeutral: '#322B26',
 
   moodJoyful: '#E3C26B',
   moodCalm: '#8FA287',
   moodLoved: '#D98A9D',
-  moodGrateful: '#D4A373',
-  moodTired: '#B8ACA1',
-  moodAnxious: '#7C9EB2',
-  moodHeavy: '#9B8FC4',
-  moodAngry: '#C87D75',
+  moodGrateful: '#7C9EB2',
+  moodTired: '#9B8FC4',
+  moodAnxious: '#C49774',
+  moodHeavy: '#E09448',
+  moodAngry: '#C86658',
 };
 
 export default {
