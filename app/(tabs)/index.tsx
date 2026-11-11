@@ -10,6 +10,7 @@ import {
   Platform
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { G, Ellipse, Circle, Defs, RadialGradient, Stop, Path } from 'react-native-svg';
 import {
   Check,
@@ -23,7 +24,7 @@ import {
 } from 'lucide-react-native';
 
 import Colors, { Palette } from '@/constants/Colors';
-import { Typography, Spacing, Radius } from '@/constants/Theme';
+import { Typography, Spacing, Radius, font } from '@/constants/Theme';
 import { useColorScheme } from '@/components/useColorScheme';
 
 type MoodType = 'Joyful' | 'Calm' | 'Loved' | 'Grateful' | 'Tired' | 'Anxious' | 'Heavy' | 'Angry';
@@ -153,8 +154,80 @@ function MoodCircleSvg({
   );
 }
 
+const HERO_REF_WIDTH = 488;
+const HERO_HEIGHT = 180;
+
+function HeroCard() {
+  const [width, setWidth] = useState(0);
+  const s = width ? Math.min(width / HERO_REF_WIDTH, 1) : 1;
+  const shift = (1 - s) * 180;
+
+  return (
+    <View
+      style={[styles.heroCard, { height: HERO_HEIGHT }]}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+    >
+      <View
+        style={{
+          flex: 1,
+          paddingLeft: 22 * s,
+          paddingTop: 18,
+          paddingBottom: 16,
+          zIndex: 2,
+        }}
+      >
+        <Text
+          style={[
+            styles.heroDateTag,
+            { fontSize: 12 * s, letterSpacing: 1.5 * s, marginBottom: 6 },
+          ]}
+        >
+          THU, NOV 7
+        </Text>
+        <Text
+          style={[
+            styles.heroQuoteSerif,
+            { fontSize: 28 * s, lineHeight: 34 * s, letterSpacing: -0.4 * s },
+          ]}
+        >
+          Small steps{'\n'}create big changes.
+        </Text>
+      </View>
+
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          right: -2 - shift,
+          top: -2,
+          bottom: -2,
+          width: 250,
+          overflow: 'hidden',
+          zIndex: 1,
+        }}
+      >
+        <View style={{ position: 'absolute', right: -10, top: -20 }}>
+          <HeroMoonSvg size={256} />
+        </View>
+        <Image
+          source={require('@/assets/illustration/hero_plant.png')}
+          resizeMode="cover"
+          style={{
+            position: 'absolute',
+            right: -4,
+            bottom: 0,
+            width: 232,
+            height: 154,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
 export default function HomeScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme];
 
@@ -225,7 +298,7 @@ export default function HomeScreen() {
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: Palette.obsidianBg }]}
-      contentContainerStyle={styles.contentContainer}
+      contentContainerStyle={[styles.contentContainer, { paddingTop: insets.top + 16 }]}
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.headerRow}>
@@ -247,31 +320,7 @@ export default function HomeScreen() {
         </Pressable>
       </View>
 
-      <View style={styles.heroCard}>
-        <View style={styles.heroTextSection}>
-          <Text style={styles.heroDateTag}>
-            THU, NOV 7
-          </Text>
-          <Text style={styles.heroQuoteSerif}>
-            Small steps{'\n'}create big changes.
-          </Text>
-        </View>
-
-        <View style={styles.heroArtworkContainer} pointerEvents="none">
-          <View style={styles.heroMoonWrapper}>
-            <HeroMoonSvg size={256} />
-          </View>
-
-          <View style={styles.heroStairLower} />
-          <View style={styles.heroStairUpper} />
-
-          <Image
-            source={require('@/assets/illustration/hero_plant.png')}
-            style={styles.heroPlantIllustration}
-            resizeMode="cover"
-          />
-        </View>
-      </View>
+      <HeroCard />
 
       <View style={styles.sectionHeaderRow}>
         <Text style={styles.sectionTitle}>Today's Overview</Text>
@@ -593,16 +642,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   greetingSmallText: {
-    fontFamily: Typography.mono,
+    ...font('mono', '400'),
     fontSize: 12,
     letterSpacing: 1.2,
     color: Palette.obsidianTextMuted,
     marginBottom: 4,
   },
   greetingLargeText: {
-    fontFamily: Typography.serif,
+    ...font('serif', '600'),
     fontSize: 22,
-    fontWeight: '600',
     color: Palette.obsidianText,
     letterSpacing: -0.3,
   },
@@ -637,17 +685,16 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   heroDateTag: {
-    fontFamily: Typography.mono,
+    ...font('mono', '400'),
     fontSize: 12,
     letterSpacing: 1.5,
     color: '#A89E96',
     marginBottom: 6,
   },
   heroQuoteSerif: {
-    fontFamily: Typography.serif,
+    ...font('serif', '500'),
     fontSize: 28,
     lineHeight: 34,
-    fontWeight: '500',
     color: '#FAF5EE',
     letterSpacing: -0.4,
   },
@@ -664,22 +711,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: -10,
     top: -20,
-  },
-  heroStairLower: {
-    position: 'absolute',
-    right: 138,
-    bottom: 0,
-    width: 104,
-    height: 28,
-    backgroundColor: '#352319',
-  },
-  heroStairUpper: {
-    position: 'absolute',
-    right: 28,
-    bottom: 0,
-    width: 124,
-    height: 52,
-    backgroundColor: '#573824',
   },
   heroPlantIllustration: {
     position: 'absolute',
@@ -698,14 +729,13 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   sectionTitle: {
-    fontFamily: Typography.serif,
+    ...font('serif', '600'),
     fontSize: 22,
-    fontWeight: '600',
     color: Palette.obsidianText,
     letterSpacing: -0.3,
   },
   sectionSubtitle: {
-    fontFamily: Typography.sans,
+    ...font('sans', '400'),
     fontSize: 14,
     color: Palette.obsidianTextMuted,
     marginTop: 4,
@@ -721,9 +751,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   taskCounterPillText: {
-    fontFamily: Typography.mono,
+    ...font('mono', '500'),
     fontSize: 13,
-    fontWeight: '500',
     color: Palette.warmApricot,
   },
   cardSurface: {
@@ -755,9 +784,8 @@ const styles = StyleSheet.create({
     marginRight: 16,
   },
   taskLabelText: {
-    fontFamily: Typography.sans,
+    ...font('sans', '400'),
     fontSize: 15,
-    fontWeight: '400',
     color: '#FAF5EE',
   },
   taskLabelDone: {
@@ -790,7 +818,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   moodItemLabel: {
-    fontFamily: Typography.sans,
+    ...font('sans', '400'),
     fontSize: 12,
     marginTop: 4,
     textAlign: 'center',
@@ -807,9 +835,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   viewMonthTabletText: {
-    fontFamily: Typography.sans,
+    ...font('sans', '500'),
     fontSize: 12,
-    fontWeight: '500',
     color: '#C8B89E',
   },
   weeklyBloomCard: {
@@ -841,7 +868,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(212, 163, 115, 0.08)',
   },
   weekdayHeaderLabel: {
-    fontFamily: Typography.sans,
+    ...font('sans', '400'),
     fontSize: 12,
     color: Palette.obsidianTextMuted,
     marginBottom: 8,
@@ -853,7 +880,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   dateNumberText: {
-    fontFamily: Typography.mono,
+    ...font('mono', '400'),
     fontSize: 13,
     color: '#FAF5EE',
     marginBottom: 4,
@@ -878,13 +905,12 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   selectedDayDateTitle: {
-    fontFamily: Typography.sans,
+    ...font('sans', '600'),
     fontSize: 15,
-    fontWeight: '600',
     color: '#FAF5EE',
   },
   selectedDayMetaLabel: {
-    fontFamily: Typography.sans,
+    ...font('sans', '400'),
     fontSize: 12,
     color: Palette.obsidianTextMuted,
   },
@@ -905,7 +931,7 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   selectedDayTaskText: {
-    fontFamily: Typography.sans,
+    ...font('sans', '400'),
     fontSize: 14,
     color: '#FAF5EE',
   },
@@ -931,14 +957,13 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   sanctuaryCardTitle: {
-    fontFamily: Typography.serif,
+    ...font('serif', '600'),
     fontSize: 14,
-    fontWeight: '600',
     color: Palette.obsidianText,
     marginBottom: 4,
   },
   sanctuaryCardDesc: {
-    fontFamily: Typography.sans,
+    ...font('sans', '400'),
     fontSize: 11.5,
     lineHeight: 16,
     color: Palette.obsidianTextMuted,
@@ -967,13 +992,12 @@ const styles = StyleSheet.create({
     borderBottomColor: Palette.obsidianBorderSubtle,
   },
   modalMonthTitle: {
-    fontFamily: Typography.serif,
+    ...font('serif', '700'),
     fontSize: 20,
-    fontWeight: '700',
     color: Palette.obsidianText,
   },
   modalMonthDesc: {
-    fontFamily: Typography.sans,
+    ...font('sans', '400'),
     fontSize: 12,
     marginTop: 2,
     color: Palette.obsidianTextMuted,
@@ -994,9 +1018,8 @@ const styles = StyleSheet.create({
   monthHeaderDay: {
     flex: 1,
     textAlign: 'center',
-    fontFamily: Typography.mono,
+    ...font('mono', '700'),
     fontSize: 11,
-    fontWeight: '700',
     color: Palette.obsidianTextMuted,
   },
   monthGrid: {
@@ -1028,9 +1051,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   cellDateText: {
-    fontFamily: Typography.mono,
+    ...font('mono', '500'),
     fontSize: 10,
-    fontWeight: '500',
     color: Palette.obsidianText,
   },
   cellTaskDot: {
@@ -1058,13 +1080,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   summaryDateHeading: {
-    fontFamily: Typography.serif,
+    ...font('serif', '600'),
     fontSize: 15,
-    fontWeight: '600',
     color: Palette.obsidianText,
   },
   summaryEmotionName: {
-    fontFamily: Typography.sans,
+    ...font('sans', '400'),
     fontSize: 12,
     color: Palette.obsidianTextMuted,
     marginTop: 2,
@@ -1080,7 +1101,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   metaPillText: {
-    fontFamily: Typography.sans,
+    ...font('sans', '400'),
     fontSize: 11.5,
     color: Palette.obsidianText,
   },

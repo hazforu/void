@@ -1,43 +1,41 @@
 import React, { useState } from 'react';
-import { 
-  StyleSheet, 
-  ScrollView, 
-  View, 
-  Text, 
-  Pressable, 
-  Image,
+import {
+  StyleSheet,
+  ScrollView,
+  View,
+  Text,
+  Pressable,
   TextInput,
   Modal,
   Platform,
   KeyboardAvoidingView
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import Svg, { Path, Circle, Defs, RadialGradient, Stop, G, Ellipse } from 'react-native-svg';
-import { 
-  Search, 
-  PenLine, 
-  Plus, 
-  X, 
-  ChevronRight, 
-  FolderPlus, 
-  Lightbulb, 
-  CheckSquare, 
-  Feather, 
-  BookMarked, 
-  Quote, 
-  Archive, 
-  Eye, 
-  Flower2, 
-  RotateCcw, 
-  Camera, 
-  DoorOpen, 
+import { Image } from 'expo-image';
+import Svg, { Path, Circle } from 'react-native-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  Search,
+  Plus,
+  X,
+  Eye,
+  Flower2,
+  RotateCcw,
+  Camera,
+  DoorOpen,
   CloudMoon,
-  Trash2,
-  ArrowRight
+  Trash2
 } from 'lucide-react-native';
 
 import { Palette } from '@/constants/Colors';
-import { Typography, Spacing, Radius } from '@/constants/Theme';
+import { Spacing, font } from '@/constants/Theme';
+import { useFolders } from '@/constants/FoldersStore';
+import {
+  FolderCard,
+  NewFolderTile,
+  CreateFolderModal,
+  renderNoteFolderIcon
+} from '@/components/FolderCard';
 
 type JournalSegment = 'daily' | 'dream' | 'notes';
 
@@ -61,7 +59,7 @@ interface DreamEntry {
 
 interface NoteItem {
   id: string;
-  folder: string;
+  folder?: string;
   title: string;
   preview: string;
   dateTag: string;
@@ -92,12 +90,47 @@ function ThoughtDumpIcon({ size = 20, color = '#A89E96' }: { size?: number; colo
   );
 }
 
+const HERO = {
+  daily: {
+    source: require('@/assets/illustration/dailyjournal.illustration.png'),
+    ratio: 1536 / 825,
+    posY: '50%',
+  },
+  dream: {
+    source: require('@/assets/illustration/dream.illustration.png'),
+    ratio: 1536 / 600,
+    posY: '67%',
+  },
+  notes: {
+    source: require('@/assets/illustration/notes_illustration_cropped.png'),
+    ratio: 1077 / 505,
+    posY: '39%',
+  },
+} as const;
+
+function HeroImage({ hero }: { hero: (typeof HERO)[keyof typeof HERO] }) {
+  return (
+    <View style={[styles.heroFrame, { aspectRatio: hero.ratio }]}>
+      <Image
+        source={hero.source}
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        contentPosition={{ left: '50%', top: hero.posY }}
+        transition={150}
+      />
+    </View>
+  );
+}
+
 export default function JournalScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [activeSegment, setActiveSegment] = useState<JournalSegment>('daily');
-  const [showTooltip, setShowTooltip] = useState(true);
+  const { folders, addFolder } = useFolders();
+  const defaultFolders = ['Ideas', 'Poems', 'Stories']
+    .map((name) => folders.find((f) => f.name === name))
+    .filter((f): f is NonNullable<typeof f> => Boolean(f));
 
-  const [quickAddVisible, setQuickAddVisible] = useState(false);
   const [dumpModalVisible, setDumpModalVisible] = useState(false);
   const [searchModalVisible, setSearchModalVisible] = useState(false);
   const [editorModalVisible, setEditorModalVisible] = useState(false);
@@ -105,12 +138,24 @@ export default function JournalScreen() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [dumpInput, setDumpInput] = useState('');
-  const [newFolderName, setNewFolderName] = useState('');
 
   const [editorType, setEditorType] = useState<'entry' | 'dream' | 'note'>('entry');
   const [editorTitle, setEditorTitle] = useState('');
   const [editorBody, setEditorBody] = useState('');
   const [promptIndex, setPromptIndex] = useState(0);
+
+  const handleFloatingAdd = () => {
+    setEditorTitle('');
+    setEditorBody('');
+    if (activeSegment === 'daily') {
+      setEditorType('entry');
+    } else if (activeSegment === 'dream') {
+      setEditorType('dream');
+    } else {
+      setEditorType('note');
+    }
+    setEditorModalVisible(true);
+  };
 
   const prompts = [
     'What was one quiet moment from today that felt gentle?',
@@ -173,22 +218,13 @@ export default function JournalScreen() {
     }
   ]);
 
-  const [folders, setFolders] = useState([
-    { id: 'f1', name: 'Ideas', count: 12, icon: 'ideas' },
-    { id: 'f2', name: 'Plans', count: 5, icon: 'plans' },
-    { id: 'f3', name: 'Poems', count: 8, icon: 'poems', isWritingType: true },
-    { id: 'f4', name: 'Stories', count: 3, icon: 'stories', isWritingType: true },
-    { id: 'f5', name: 'Favourite lines', count: 14, icon: 'lines', isWritingType: true },
-    { id: 'f6', name: 'Misc', count: 7, icon: 'misc' }
-  ]);
-
   const [notes, setNotes] = useState<NoteItem[]>([
     {
       id: 'n1',
       folder: 'IDEAS',
       title: 'Minimalist desk setup with natural light',
       preview: 'A solid walnut surface, single mechanical keyboard, warm brass lamp, and a small ceramic pot with jade plant.',
-      dateTag: 'IDEAS · NOV 8',
+      dateTag: 'NOV 8',
       categoryColor: Palette.moodJoyful
     },
     {
@@ -196,24 +232,32 @@ export default function JournalScreen() {
       folder: 'POEMS',
       title: 'Autumn dusk through rain',
       preview: 'The street lamps flicker on one by one,\ncasting amber rings across wet slate.\nWe walk slower now that winter is near.',
-      dateTag: 'POEMS · NOV 6',
+      dateTag: 'NOV 6',
       categoryColor: Palette.moodLoved,
       isWritingType: true
     },
     {
       id: 'n3',
-      folder: 'PLANS',
-      title: 'Weekend garden overhaul',
-      preview: 'Pruning overgrown sage bushes, replenishing potting soil in the terracotta containers, and setting up winter frost covers.',
-      dateTag: 'PLANS · NOV 4',
+      folder: '',
+      title: 'Evening wind against the terrace',
+      preview: 'Sitting outside with warm tea while the city settles down into night.',
+      dateTag: 'NOV 5',
       categoryColor: Palette.moodCalm
     },
     {
       id: 'n4',
+      folder: 'PLANS',
+      title: 'Weekend garden overhaul',
+      preview: 'Pruning overgrown sage bushes, replenishing potting soil in the terracotta containers, and setting up winter frost covers.',
+      dateTag: 'NOV 4',
+      categoryColor: Palette.moodCalm
+    },
+    {
+      id: 'n5',
       folder: 'FAVOURITE LINES',
       title: 'On solitude and patience',
       preview: '"Do not hurry: how could you ever be anywhere else than here?"',
-      dateTag: 'FAVOURITE LINES · OCT 29',
+      dateTag: 'OCT 29',
       categoryColor: Palette.moodTired,
       isWritingType: true
     }
@@ -256,19 +300,6 @@ export default function JournalScreen() {
     setDumpItems(dumpItems.filter((item) => item.id !== id));
   };
 
-  const handleCreateFolder = () => {
-    if (!newFolderName.trim()) return;
-    const newF = {
-      id: `f_${Date.now()}`,
-      name: newFolderName.trim(),
-      count: 0,
-      icon: 'misc'
-    };
-    setFolders([...folders, newF]);
-    setNewFolderName('');
-    setNewFolderModalVisible(false);
-  };
-
   const handleSaveEditor = () => {
     if (!editorTitle.trim() && !editorBody.trim()) {
       setEditorModalVisible(false);
@@ -303,7 +334,7 @@ export default function JournalScreen() {
         folder: 'IDEAS',
         title: finalTitle,
         preview: finalBody,
-        dateTag: 'IDEAS · TODAY',
+        dateTag: 'TODAY',
         categoryColor: Palette.moodCalm
       };
       setNotes([newNote, ...notes]);
@@ -333,51 +364,6 @@ export default function JournalScreen() {
     }
   };
 
-  const renderFolderIcon = (iconName: string) => {
-    switch (iconName) {
-      case 'ideas':
-        return <Lightbulb size={18} color="#FAF5EE" strokeWidth={1.6} />;
-      case 'plans':
-        return <CheckSquare size={18} color="#FAF5EE" strokeWidth={1.6} />;
-      case 'poems':
-        return <Feather size={18} color="#FAF5EE" strokeWidth={1.6} />;
-      case 'stories':
-        return <BookMarked size={18} color="#FAF5EE" strokeWidth={1.6} />;
-      case 'lines':
-        return <Quote size={18} color="#FAF5EE" strokeWidth={1.6} />;
-      default:
-        return <Archive size={18} color="#FAF5EE" strokeWidth={1.6} />;
-    }
-  };
-
-  const getQuickAddOrder = () => {
-    if (activeSegment === 'daily') {
-      return [
-        { label: 'Write New Entry', type: 'entry' as const },
-        { label: 'Record Dream', type: 'dream' as const },
-        { label: 'Write New Note', type: 'note' as const },
-        { label: 'Add Folder', type: 'folder' as const },
-        { label: 'Thought Dump', type: 'dump' as const }
-      ];
-    }
-    if (activeSegment === 'dream') {
-      return [
-        { label: 'Record Dream', type: 'dream' as const },
-        { label: 'Write New Entry', type: 'entry' as const },
-        { label: 'Write New Note', type: 'note' as const },
-        { label: 'Add Folder', type: 'folder' as const },
-        { label: 'Thought Dump', type: 'dump' as const }
-      ];
-    }
-    return [
-      { label: 'Write New Note', type: 'note' as const },
-      { label: 'Add Folder', type: 'folder' as const },
-      { label: 'Write New Entry', type: 'entry' as const },
-      { label: 'Record Dream', type: 'dream' as const },
-      { label: 'Thought Dump', type: 'dump' as const }
-    ];
-  };
-
   const filteredEntries = journalEntries.filter(
     (e) => e.title.toLowerCase().includes(searchQuery.toLowerCase()) || e.preview.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -393,15 +379,15 @@ export default function JournalScreen() {
 
   return (
     <View style={[styles.mainScreenWrapper, { backgroundColor: Palette.obsidianBg }]}>
-      <ScrollView 
+      <ScrollView
         style={styles.container}
-        contentContainerStyle={styles.contentContainer}
+        contentContainerStyle={[styles.contentContainer, { paddingTop: insets.top + 16 }]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.headerRow}>
           <Text style={styles.headerTitle}>Journal</Text>
           <View style={styles.headerActions}>
-            <Pressable 
+            <Pressable
               style={styles.headerActionButton}
               onPress={() => setSearchModalVisible(true)}
               accessibilityLabel="Search journal"
@@ -409,7 +395,7 @@ export default function JournalScreen() {
               <Search size={20} color="#A89E96" strokeWidth={1.6} />
             </Pressable>
 
-            <Pressable 
+            <Pressable
               style={styles.headerActionButton}
               onPress={() => setDumpModalVisible(true)}
               accessibilityLabel="Open Thought Dump"
@@ -419,28 +405,14 @@ export default function JournalScreen() {
           </View>
         </View>
 
-        {showTooltip && (
-          <View style={styles.tooltipBanner}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.tooltipTitle}>Thought Dump</Text>
-              <Text style={styles.tooltipDesc}>
-                A private unfiltered stream to write freely without titles, folders, or judgment.
-              </Text>
-            </View>
-            <Pressable onPress={() => setShowTooltip(false)} style={styles.tooltipClose}>
-              <X size={15} color="#A89E96" />
-            </Pressable>
-          </View>
-        )}
-
         <View style={styles.segmentTabBar}>
-          <Pressable 
+          <Pressable
             style={styles.segmentTabItem}
             onPress={() => setActiveSegment('daily')}
           >
-            <Text 
+            <Text
               style={[
-                styles.segmentTabText, 
+                styles.segmentTabText,
                 activeSegment === 'daily' ? styles.segmentTabTextActive : styles.segmentTabTextInactive
               ]}
             >
@@ -449,13 +421,13 @@ export default function JournalScreen() {
             {activeSegment === 'daily' && <View style={styles.activeUnderline} />}
           </Pressable>
 
-          <Pressable 
+          <Pressable
             style={styles.segmentTabItem}
             onPress={() => setActiveSegment('dream')}
           >
-            <Text 
+            <Text
               style={[
-                styles.segmentTabText, 
+                styles.segmentTabText,
                 activeSegment === 'dream' ? styles.segmentTabTextActive : styles.segmentTabTextInactive
               ]}
             >
@@ -464,13 +436,13 @@ export default function JournalScreen() {
             {activeSegment === 'dream' && <View style={styles.activeUnderline} />}
           </Pressable>
 
-          <Pressable 
+          <Pressable
             style={styles.segmentTabItem}
             onPress={() => setActiveSegment('notes')}
           >
-            <Text 
+            <Text
               style={[
-                styles.segmentTabText, 
+                styles.segmentTabText,
                 activeSegment === 'notes' ? styles.segmentTabTextActive : styles.segmentTabTextInactive
               ]}
             >
@@ -482,36 +454,11 @@ export default function JournalScreen() {
 
         {activeSegment === 'daily' && (
           <View>
-            <View style={styles.dailyHeroSection}>
-              <View style={styles.heroTextColumn}>
-                <Text style={styles.dailyHeroHeadline}>
-                  A safe place for your thoughts
-                </Text>
-                <Pressable 
-                  style={styles.creamPrimaryButton}
-                  onPress={() => {
-                    setEditorType('entry');
-                    setEditorModalVisible(true);
-                  }}
-                  accessibilityLabel="Write New Entry"
-                >
-                  <PenLine size={16} color="#0C0A09" strokeWidth={2} />
-                  <Text style={styles.creamPrimaryButtonText}>Write New Entry</Text>
-                </Pressable>
-              </View>
-
-              <View style={styles.dailyHeroArtworkBox} pointerEvents="none">
-                <Image 
-                  source={require('@/assets/illustration/journal.illustration.png')}
-                  style={styles.dailyHeroImage}
-                  resizeMode="contain"
-                />
-              </View>
-            </View>
+            <HeroImage hero={HERO.daily} />
 
             <View style={styles.sectionHeaderRow}>
               <Text style={styles.sectionHeadingSerif}>Recent Entries</Text>
-              <Pressable onPress={() => {}} accessibilityLabel="See all entries">
+              <Pressable onPress={() => { }} accessibilityLabel="See all entries">
                 <Text style={styles.seeAllText}>See all</Text>
               </Pressable>
             </View>
@@ -520,8 +467,8 @@ export default function JournalScreen() {
 
             <View style={styles.cardsStack}>
               {journalEntries.map((entry) => (
-                <Pressable 
-                  key={entry.id} 
+                <Pressable
+                  key={entry.id}
                   style={[
                     styles.journalCardSurface,
                     entry.moodColor ? { borderLeftWidth: 3.5, borderLeftColor: entry.moodColor } : null
@@ -533,8 +480,8 @@ export default function JournalScreen() {
                     setEditorModalVisible(true);
                   }}
                 >
-                  <Text style={styles.cardTitleSerif}>{entry.title}</Text>
-                  <Text style={styles.cardBodyPreview} numberOfLines={2}>
+                  <Text style={styles.cardTitleSerif} numberOfLines={1}>{entry.title}</Text>
+                  <Text style={styles.cardBodyPreview} numberOfLines={1} ellipsizeMode="tail">
                     {entry.preview}
                   </Text>
                   <Text style={styles.cardTimestampMono}>{entry.time}</Text>
@@ -546,36 +493,11 @@ export default function JournalScreen() {
 
         {activeSegment === 'dream' && (
           <View>
-            <View style={styles.dreamHeroSection}>
-              <View style={styles.heroTextColumn}>
-                <Text style={styles.dailyHeroHeadline}>
-                  Capture what you dreamed last night
-                </Text>
-                <Pressable 
-                  style={styles.creamPrimaryButton}
-                  onPress={() => {
-                    setEditorType('dream');
-                    setEditorModalVisible(true);
-                  }}
-                  accessibilityLabel="Write New Dream"
-                >
-                  <PenLine size={16} color="#0C0A09" strokeWidth={2} />
-                  <Text style={styles.creamPrimaryButtonText}>Write New Dream</Text>
-                </Pressable>
-              </View>
-
-              <View style={styles.dreamHeroArtworkBox} pointerEvents="none">
-                <Image 
-                  source={require('@/assets/illustration/dream.illustration.png')}
-                  style={styles.dreamHeroImage}
-                  resizeMode="contain"
-                />
-              </View>
-            </View>
+            <HeroImage hero={HERO.dream} />
 
             <View style={styles.sectionHeaderRow}>
               <Text style={styles.sectionHeadingSerif}>Recent Dreams</Text>
-              <Pressable onPress={() => {}} accessibilityLabel="See all dreams">
+              <Pressable onPress={() => { }} accessibilityLabel="See all dreams">
                 <Text style={styles.seeAllText}>See all</Text>
               </Pressable>
             </View>
@@ -584,8 +506,8 @@ export default function JournalScreen() {
 
             <View style={styles.cardsStack}>
               {dreamEntries.map((dream) => (
-                <Pressable 
-                  key={dream.id} 
+                <Pressable
+                  key={dream.id}
                   style={[
                     styles.journalCardSurface,
                     dream.moodColor ? { borderLeftWidth: 3.5, borderLeftColor: dream.moodColor } : null
@@ -598,12 +520,12 @@ export default function JournalScreen() {
                   }}
                 >
                   <View style={styles.dreamCardTitleRow}>
-                    <Text style={[styles.cardTitleSerif, { flex: 1 }]}>{dream.title}</Text>
+                    <Text style={[styles.cardTitleSerif, { flex: 1 }]} numberOfLines={1}>{dream.title}</Text>
                     <View style={styles.dreamThemeIconSlot}>
                       {renderThemeIcon(dream.theme)}
                     </View>
                   </View>
-                  <Text style={styles.cardBodyPreview} numberOfLines={2}>
+                  <Text style={styles.cardBodyPreview} numberOfLines={1} ellipsizeMode="tail">
                     {dream.preview}
                   </Text>
                   <Text style={styles.cardTimestampMono}>{dream.dateTag}</Text>
@@ -615,39 +537,27 @@ export default function JournalScreen() {
 
         {activeSegment === 'notes' && (
           <View>
-            <View style={styles.sectionHeaderRowSimple}>
+            <HeroImage hero={HERO.notes} />
+
+            <View style={styles.sectionHeaderRow}>
               <Text style={styles.sectionHeadingSerif}>Folders</Text>
+              <Pressable
+                onPress={() => router.push('/notes/folders')}
+                accessibilityLabel="See all folders"
+              >
+                <Text style={styles.seeAllText}>See all</Text>
+              </Pressable>
             </View>
 
             <View style={styles.folderGrid}>
-              {folders.map((folder) => (
-                <Pressable 
-                  key={folder.id} 
-                  style={styles.folderTile}
-                  onPress={() => {}}
-                >
-                  <View style={styles.folderTileIconWrapper}>
-                    {renderFolderIcon(folder.icon)}
-                  </View>
-                  <View style={styles.folderTileTextColumn}>
-                    <Text style={styles.folderTileName} numberOfLines={1}>
-                      {folder.name}
-                    </Text>
-                    <Text style={styles.folderTileCount}>
-                      {folder.count} notes
-                    </Text>
-                  </View>
-                </Pressable>
+              {defaultFolders.map((folder) => (
+                <FolderCard
+                  key={folder.id}
+                  folder={folder}
+                  onPress={() => { }}
+                />
               ))}
-
-              <Pressable 
-                style={styles.newFolderTileDashed}
-                onPress={() => setNewFolderModalVisible(true)}
-                accessibilityLabel="Create new folder"
-              >
-                <FolderPlus size={18} color="#A89E96" strokeWidth={1.6} />
-                <Text style={styles.newFolderTileText}>New folder</Text>
-              </Pressable>
+              <NewFolderTile onPress={() => setNewFolderModalVisible(true)} />
             </View>
 
             <View style={styles.sectionHeaderRowSimple}>
@@ -656,8 +566,8 @@ export default function JournalScreen() {
 
             <View style={styles.cardsStack}>
               {notes.map((note) => (
-                <Pressable 
-                  key={note.id} 
+                <Pressable
+                  key={note.id}
                   style={[
                     styles.journalCardSurface,
                     { borderLeftWidth: 3.5, borderLeftColor: note.categoryColor }
@@ -669,14 +579,26 @@ export default function JournalScreen() {
                     setEditorModalVisible(true);
                   }}
                 >
-                  <Text style={styles.cardTitleSerif}>{note.title}</Text>
-                  <Text 
-                    style={note.isWritingType ? styles.cardBodyPreviewSerif : styles.cardBodyPreview} 
-                    numberOfLines={3}
+                  <View style={styles.noteCardTitleRow}>
+                    <Text style={[styles.cardTitleSerif, { flex: 1 }]} numberOfLines={1}>
+                      {note.title}
+                    </Text>
+                    {Boolean(note.folder) && (
+                      <View style={styles.noteFolderIconSlot}>
+                        {renderNoteFolderIcon(note.folder)}
+                      </View>
+                    )}
+                  </View>
+                  <Text
+                    style={note.isWritingType ? styles.cardBodyPreviewSerif : styles.cardBodyPreview}
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
                   >
                     {note.preview}
                   </Text>
-                  <Text style={styles.cardTimestampMono}>{note.dateTag}</Text>
+                  <Text style={styles.cardTimestampMono}>
+                    {note.folder ? `${note.folder} · ${note.dateTag}` : note.dateTag}
+                  </Text>
                 </Pressable>
               ))}
             </View>
@@ -684,57 +606,13 @@ export default function JournalScreen() {
         )}
       </ScrollView>
 
-      <Pressable 
+      <Pressable
         style={styles.floatingQuickAddButton}
-        onPress={() => setQuickAddVisible(true)}
-        accessibilityLabel="Quick Add"
+        onPress={handleFloatingAdd}
+        accessibilityLabel="Write new item"
       >
         <Plus size={24} color="#0C0A09" strokeWidth={2.4} />
       </Pressable>
-
-      <Modal
-        visible={quickAddVisible}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => setQuickAddVisible(false)}
-      >
-        <Pressable 
-          style={styles.modalBackdropOverlay}
-          onPress={() => setQuickAddVisible(false)}
-        >
-          <View style={styles.quickAddSheetContainer}>
-            <View style={styles.quickAddSheetHeader}>
-              <Text style={styles.quickAddSheetTitle}>Quick Add</Text>
-              <Pressable onPress={() => setQuickAddVisible(false)} style={styles.sheetCloseButton}>
-                <X size={18} color="#FAF5EE" />
-              </Pressable>
-            </View>
-
-            <View style={styles.quickAddOptionsList}>
-              {getQuickAddOrder().map((opt, i) => (
-                <Pressable
-                  key={i}
-                  style={styles.quickAddOptionItem}
-                  onPress={() => {
-                    setQuickAddVisible(false);
-                    if (opt.type === 'dump') {
-                      setDumpModalVisible(true);
-                    } else if (opt.type === 'folder') {
-                      setNewFolderModalVisible(true);
-                    } else {
-                      setEditorType(opt.type);
-                      setEditorModalVisible(true);
-                    }
-                  }}
-                >
-                  <Text style={styles.quickAddOptionText}>{opt.label}</Text>
-                  <ArrowRight size={16} color="#A89E96" />
-                </Pressable>
-              ))}
-            </View>
-          </View>
-        </Pressable>
-      </Modal>
 
       <Modal
         visible={dumpModalVisible}
@@ -742,7 +620,7 @@ export default function JournalScreen() {
         transparent={true}
         onRequestClose={() => setDumpModalVisible(false)}
       >
-        <KeyboardAvoidingView 
+        <KeyboardAvoidingView
           style={styles.fullModalOverlay}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
@@ -754,8 +632,8 @@ export default function JournalScreen() {
                   Things that need to get off your chest.
                 </Text>
               </View>
-              <Pressable 
-                onPress={() => setDumpModalVisible(false)} 
+              <Pressable
+                onPress={() => setDumpModalVisible(false)}
                 style={styles.sheetCloseButton}
                 accessibilityLabel="Close Thought Dump"
               >
@@ -775,7 +653,7 @@ export default function JournalScreen() {
                 textAlignVertical="top"
               />
               <View style={styles.dumpInputFooter}>
-                <Pressable 
+                <Pressable
                   style={[
                     styles.dumpSavePill,
                     dumpInput.trim() ? styles.dumpSavePillActive : null
@@ -812,7 +690,7 @@ export default function JournalScreen() {
         transparent={true}
         onRequestClose={() => setEditorModalVisible(false)}
       >
-        <KeyboardAvoidingView 
+        <KeyboardAvoidingView
           style={styles.fullModalOverlay}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
@@ -836,7 +714,7 @@ export default function JournalScreen() {
                 <Text style={styles.promptHelperText}>
                   "{prompts[promptIndex]}"
                 </Text>
-                <Pressable 
+                <Pressable
                   onPress={() => setPromptIndex((promptIndex + 1) % prompts.length)}
                   style={styles.anotherPromptButton}
                 >
@@ -867,43 +745,11 @@ export default function JournalScreen() {
         </KeyboardAvoidingView>
       </Modal>
 
-      <Modal
+      <CreateFolderModal
         visible={newFolderModalVisible}
-        animationType="fade"
-        transparent={true}
-        onRequestClose={() => setNewFolderModalVisible(false)}
-      >
-        <Pressable 
-          style={styles.modalBackdropOverlay}
-          onPress={() => setNewFolderModalVisible(false)}
-        >
-          <View style={styles.newFolderDialog}>
-            <Text style={styles.newFolderDialogTitle}>Create New Folder</Text>
-            <TextInput
-              style={styles.newFolderInput}
-              placeholder="Folder name (e.g. Reflections)"
-              placeholderTextColor="#736B63"
-              value={newFolderName}
-              onChangeText={setNewFolderName}
-              autoFocus
-            />
-            <View style={styles.newFolderButtonsRow}>
-              <Pressable 
-                style={styles.newFolderCancelBtn}
-                onPress={() => setNewFolderModalVisible(false)}
-              >
-                <Text style={styles.newFolderCancelText}>Cancel</Text>
-              </Pressable>
-              <Pressable 
-                style={styles.newFolderConfirmBtn}
-                onPress={handleCreateFolder}
-              >
-                <Text style={styles.newFolderConfirmText}>Create</Text>
-              </Pressable>
-            </View>
-          </View>
-        </Pressable>
-      </Modal>
+        onClose={() => setNewFolderModalVisible(false)}
+        onCreate={addFolder}
+      />
 
       <Modal
         visible={searchModalVisible}
@@ -981,20 +827,17 @@ const styles = StyleSheet.create({
   },
   contentContainer: {
     paddingHorizontal: Spacing.base,
-    paddingTop: Platform.OS === 'ios' ? 16 : 24,
-    paddingBottom: 110,
+    paddingBottom: 120,
   },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: Spacing.sm,
-    marginTop: Platform.OS === 'web' ? 8 : 4,
   },
   headerTitle: {
-    fontFamily: Typography.serif,
+    ...font('serif', '600'),
     fontSize: 24,
-    fontWeight: '600',
     color: '#FAF5EE',
     letterSpacing: -0.3,
   },
@@ -1008,38 +851,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tooltipBanner: {
-    flexDirection: 'row',
-    backgroundColor: '#1E1712',
-    borderWidth: 1,
-    borderColor: 'rgba(212, 163, 115, 0.25)',
-    borderRadius: Radius.md,
-    padding: 12,
-    marginBottom: 16,
-    alignItems: 'flex-start',
-  },
-  tooltipTitle: {
-    fontFamily: Typography.sans,
-    fontSize: 13,
-    fontWeight: '600',
-    color: Palette.warmApricot,
-    marginBottom: 2,
-  },
-  tooltipDesc: {
-    fontFamily: Typography.sans,
-    fontSize: 12,
-    color: '#C8BEB5',
-    lineHeight: 16,
-  },
-  tooltipClose: {
-    padding: 4,
-    marginLeft: 8,
-  },
   segmentTabBar: {
     flexDirection: 'row',
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255, 255, 255, 0.08)',
-    marginBottom: 20,
+    marginBottom: 16,
     marginTop: 4,
   },
   segmentTabItem: {
@@ -1048,15 +864,15 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   segmentTabText: {
-    fontFamily: Typography.sans,
+    ...font('sans', '400'),
     fontSize: 14,
   },
   segmentTabTextActive: {
-    fontWeight: '600',
+    ...font('sans', '600'),
     color: '#FAF5EE',
   },
   segmentTabTextInactive: {
-    fontWeight: '400',
+    ...font('sans', '400'),
     color: '#A89E96',
   },
   activeUnderline: {
@@ -1067,72 +883,6 @@ const styles = StyleSheet.create({
     height: 2.5,
     borderRadius: 1.5,
     backgroundColor: Palette.warmApricot,
-  },
-  dailyHeroSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 140,
-    marginBottom: 24,
-    overflow: 'hidden',
-  },
-  dreamHeroSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 140,
-    marginBottom: 24,
-    overflow: 'hidden',
-  },
-  heroTextColumn: {
-    flex: 1,
-    paddingRight: 12,
-    zIndex: 2,
-  },
-  dailyHeroHeadline: {
-    fontFamily: Typography.serif,
-    fontSize: 22,
-    lineHeight: 28,
-    fontWeight: '500',
-    color: '#FAF5EE',
-    marginBottom: 16,
-    letterSpacing: -0.3,
-  },
-  creamPrimaryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    backgroundColor: '#FAF5EE',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 14,
-    gap: 8,
-  },
-  creamPrimaryButtonText: {
-    fontFamily: Typography.sans,
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#0C0A09',
-  },
-  dailyHeroArtworkBox: {
-    width: 130,
-    height: 130,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dailyHeroImage: {
-    width: 130,
-    height: 130,
-  },
-  dreamHeroArtworkBox: {
-    width: 130,
-    height: 130,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dreamHeroImage: {
-    width: 130,
-    height: 130,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -1147,134 +897,80 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   sectionHeadingSerif: {
-    fontFamily: Typography.serif,
+    ...font('serif', '600'),
     fontSize: 20,
-    fontWeight: '600',
     color: '#FAF5EE',
     letterSpacing: -0.3,
   },
   seeAllText: {
-    fontFamily: Typography.sans,
+    ...font('sans', '400'),
     fontSize: 13,
     color: '#A89E96',
   },
-  dayLabelMono: {
-    fontFamily: Typography.mono,
-    fontSize: 11,
-    letterSpacing: 1.2,
-    color: '#A89E96',
-    marginBottom: 12,
-  },
   cardsStack: {
-    gap: 12,
+    gap: 13,
     marginBottom: Spacing.xl,
   },
   journalCardSurface: {
     backgroundColor: Palette.obsidianSurface,
-    borderRadius: 18,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: Palette.obsidianBorder,
-    padding: 16,
+    paddingVertical: 8.5,
+    paddingHorizontal: 14,
   },
   cardTitleSerif: {
-    fontFamily: Typography.serif,
-    fontSize: 17,
-    fontWeight: '600',
+    ...font('serif', '600'),
+    fontSize: 14.5,
     color: '#FAF5EE',
-    marginBottom: 6,
+    marginBottom: 2,
     letterSpacing: -0.2,
   },
   cardBodyPreview: {
-    fontFamily: Typography.sans,
-    fontSize: 14,
-    lineHeight: 20,
+    ...font('sans'),
+    fontSize: 12.5,
+    lineHeight: 17,
     color: '#C8BEB5',
-    marginBottom: 10,
+    marginBottom: 4,
+    maxWidth: '68%',
   },
   cardBodyPreviewSerif: {
-    fontFamily: Typography.serif,
-    fontSize: 13.5,
-    lineHeight: 19,
+    ...font('serif'),
+    fontSize: 12.5,
+    lineHeight: 17,
     color: '#C8BEB5',
-    marginBottom: 10,
-  },
-  cardTimestampMono: {
-    fontFamily: Typography.mono,
-    fontSize: 11,
-    color: '#A89E96',
+    marginBottom: 4,
+    maxWidth: '68%',
   },
   dreamCardTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: 2,
   },
   dreamThemeIconSlot: {
+    marginLeft: 8,
+  },
+  noteCardTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 2,
+  },
+  noteFolderIconSlot: {
     marginLeft: 8,
   },
   folderGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    justifyContent: 'space-between',
+    rowGap: 11,
     marginBottom: 24,
-  },
-  folderTile: {
-    width: '48.5%',
-    backgroundColor: Palette.obsidianSurface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Palette.obsidianBorder,
-    padding: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  folderTileIconWrapper: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  folderTileTextColumn: {
-    flex: 1,
-  },
-  folderTileName: {
-    fontFamily: Typography.sans,
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#FAF5EE',
-  },
-  folderTileCount: {
-    fontFamily: Typography.mono,
-    fontSize: 11,
-    color: '#A89E96',
-    marginTop: 2,
-  },
-  newFolderTileDashed: {
-    width: '48.5%',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
-    borderStyle: 'dashed',
-    backgroundColor: 'transparent',
-    padding: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    minHeight: 56,
-  },
-  newFolderTileText: {
-    fontFamily: Typography.sans,
-    fontSize: 13.5,
-    color: '#A89E96',
   },
   floatingQuickAddButton: {
     position: 'absolute',
     right: 20,
-    bottom: 24,
+    bottom: 20,
     width: 52,
     height: 52,
     borderRadius: 26,
@@ -1288,32 +984,6 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     zIndex: 99,
   },
-  modalBackdropOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
-    justifyContent: 'flex-end',
-  },
-  quickAddSheetContainer: {
-    backgroundColor: '#161310',
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    borderTopWidth: 1,
-    borderColor: Palette.obsidianBorder,
-    padding: 20,
-    paddingBottom: 36,
-  },
-  quickAddSheetHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  quickAddSheetTitle: {
-    fontFamily: Typography.serif,
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#FAF5EE',
-  },
   sheetCloseButton: {
     width: 32,
     height: 32,
@@ -1321,26 +991,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  quickAddOptionsList: {
-    gap: 10,
-  },
-  quickAddOptionItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: Palette.obsidianSurface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Palette.obsidianBorder,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-  },
-  quickAddOptionText: {
-    fontFamily: Typography.sans,
-    fontSize: 14.5,
-    fontWeight: '500',
-    color: '#FAF5EE',
   },
   fullModalOverlay: {
     flex: 1,
@@ -1363,13 +1013,12 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   thoughtDumpTitle: {
-    fontFamily: Typography.serif,
+    ...font('serif', '600'),
     fontSize: 22,
-    fontWeight: '600',
     color: '#FAF5EE',
   },
   thoughtDumpSubtitle: {
-    fontFamily: Typography.sans,
+    ...font('sans', '400'),
     fontSize: 13,
     color: '#A89E96',
     marginTop: 2,
@@ -1384,7 +1033,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   dumpTextInput: {
-    fontFamily: Typography.sans,
+    ...font('sans', '400'),
     fontSize: 14.5,
     lineHeight: 21,
     color: '#FAF5EE',
@@ -1406,15 +1055,13 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.warmApricot,
   },
   dumpSavePillText: {
-    fontFamily: Typography.sans,
+    ...font('sans', '600'),
     fontSize: 12.5,
-    fontWeight: '600',
     color: '#0C0A09',
   },
   streamHeading: {
-    fontFamily: Typography.serif,
+    ...font('serif', '600'),
     fontSize: 16,
-    fontWeight: '600',
     color: '#FAF5EE',
     marginBottom: 12,
   },
@@ -1430,7 +1077,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   dumpCardText: {
-    fontFamily: Typography.sans,
+    ...font('sans', '400'),
     fontSize: 14,
     lineHeight: 20,
     color: '#E5DDD0',
@@ -1442,7 +1089,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   dumpCardMeta: {
-    fontFamily: Typography.mono,
+    ...font('mono', '400'),
     fontSize: 10.5,
     color: '#736B63',
   },
@@ -1465,14 +1112,13 @@ const styles = StyleSheet.create({
     padding: 6,
   },
   editorCancelText: {
-    fontFamily: Typography.sans,
+    ...font('sans', '400'),
     fontSize: 14,
     color: '#A89E96',
   },
   editorModalTitle: {
-    fontFamily: Typography.serif,
+    ...font('serif', '600'),
     fontSize: 16,
-    fontWeight: '600',
     color: '#FAF5EE',
   },
   editorSaveButton: {
@@ -1482,9 +1128,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   editorSaveText: {
-    fontFamily: Typography.sans,
+    ...font('sans', '600'),
     fontSize: 13.5,
-    fontWeight: '600',
     color: '#0C0A09',
   },
   promptHelperRow: {
@@ -1496,7 +1141,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   promptHelperText: {
-    fontFamily: Typography.serif,
+    ...font('serif', '400'),
     fontSize: 13.5,
     lineHeight: 18,
     fontStyle: 'italic',
@@ -1507,15 +1152,14 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   anotherPromptText: {
-    fontFamily: Typography.sans,
+    ...font('sans', '400'),
     fontSize: 12,
     color: '#A89E96',
     textDecorationLine: 'underline',
   },
   editorTitleInput: {
-    fontFamily: Typography.serif,
+    ...font('serif', '600'),
     fontSize: 20,
-    fontWeight: '600',
     color: '#FAF5EE',
     marginBottom: 14,
     borderBottomWidth: 1,
@@ -1523,65 +1167,11 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   editorBodyInput: {
-    fontFamily: Typography.sans,
+    ...font('sans', '400'),
     fontSize: 15,
     lineHeight: 22,
     color: '#FAF5EE',
     flex: 1,
-  },
-  newFolderDialog: {
-    backgroundColor: '#1C1510',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: Palette.obsidianBorder,
-    padding: 20,
-    marginHorizontal: 24,
-    marginBottom: 'auto',
-    marginTop: 'auto',
-  },
-  newFolderDialogTitle: {
-    fontFamily: Typography.serif,
-    fontSize: 17,
-    fontWeight: '600',
-    color: '#FAF5EE',
-    marginBottom: 14,
-  },
-  newFolderInput: {
-    backgroundColor: '#120F0D',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    color: '#FAF5EE',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    marginBottom: 16,
-  },
-  newFolderButtonsRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 12,
-  },
-  newFolderCancelBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  newFolderCancelText: {
-    fontFamily: Typography.sans,
-    fontSize: 13.5,
-    color: '#A89E96',
-  },
-  newFolderConfirmBtn: {
-    backgroundColor: '#FAF5EE',
-    borderRadius: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  newFolderConfirmText: {
-    fontFamily: Typography.sans,
-    fontSize: 13.5,
-    fontWeight: '600',
-    color: '#0C0A09',
   },
   searchModalSheet: {
     height: '90%',
@@ -1606,7 +1196,7 @@ const styles = StyleSheet.create({
   },
   searchModalInput: {
     flex: 1,
-    fontFamily: Typography.sans,
+    ...font('sans', '400'),
     fontSize: 14.5,
     color: '#FAF5EE',
   },
@@ -1614,7 +1204,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   searchCategoryHeader: {
-    fontFamily: Typography.mono,
+    ...font('mono', '400'),
     fontSize: 11,
     letterSpacing: 1.2,
     color: Palette.warmApricot,
@@ -1630,15 +1220,32 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   searchResultTitle: {
-    fontFamily: Typography.serif,
+    ...font('serif', '600'),
     fontSize: 15,
-    fontWeight: '600',
     color: '#FAF5EE',
     marginBottom: 4,
   },
   searchResultDesc: {
-    fontFamily: Typography.sans,
+    ...font('sans', '400'),
     fontSize: 13,
     color: '#C8BEB5',
+  },
+  heroFrame: {
+    width: '100%',
+    overflow: 'hidden',
+    marginBottom: 18,
+  },
+  dayLabelMono: {
+    ...font('mono'),
+    fontSize: 11,
+    letterSpacing: 1.2,
+    color: '#A89E96',
+    marginBottom: 12,
+  },
+  cardTimestampMono: {
+    ...font('mono'),
+    fontSize: 10,
+    color: '#A89E96',
+    letterSpacing: 0.5,
   },
 });

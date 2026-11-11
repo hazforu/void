@@ -87,8 +87,8 @@ export default function NotesScreen() {
               )}
             </View>
 
-            <Text style={[styles.noteTitle, { color: theme.text }]}>{note.title}</Text>
-            <Text style={[styles.notePreview, { color: theme.textMuted }]} numberOfLines={3}>
+            <Text style={[styles.noteTitle, { color: theme.text }]} numberOfLines={1}>{note.title}</Text>
+            <Text style={[styles.notePreview, { color: theme.textMuted }]} numberOfLines={1} ellipsizeMode="tail">
               {note.preview}
             </Text>
 
@@ -149,10 +149,10 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   notesList: {
-    gap: Spacing.md,
+    gap: 13,
   },
   noteCard: {
-    padding: Spacing.base,
+    padding: 12,
     borderRadius: Radius.lg,
     borderWidth: 1,
     ...Shadows.soft,
@@ -186,6 +186,7 @@ const styles = StyleSheet.create({
     fontSize: Typography.size.sm,
     lineHeight: 20,
     marginBottom: Spacing.sm,
+    maxWidth: '65%',
   },
   tagsRow: {
     flexDirection: 'row',

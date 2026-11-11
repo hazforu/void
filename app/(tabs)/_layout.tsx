@@ -1,22 +1,25 @@
 import React from 'react';
 import { Link, Tabs } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { 
-  Sun, 
-  BookHeart, 
-  CheckCircle2, 
-  Sprout, 
-  Compass, 
-  Plus 
+import {
+  Sun,
+  BookOpen,
+  CheckCircle2,
+  Sprout,
+  Compass,
+  Plus
 } from 'lucide-react-native';
 
 import Colors, { Palette } from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
-import { Typography } from '@/constants/Theme';
+import { font } from '@/constants/Theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme];
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, 8);
 
   return (
     <Tabs
@@ -27,14 +30,13 @@ export default function TabLayout() {
           backgroundColor: Palette.obsidianBg,
           borderTopColor: 'rgba(255, 255, 255, 0.07)',
           borderTopWidth: 1,
-          height: 64,
-          paddingBottom: 8,
+          height: 64 + bottomInset,
+          paddingBottom: bottomInset,
           paddingTop: 8,
         },
         tabBarLabelStyle: {
-          fontFamily: Typography.sans,
+          ...font('sans', '500'),
           fontSize: 11,
-          fontWeight: '500',
         },
         headerStyle: {
           backgroundColor: theme.headerBackground,
@@ -44,14 +46,13 @@ export default function TabLayout() {
           borderBottomColor: theme.border,
         },
         headerTitleStyle: {
-          fontFamily: Typography.serif,
+          ...font('serif', '600'),
           fontSize: 20,
           color: theme.text,
-          fontWeight: '600',
         },
         headerRight: () => (
           <Link href="/modal" asChild>
-            <Pressable 
+            <Pressable
               style={({ pressed }) => [
                 styles.quickAddButton,
                 { backgroundColor: Palette.warmApricot, opacity: pressed ? 0.75 : 1 }
@@ -79,11 +80,11 @@ export default function TabLayout() {
       <Tabs.Screen
         name="journal"
         options={{
+          headerShown: false,
           title: 'Journal',
-          headerTitle: 'Personal Journal',
           tabBarIcon: ({ color, focused }) => (
             <View style={styles.tabIconWrapper}>
-              <BookHeart size={20} color={color} strokeWidth={focused ? 2.2 : 1.7} />
+              <BookOpen size={20} color={color} strokeWidth={focused ? 2.2 : 1.7} />
               {focused && <View style={styles.activeTabUnderline} />}
             </View>
           ),

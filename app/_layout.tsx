@@ -1,11 +1,23 @@
 import { useFonts } from 'expo-font';
+import {
+  Fraunces_400Regular,
+  Fraunces_500Medium,
+  Fraunces_600SemiBold,
+  Fraunces_700Bold,
+} from '@expo-google-fonts/fraunces';
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+} from '@expo-google-fonts/plus-jakarta-sans';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
 
 import Colors from '@/constants/Colors';
-import { Typography } from '@/constants/Theme';
+import { font } from '@/constants/Theme';
 import { useColorScheme } from '@/components/useColorScheme';
 
 export { ErrorBoundary } from 'expo-router';
@@ -19,6 +31,14 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const [loaded, error] = useFonts({
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
+    Fraunces_400Regular,
+    Fraunces_500Medium,
+    Fraunces_600SemiBold,
+    Fraunces_700Bold,
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
   });
 
   useEffect(() => {
@@ -50,8 +70,7 @@ function RootLayoutNav() {
         },
         headerTintColor: theme.text,
         headerTitleStyle: {
-          fontFamily: Typography.serif,
-          fontWeight: '600',
+          ...font('serif', '600'),
           fontSize: 18,
         },
         headerShadowVisible: false,
@@ -61,37 +80,43 @@ function RootLayoutNav() {
       }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen 
-        name="modal" 
-        options={{ 
+      <Stack.Screen
+        name="modal"
+        options={{
           presentation: 'modal',
           title: 'Quick Add',
           headerShown: false,
-        }} 
+        }}
       />
-      <Stack.Screen 
-        name="notes/index" 
-        options={{ 
+      <Stack.Screen
+        name="notes/index"
+        options={{
           title: 'Private Notes',
-        }} 
+        }}
       />
-      <Stack.Screen 
-        name="notes/thought-dump" 
-        options={{ 
+      <Stack.Screen
+        name="notes/folders"
+        options={{
+          headerShown: false,
+        }}
+      />
+      <Stack.Screen
+        name="notes/thought-dump"
+        options={{
           title: 'Thought Dump',
-        }} 
+        }}
       />
-      <Stack.Screen 
-        name="create/index" 
-        options={{ 
+      <Stack.Screen
+        name="create/index"
+        options={{
           title: 'Creative Writing Studio',
-        }} 
+        }}
       />
-      <Stack.Screen 
-        name="settings/index" 
-        options={{ 
+      <Stack.Screen
+        name="settings/index"
+        options={{
           title: 'Settings & Privacy',
-        }} 
+        }}
       />
     </Stack>
   );

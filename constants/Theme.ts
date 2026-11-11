@@ -1,24 +1,41 @@
-import { Platform } from 'react-native';
+import { Platform, TextStyle } from 'react-native';
+
+type FontFamily = 'serif' | 'sans' | 'mono';
+type FontWeight = '400' | '500' | '600' | '700';
+
+const NATIVE_FONTS = {
+  serif: {
+    '400': 'Fraunces_400Regular',
+    '500': 'Fraunces_500Medium',
+    '600': 'Fraunces_600SemiBold',
+    '700': 'Fraunces_700Bold',
+  },
+  sans: {
+    '400': 'PlusJakartaSans_400Regular',
+    '500': 'PlusJakartaSans_500Medium',
+    '600': 'PlusJakartaSans_600SemiBold',
+    '700': 'PlusJakartaSans_700Bold',
+  },
+} as const;
+
+const WEB_STACKS: Record<FontFamily, string> = {
+  serif: '"Fraunces", Georgia, serif',
+  sans: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+  mono: '"SpaceMono", ui-monospace, monospace',
+};
+
+export function font(family: FontFamily, weight: FontWeight = '400'): TextStyle {
+  if (Platform.OS === 'web') {
+    return { fontFamily: WEB_STACKS[family], fontWeight: weight };
+  }
+  const fontFamily = family === 'mono' ? 'SpaceMono' : NATIVE_FONTS[family][weight];
+  return { fontFamily, fontWeight: 'normal' };
+}
 
 export const Typography = {
-  serif: Platform.select({
-    ios: 'Georgia',
-    android: 'serif',
-    web: '"Fraunces", "Playfair Display", "Cormorant Garamond", Georgia, serif',
-    default: 'serif',
-  }),
-  sans: Platform.select({
-    ios: 'System',
-    android: 'sans-serif',
-    web: '"Geist", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    default: 'sans-serif',
-  }),
-  mono: Platform.select({
-    ios: 'Courier',
-    android: 'monospace',
-    web: '"Geist Mono", ui-monospace, monospace',
-    default: 'monospace',
-  }),
+  serif: Platform.OS === 'web' ? WEB_STACKS.serif : NATIVE_FONTS.serif['400'],
+  sans: Platform.OS === 'web' ? WEB_STACKS.sans : NATIVE_FONTS.sans['400'],
+  mono: Platform.OS === 'web' ? WEB_STACKS.mono : 'SpaceMono',
   size: {
     xs: 12,
     sm: 14,

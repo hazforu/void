@@ -34,7 +34,8 @@
           "backgroundColor": "#FAF7F2"
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true
