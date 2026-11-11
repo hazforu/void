@@ -24,7 +24,16 @@ import {
   Camera,
   DoorOpen,
   CloudMoon,
-  Trash2
+  Trash2,
+  Bold,
+  Italic,
+  Highlighter,
+  Image as ImageIcon,
+  Type,
+  Check,
+  Edit3,
+  Sun,
+  Moon
 } from 'lucide-react-native';
 
 import { Palette } from '@/constants/Colors';
@@ -46,6 +55,12 @@ interface JournalEntry {
   time: string;
   dateTag: string;
   moodColor?: string;
+  photos?: (number | string)[];
+  fontFamily?: 'serif' | 'sans' | 'mono';
+  dumpSnippets?: string[];
+  highlightSnippets?: string[];
+  boldSnippets?: string[];
+  italicSnippets?: string[];
 }
 
 interface DreamEntry {
@@ -55,6 +70,12 @@ interface DreamEntry {
   dateTag: string;
   theme: 'lucid' | 'happy' | 'nightmare' | 'recurring' | 'memories' | 'surreal';
   moodColor?: string;
+  photos?: (number | string)[];
+  fontFamily?: 'serif' | 'sans' | 'mono';
+  dumpSnippets?: string[];
+  highlightSnippets?: string[];
+  boldSnippets?: string[];
+  italicSnippets?: string[];
 }
 
 interface NoteItem {
@@ -65,6 +86,12 @@ interface NoteItem {
   dateTag: string;
   categoryColor: string;
   isWritingType?: boolean;
+  photos?: (number | string)[];
+  fontFamily?: 'serif' | 'sans' | 'mono';
+  dumpSnippets?: string[];
+  highlightSnippets?: string[];
+  boldSnippets?: string[];
+  italicSnippets?: string[];
 }
 
 interface DumpItem {
@@ -73,6 +100,226 @@ interface DumpItem {
   time: string;
   dayTag: string;
 }
+
+interface TextSpan {
+  text: string;
+  isDump?: boolean;
+  isHighlight?: boolean;
+  isBold?: boolean;
+  isItalic?: boolean;
+}
+
+function buildFormattedSpans(
+  fullText: string,
+  dumpSnippets: string[] = [],
+  highlightSnippets: string[] = [],
+  boldSnippets: string[] = [],
+  italicSnippets: string[] = []
+): TextSpan[] {
+  if (!fullText) return [];
+
+  type Match = {
+    start: number;
+    end: number;
+    isDump?: boolean;
+    isHighlight?: boolean;
+    isBold?: boolean;
+    isItalic?: boolean;
+  };
+
+  const matches: Match[] = [];
+
+  for (const d of dumpSnippets) {
+    if (!d) continue;
+    let idx = fullText.indexOf(d);
+    while (idx !== -1) {
+      matches.push({ start: idx, end: idx + d.length, isDump: true });
+      idx = fullText.indexOf(d, idx + d.length);
+    }
+  }
+
+  for (const h of highlightSnippets) {
+    if (!h) continue;
+    let idx = fullText.indexOf(h);
+    while (idx !== -1) {
+      matches.push({ start: idx, end: idx + h.length, isHighlight: true });
+      idx = fullText.indexOf(h, idx + h.length);
+    }
+  }
+
+  for (const b of boldSnippets) {
+    if (!b) continue;
+    let idx = fullText.indexOf(b);
+    while (idx !== -1) {
+      matches.push({ start: idx, end: idx + b.length, isBold: true });
+      idx = fullText.indexOf(b, idx + b.length);
+    }
+  }
+
+  for (const it of italicSnippets) {
+    if (!it) continue;
+    let idx = fullText.indexOf(it);
+    while (idx !== -1) {
+      matches.push({ start: idx, end: idx + it.length, isItalic: true });
+      idx = fullText.indexOf(it, idx + it.length);
+    }
+  }
+
+  if (matches.length === 0) {
+    return [{ text: fullText }];
+  }
+
+  const points = new Set<number>([0, fullText.length]);
+  for (const m of matches) {
+    points.add(m.start);
+    points.add(m.end);
+  }
+  const sortedPoints = Array.from(points).sort((a, b) => a - b);
+
+  const spans: TextSpan[] = [];
+  for (let i = 0; i < sortedPoints.length - 1; i++) {
+    const start = sortedPoints[i];
+    const end = sortedPoints[i + 1];
+    if (start >= end) continue;
+    const sub = fullText.substring(start, end);
+
+    let isDump = false;
+    let isHighlight = false;
+    let isBold = false;
+    let isItalic = false;
+
+    for (const m of matches) {
+      if (start >= m.start && end <= m.end) {
+        if (m.isDump) isDump = true;
+        if (m.isHighlight) isHighlight = true;
+        if (m.isBold) isBold = true;
+        if (m.isItalic) isItalic = true;
+      }
+    }
+
+    spans.push({
+      text: sub,
+      isDump,
+      isHighlight,
+      isBold,
+      isItalic
+    });
+  }
+
+  return spans;
+}
+
+function FormattedTextView({
+  text,
+  dumpSnippets = [],
+  highlightSnippets = [],
+  boldSnippets = [],
+  italicSnippets = [],
+  fontFamily = 'sans',
+  baseBold = false,
+  baseItalic = false,
+  isPaperMode = false,
+  onOpenDump
+}: {
+  text: string;
+  dumpSnippets?: string[];
+  highlightSnippets?: string[];
+  boldSnippets?: string[];
+  italicSnippets?: string[];
+  fontFamily?: 'serif' | 'sans' | 'mono';
+  baseBold?: boolean;
+  baseItalic?: boolean;
+  isPaperMode?: boolean;
+  onOpenDump?: () => void;
+}) {
+  const spans = buildFormattedSpans(text, dumpSnippets, highlightSnippets, boldSnippets, italicSnippets);
+
+  return (
+    <View style={styles.richTextContainer}>
+      <Text
+        style={[
+          font(fontFamily, baseBold ? '600' : '400'),
+          baseItalic ? { fontStyle: 'italic' } : null,
+          fontFamily === 'serif' ? { fontSize: 16.5, lineHeight: 26 } : { fontSize: 15, lineHeight: 23 },
+          { color: isPaperMode ? '#29343A' : '#FAF5EE' }
+        ]}
+      >
+        {spans.map((span, idx) => {
+          return (
+            <Text
+              key={idx}
+              style={[
+                span.isBold ? { fontWeight: '700' } : null,
+                span.isItalic ? { fontStyle: 'italic' } : null,
+                span.isHighlight ? (isPaperMode ? styles.spanHighlightPaper : styles.spanHighlight) : null,
+                span.isDump ? (isPaperMode ? styles.spanDumpHighlightPaper : styles.spanDumpHighlight) : null,
+              ]}
+            >
+              {span.text}
+              {span.isDump && onOpenDump && (
+                <Text
+                  onPress={onOpenDump}
+                  style={styles.inlineDumpTriggerSymbol}
+                  suppressHighlighting={false}
+                >
+                  {' '}
+                </Text>
+              )}
+            </Text>
+          );
+        })}
+      </Text>
+
+      {dumpSnippets.length > 0 && onOpenDump && (
+        <View style={styles.dumpPillListContainer}>
+          <Text style={styles.dumpPillListHeader}>On Thought Dump</Text>
+          {dumpSnippets.map((snippet, dIdx) => (
+            <Pressable
+              key={dIdx}
+              style={styles.dumpMarkerFooterPill}
+              onPress={onOpenDump}
+              accessibilityLabel="Open in Thought Dump"
+            >
+              <ThoughtDumpIcon size={14} color={Palette.warmApricot} />
+              <Text style={styles.dumpMarkerFooterText} numberOfLines={1}>
+                {snippet}
+              </Text>
+              <Text style={styles.dumpMarkerFooterAction}>Open</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const EMOTION_THEMES = [
+  { id: 'none', label: 'Default', color: Palette.obsidianBorder },
+  { id: 'joyful', label: 'Joyful', color: Palette.moodJoyful },
+  { id: 'calm', label: 'Calm', color: Palette.moodCalm },
+  { id: 'loved', label: 'Loved', color: Palette.moodLoved },
+  { id: 'grateful', label: 'Grateful', color: Palette.moodGrateful },
+  { id: 'tired', label: 'Tired', color: Palette.moodTired },
+  { id: 'anxious', label: 'Anxious', color: Palette.moodAnxious },
+  { id: 'heavy', label: 'Heavy', color: Palette.moodHeavy },
+  { id: 'angry', label: 'Angry', color: Palette.moodAngry },
+] as const;
+
+const DREAM_MODES = [
+  { id: 'lucid', label: 'Lucid', color: Palette.moodGrateful, Icon: Eye },
+  { id: 'happy', label: 'Peaceful', color: Palette.moodJoyful, Icon: Flower2 },
+  { id: 'nightmare', label: 'Nightmare', color: Palette.moodAngry, Icon: CloudMoon },
+  { id: 'recurring', label: 'Recurring', color: Palette.moodTired, Icon: RotateCcw },
+  { id: 'memories', label: 'Memories', color: Palette.moodLoved, Icon: Camera },
+  { id: 'surreal', label: 'Surreal', color: Palette.moodHeavy, Icon: DoorOpen },
+] as const;
+
+const SAMPLE_PHOTOS = [
+  { id: 'p1', label: 'Botanical', source: require('@/assets/illustration/flower5.png') },
+  { id: 'p2', label: 'Green Sprout', source: require('@/assets/illustration/hero_plant.png') },
+  { id: 'p3', label: 'Daybreak', source: require('@/assets/illustration/dailyjournal.illustration.png') },
+  { id: 'p4', label: 'Moonlit', source: require('@/assets/illustration/dream.illustration.png') },
+];
 
 function ThoughtDumpIcon({ size = 20, color = '#A89E96' }: { size?: number; color?: string }) {
   return (
@@ -122,6 +369,41 @@ function HeroImage({ hero }: { hero: (typeof HERO)[keyof typeof HERO] }) {
   );
 }
 
+function ambientDarkTint(hex: string, intensity = 0.12): string {
+  const normalized = hex.replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(normalized)) return '#14100D';
+  const themeChannels = [0, 2, 4].map((offset) => parseInt(normalized.slice(offset, offset + 2), 16));
+  const base = [17, 14, 11];
+  const blended = base.map((b, i) => Math.round(b * (1 - intensity) + themeChannels[i] * intensity));
+  return `#${blended.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+}
+
+function ambientCanvasTint(hex: string, intensity = 0.16): string {
+  const normalized = hex.replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(normalized)) return '#1B1511';
+  const themeChannels = [0, 2, 4].map((offset) => parseInt(normalized.slice(offset, offset + 2), 16));
+  const base = [27, 21, 17];
+  const blended = base.map((b, i) => Math.round(b * (1 - intensity) + themeChannels[i] * intensity));
+  return `#${blended.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+}
+
+function ambientControlTint(hex: string, intensity = 0.22): string {
+  const normalized = hex.replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(normalized)) return '#241C16';
+  const themeChannels = [0, 2, 4].map((offset) => parseInt(normalized.slice(offset, offset + 2), 16));
+  const base = [36, 28, 22];
+  const blended = base.map((b, i) => Math.round(b * (1 - intensity) + themeChannels[i] * intensity));
+  return `#${blended.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+}
+
+function tintHex(hex: string, whiteRatio: number): string {
+  const normalized = hex.replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(normalized)) return '#F5F1EC';
+  const channels = [0, 2, 4].map((offset) => parseInt(normalized.slice(offset, offset + 2), 16));
+  const tinted = channels.map((channel) => Math.round(channel + (255 - channel) * whiteRatio));
+  return `#${tinted.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+}
+
 export default function JournalScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -139,30 +421,68 @@ export default function JournalScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [dumpInput, setDumpInput] = useState('');
 
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [editorType, setEditorType] = useState<'entry' | 'dream' | 'note'>('entry');
   const [editorTitle, setEditorTitle] = useState('');
   const [editorBody, setEditorBody] = useState('');
-  const [promptIndex, setPromptIndex] = useState(0);
+  const [editorThemeColor, setEditorThemeColor] = useState<string>('');
+  const [editorFont, setEditorFont] = useState<'serif' | 'sans' | 'mono'>('sans');
+  const [editorIsBold, setEditorIsBold] = useState(false);
+  const [editorIsItalic, setEditorIsItalic] = useState(false);
+  const [editorPhotos, setEditorPhotos] = useState<(number | string)[]>([]);
+  const [editorDreamTheme, setEditorDreamTheme] = useState<DreamEntry['theme']>('lucid');
+  const [editorFolder, setEditorFolder] = useState<string>('');
+  const [editorIsWritingType, setEditorIsWritingType] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [photoPickerVisible, setPhotoPickerVisible] = useState(false);
+  const [editorPreviewMode, setEditorPreviewMode] = useState(false);
+  const [editorPaperMode, setEditorPaperMode] = useState(false);
+
+  const [editorDumpSnippets, setEditorDumpSnippets] = useState<string[]>([]);
+  const [editorHighlightSnippets, setEditorHighlightSnippets] = useState<string[]>([]);
+  const [editorBoldSnippets, setEditorBoldSnippets] = useState<string[]>([]);
+  const [editorItalicSnippets, setEditorItalicSnippets] = useState<string[]>([]);
+
+  const [selection, setSelection] = useState<{ start: number; end: number }>({ start: 0, end: 0 });
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage(null);
+    }, 2500);
+  };
 
   const handleFloatingAdd = () => {
+    setEditingId(null);
     setEditorTitle('');
     setEditorBody('');
+    setEditorPhotos([]);
+    setEditorIsBold(false);
+    setEditorIsItalic(false);
+    setEditorPreviewMode(false);
+    setEditorDumpSnippets([]);
+    setEditorHighlightSnippets([]);
+    setEditorBoldSnippets([]);
+    setEditorItalicSnippets([]);
+    setSelection({ start: 0, end: 0 });
+
     if (activeSegment === 'daily') {
       setEditorType('entry');
+      setEditorThemeColor(Palette.moodJoyful);
+      setEditorFont('sans');
     } else if (activeSegment === 'dream') {
       setEditorType('dream');
+      setEditorDreamTheme('lucid');
+      setEditorThemeColor(Palette.moodGrateful);
+      setEditorFont('serif');
     } else {
       setEditorType('note');
+      setEditorFolder('IDEAS');
+      setEditorThemeColor(Palette.moodCalm);
+      setEditorFont('sans');
     }
     setEditorModalVisible(true);
   };
-
-  const prompts = [
-    'What was one quiet moment from today that felt gentle?',
-    'What made you pause and take a deeper breath today?',
-    'What is one thought you would like to leave behind tonight?',
-    'What did your body need most in this moment?'
-  ];
 
   const [journalEntries, setJournalEntries] = useState<JournalEntry[]>([
     {
@@ -187,7 +507,8 @@ export default function JournalScreen() {
       preview: 'Too many tabs open in my mind this afternoon. Stepped away from screens for thirty minutes and just focused on breathing.',
       time: '4:30 PM',
       dateTag: 'YESTERDAY, NOV 8',
-      moodColor: Palette.moodGrateful
+      moodColor: Palette.moodGrateful,
+      dumpSnippets: ['Too many tabs open in my mind this afternoon.']
     }
   ]);
 
@@ -195,10 +516,11 @@ export default function JournalScreen() {
     {
       id: 'd1',
       title: 'The Endless Library',
-      preview: 'Towering shelves of dark polished wood reaching into mist. Every book I opened had blank pages that slowly filled with calligraphy as I read them.',
+      preview: 'Towering shelves of dark polished wood reaching into mist. Every book I opened had blank pages that slowly filled with calligraphy.',
       dateTag: 'SEP 15 · 2:20 AM',
       theme: 'surreal',
-      moodColor: Palette.moodTired
+      moodColor: Palette.moodHeavy,
+      dumpSnippets: ['Every book I opened had blank pages that slowly filled with calligraphy.']
     },
     {
       id: 'd2',
@@ -206,15 +528,15 @@ export default function JournalScreen() {
       preview: 'Warm breeze beneath my arms. I looked down and saw turquoise water and houses with clay roofs from childhood summers.',
       dateTag: 'SEP 10 · 6:45 AM',
       theme: 'happy',
-      moodColor: Palette.moodGrateful
+      moodColor: Palette.moodJoyful
     },
     {
       id: 'd3',
       title: 'Running through a city of doors',
-      preview: 'Every doorway led to another corridor filled with clocks ticking at slightly different rhythms. Kept searching for the exit to the garden.',
+      preview: 'Every doorway led to another corridor filled with clocks ticking at slightly different rhythms. Kept searching for the exit.',
       dateTag: 'SEP 4 · 4:10 AM',
-      theme: 'recurring',
-      moodColor: Palette.moodAnxious
+      theme: 'nightmare',
+      moodColor: Palette.moodAngry
     }
   ]);
 
@@ -259,30 +581,125 @@ export default function JournalScreen() {
       preview: '"Do not hurry: how could you ever be anywhere else than here?"',
       dateTag: 'OCT 29',
       categoryColor: Palette.moodTired,
-      isWritingType: true
+      isWritingType: true,
+      dumpSnippets: ['"Do not hurry: how could you ever be anywhere else than here?"']
     }
   ]);
 
   const [dumpItems, setDumpItems] = useState<DumpItem[]>([
     {
       id: 'dump1',
-      text: 'My mind has been replaying that meeting all afternoon. Need to remember it was just twenty minutes of a very long year.',
-      time: '4:15 PM',
-      dayTag: 'TODAY'
+      text: 'Too many tabs open in my mind this afternoon. Stepped away from screens for thirty minutes.',
+      time: '4:30 PM',
+      dayTag: 'YESTERDAY'
     },
     {
       id: 'dump2',
-      text: 'Heavy chest feeling today. Not sure why, just acknowledging that it is there and letting it exist without forcing a solution.',
-      time: '10:30 AM',
-      dayTag: 'TODAY'
+      text: 'Every book I opened had blank pages that slowly filled with calligraphy as I read them.',
+      time: '2:20 AM',
+      dayTag: 'SEP 15'
     },
     {
       id: 'dump3',
-      text: 'Need to stop checking notifications before bed. Sleep has been fractured.',
+      text: '"Do not hurry: how could you ever be anywhere else than here?"',
       time: '11:45 PM',
-      dayTag: 'YESTERDAY'
+      dayTag: 'OCT 29'
     }
   ]);
+
+  const hasSelection = selection.start !== selection.end;
+  const selStart = Math.min(selection.start, selection.end);
+  const selEnd = Math.max(selection.start, selection.end);
+  const selectedSnippet = editorBody.substring(selStart, selEnd);
+  const editorAccent = editorThemeColor || Palette.moodCalm;
+  const editorSurfaceColor = editorPaperMode
+    ? tintHex(editorAccent, 0.79)
+    : ambientDarkTint(editorAccent, 0.12);
+  const editorCanvasColor = editorPaperMode
+    ? tintHex(editorAccent, 0.62)
+    : ambientCanvasTint(editorAccent, 0.16);
+  const editorBorderColor = editorPaperMode
+    ? tintHex(editorAccent, 0.58)
+    : (editorAccent ? editorAccent + '3A' : 'rgba(255, 255, 255, 0.08)');
+  const editorControlColor = editorPaperMode
+    ? tintHex(editorAccent, 0.84)
+    : ambientControlTint(editorAccent, 0.22);
+
+  const editorTextColor = editorPaperMode ? '#29343A' : '#FAF5EE';
+  const editorPlaceholderColor = editorPaperMode ? '#65747A' : '#7A726A';
+  const editorCancelTextColor = editorPaperMode ? '#526B60' : '#A89E96';
+  const editorModalTitleColor = editorPaperMode ? '#263D35' : '#FAF5EE';
+  const editorSaveBg = editorPaperMode ? '#294D3E' : '#FAF5EE';
+  const editorSaveTextColor = editorPaperMode ? '#F5FAF6' : '#0C0A09';
+  const editorDockBorder = editorPaperMode ? '#C9DDD1' : Palette.obsidianBorder;
+
+  const handleSendSelectionToDump = () => {
+    const textToDump = (hasSelection ? selectedSnippet : editorBody).trim();
+    if (!textToDump) {
+      showToast('Select text first to send to Dump');
+      return;
+    }
+    const newItem: DumpItem = {
+      id: `dump_${Date.now()}`,
+      text: textToDump,
+      time: 'Just now',
+      dayTag: 'TODAY'
+    };
+    setDumpItems((prev) => [newItem, ...prev]);
+
+    if (!editorDumpSnippets.includes(textToDump)) {
+      setEditorDumpSnippets((prev) => [...prev, textToDump]);
+    }
+    showToast('Sent to Thought Dump');
+  };
+
+  const handleHighlightSelection = () => {
+    if (hasSelection && selectedSnippet.trim()) {
+      const target = selectedSnippet.trim();
+      if (editorHighlightSnippets.includes(target)) {
+        setEditorHighlightSnippets((prev) => prev.filter((s) => s !== target));
+        showToast('Highlight removed');
+      } else {
+        setEditorHighlightSnippets((prev) => [...prev, target]);
+        setEditorPreviewMode(true);
+        showToast('Text highlighted');
+      }
+    } else {
+      showToast('Select text to highlight');
+    }
+  };
+
+  const handleBoldSelection = () => {
+    if (hasSelection && selectedSnippet.trim()) {
+      const target = selectedSnippet.trim();
+      if (editorBoldSnippets.includes(target)) {
+        setEditorBoldSnippets((prev) => prev.filter((s) => s !== target));
+        showToast('Bold removed');
+      } else {
+        setEditorBoldSnippets((prev) => [...prev, target]);
+        setEditorPreviewMode(true);
+        showToast('Text bolded');
+      }
+    } else {
+      setEditorIsBold(!editorIsBold);
+    }
+  };
+
+  const handleItalicSelection = () => {
+    if (hasSelection && selectedSnippet.trim()) {
+      const target = selectedSnippet.trim();
+      if (editorItalicSnippets.includes(target)) {
+        setEditorItalicSnippets((prev) => prev.filter((s) => s !== target));
+        showToast('Italic removed');
+      } else {
+        setEditorItalicSnippets((prev) => [...prev, target]);
+        setEditorPreviewMode(true);
+        showToast('Text italicized');
+      }
+    } else {
+      setEditorIsItalic(!editorIsItalic);
+    }
+  };
 
   const handleAddDump = () => {
     if (!dumpInput.trim()) return;
@@ -300,65 +717,171 @@ export default function JournalScreen() {
     setDumpItems(dumpItems.filter((item) => item.id !== id));
   };
 
+  const handleDeleteCurrent = () => {
+    if (!editingId) return;
+    if (editorType === 'entry') {
+      setJournalEntries((prev) => prev.filter((e) => e.id !== editingId));
+    } else if (editorType === 'dream') {
+      setDreamEntries((prev) => prev.filter((d) => d.id !== editingId));
+    } else {
+      setNotes((prev) => prev.filter((n) => n.id !== editingId));
+    }
+    setEditorModalVisible(false);
+    showToast('Entry deleted');
+  };
+
   const handleSaveEditor = () => {
     if (!editorTitle.trim() && !editorBody.trim()) {
       setEditorModalVisible(false);
       return;
     }
-    const finalTitle = editorTitle.trim() || 'Untitled Reflection';
-    const finalBody = editorBody.trim() || prompts[promptIndex];
+    const finalTitle = editorTitle.trim() || 'Untitled';
+    const finalBody = editorBody.trim();
 
     if (editorType === 'entry') {
-      const newEntry: JournalEntry = {
-        id: `entry_${Date.now()}`,
-        title: finalTitle,
-        preview: finalBody,
-        time: 'Just now',
-        dateTag: 'TODAY, NOV 9',
-        moodColor: Palette.moodJoyful
-      };
-      setJournalEntries([newEntry, ...journalEntries]);
+      if (editingId) {
+        setJournalEntries((prev) =>
+          prev.map((e) =>
+            e.id === editingId
+              ? {
+                ...e,
+                title: finalTitle,
+                preview: finalBody,
+                moodColor: editorThemeColor || e.moodColor,
+                fontFamily: editorFont,
+                photos: editorPhotos,
+                dumpSnippets: editorDumpSnippets,
+                highlightSnippets: editorHighlightSnippets,
+                boldSnippets: editorBoldSnippets,
+                italicSnippets: editorItalicSnippets,
+              }
+              : e
+          )
+        );
+        showToast('Entry updated');
+      } else {
+        const newEntry: JournalEntry = {
+          id: `entry_${Date.now()}`,
+          title: finalTitle,
+          preview: finalBody,
+          time: 'Just now',
+          dateTag: 'TODAY, NOV 9',
+          moodColor: editorThemeColor || Palette.moodJoyful,
+          fontFamily: editorFont,
+          photos: editorPhotos,
+          dumpSnippets: editorDumpSnippets,
+          highlightSnippets: editorHighlightSnippets,
+          boldSnippets: editorBoldSnippets,
+          italicSnippets: editorItalicSnippets,
+        };
+        setJournalEntries((prev) => [newEntry, ...prev]);
+        showToast('Entry saved');
+      }
     } else if (editorType === 'dream') {
-      const newDream: DreamEntry = {
-        id: `dream_${Date.now()}`,
-        title: finalTitle,
-        preview: finalBody,
-        dateTag: 'NOV 9 · 7:00 AM',
-        theme: 'lucid',
-        moodColor: Palette.moodGrateful
-      };
-      setDreamEntries([newDream, ...dreamEntries]);
+      if (editingId) {
+        setDreamEntries((prev) =>
+          prev.map((d) =>
+            d.id === editingId
+              ? {
+                ...d,
+                title: finalTitle,
+                preview: finalBody,
+                theme: editorDreamTheme,
+                moodColor: editorThemeColor || d.moodColor,
+                fontFamily: editorFont,
+                photos: editorPhotos,
+                dumpSnippets: editorDumpSnippets,
+                highlightSnippets: editorHighlightSnippets,
+                boldSnippets: editorBoldSnippets,
+                italicSnippets: editorItalicSnippets,
+              }
+              : d
+          )
+        );
+        showToast('Dream updated');
+      } else {
+        const newDream: DreamEntry = {
+          id: `dream_${Date.now()}`,
+          title: finalTitle,
+          preview: finalBody,
+          dateTag: 'TODAY · 7:00 AM',
+          theme: editorDreamTheme,
+          moodColor: editorThemeColor || Palette.moodGrateful,
+          fontFamily: editorFont,
+          photos: editorPhotos,
+          dumpSnippets: editorDumpSnippets,
+          highlightSnippets: editorHighlightSnippets,
+          boldSnippets: editorBoldSnippets,
+          italicSnippets: editorItalicSnippets,
+        };
+        setDreamEntries((prev) => [newDream, ...prev]);
+        showToast('Dream saved');
+      }
     } else {
-      const newNote: NoteItem = {
-        id: `note_${Date.now()}`,
-        folder: 'IDEAS',
-        title: finalTitle,
-        preview: finalBody,
-        dateTag: 'TODAY',
-        categoryColor: Palette.moodCalm
-      };
-      setNotes([newNote, ...notes]);
+      const isWriting =
+        editorFolder === 'POEMS' ||
+        editorFolder === 'STORIES' ||
+        editorFolder === 'FAVOURITE LINES';
+      if (editingId) {
+        setNotes((prev) =>
+          prev.map((n) =>
+            n.id === editingId
+              ? {
+                ...n,
+                title: finalTitle,
+                preview: finalBody,
+                folder: editorFolder,
+                isWritingType: isWriting,
+                categoryColor: editorThemeColor || n.categoryColor,
+                fontFamily: editorFont,
+                photos: editorPhotos,
+                dumpSnippets: editorDumpSnippets,
+                highlightSnippets: editorHighlightSnippets,
+                boldSnippets: editorBoldSnippets,
+                italicSnippets: editorItalicSnippets,
+              }
+              : n
+          )
+        );
+        showToast('Note updated');
+      } else {
+        const newNote: NoteItem = {
+          id: `note_${Date.now()}`,
+          folder: editorFolder || 'IDEAS',
+          title: finalTitle,
+          preview: finalBody,
+          dateTag: 'TODAY',
+          categoryColor: editorThemeColor || Palette.moodCalm,
+          isWritingType: isWriting,
+          fontFamily: editorFont,
+          photos: editorPhotos,
+          dumpSnippets: editorDumpSnippets,
+          highlightSnippets: editorHighlightSnippets,
+          boldSnippets: editorBoldSnippets,
+          italicSnippets: editorItalicSnippets,
+        };
+        setNotes((prev) => [newNote, ...prev]);
+        showToast('Note saved');
+      }
     }
 
-    setEditorTitle('');
-    setEditorBody('');
     setEditorModalVisible(false);
   };
 
   const renderThemeIcon = (theme: DreamEntry['theme']) => {
     switch (theme) {
       case 'lucid':
-        return <Eye size={16} color="#A89E96" strokeWidth={1.5} />;
+        return <Eye size={16} color={Palette.moodGrateful} strokeWidth={1.8} />;
       case 'happy':
-        return <Flower2 size={16} color="#A89E96" strokeWidth={1.5} />;
+        return <Flower2 size={16} color={Palette.moodJoyful} strokeWidth={1.8} />;
       case 'nightmare':
-        return <CloudMoon size={16} color="#A89E96" strokeWidth={1.5} />;
+        return <CloudMoon size={16} color={Palette.moodAngry} strokeWidth={1.8} />;
       case 'recurring':
-        return <RotateCcw size={16} color="#A89E96" strokeWidth={1.5} />;
+        return <RotateCcw size={16} color={Palette.moodTired} strokeWidth={1.8} />;
       case 'memories':
-        return <Camera size={16} color="#A89E96" strokeWidth={1.5} />;
+        return <Camera size={16} color={Palette.moodLoved} strokeWidth={1.8} />;
       case 'surreal':
-        return <DoorOpen size={16} color="#A89E96" strokeWidth={1.5} />;
+        return <DoorOpen size={16} color={Palette.moodHeavy} strokeWidth={1.8} />;
       default:
         return null;
     }
@@ -474,17 +997,57 @@ export default function JournalScreen() {
                     entry.moodColor ? { borderLeftWidth: 3.5, borderLeftColor: entry.moodColor } : null
                   ]}
                   onPress={() => {
+                    setEditingId(entry.id);
                     setEditorType('entry');
                     setEditorTitle(entry.title);
                     setEditorBody(entry.preview);
+                    setEditorThemeColor(entry.moodColor || Palette.moodJoyful);
+                    setEditorFont(entry.fontFamily || 'sans');
+                    setEditorPhotos(entry.photos || []);
+                    setEditorDumpSnippets(entry.dumpSnippets || []);
+                    setEditorHighlightSnippets(entry.highlightSnippets || []);
+                    setEditorBoldSnippets(entry.boldSnippets || []);
+                    setEditorItalicSnippets(entry.italicSnippets || []);
+                    setEditorPreviewMode(false);
                     setEditorModalVisible(true);
                   }}
                 >
-                  <Text style={styles.cardTitleSerif} numberOfLines={1}>{entry.title}</Text>
-                  <Text style={styles.cardBodyPreview} numberOfLines={1} ellipsizeMode="tail">
-                    {entry.preview}
-                  </Text>
-                  <Text style={styles.cardTimestampMono}>{entry.time}</Text>
+                  <View style={styles.cardContentRow}>
+                    <View style={styles.cardTextCol}>
+                      <Text style={styles.cardTitleSerif} numberOfLines={1}>{entry.title}</Text>
+                      <View style={styles.cardPreviewRow}>
+                        <Text
+                          style={[styles.cardBodyPreview, { flex: 1 }]}
+                          numberOfLines={1}
+                          ellipsizeMode="tail"
+                        >
+                          {entry.preview}
+                        </Text>
+                        {Boolean(entry.dumpSnippets && entry.dumpSnippets.length > 0) && (
+                          <Pressable
+                            style={styles.cardDumpMarkerBadge}
+                            onPress={(e) => {
+                              e.stopPropagation?.();
+                              setDumpModalVisible(true);
+                            }}
+                            hitSlop={8}
+                            accessibilityLabel="View in Thought Dump"
+                          >
+                            <ThoughtDumpIcon size={13} color={Palette.warmApricot} />
+                          </Pressable>
+                        )}
+                      </View>
+                      <Text style={styles.cardTimestampMono}>{entry.time}</Text>
+                    </View>
+                    {Boolean(entry.photos?.length) && (
+                      <Image
+                        source={entry.photos![0]}
+                        style={styles.cardPhotoThumbnail}
+                        contentFit="cover"
+                        transition={150}
+                      />
+                    )}
+                  </View>
                 </Pressable>
               ))}
             </View>
@@ -513,22 +1076,63 @@ export default function JournalScreen() {
                     dream.moodColor ? { borderLeftWidth: 3.5, borderLeftColor: dream.moodColor } : null
                   ]}
                   onPress={() => {
+                    setEditingId(dream.id);
                     setEditorType('dream');
                     setEditorTitle(dream.title);
                     setEditorBody(dream.preview);
+                    setEditorDreamTheme(dream.theme);
+                    setEditorThemeColor(dream.moodColor || Palette.moodGrateful);
+                    setEditorFont(dream.fontFamily || 'serif');
+                    setEditorPhotos(dream.photos || []);
+                    setEditorDumpSnippets(dream.dumpSnippets || []);
+                    setEditorHighlightSnippets(dream.highlightSnippets || []);
+                    setEditorBoldSnippets(dream.boldSnippets || []);
+                    setEditorItalicSnippets(dream.italicSnippets || []);
+                    setEditorPreviewMode(false);
                     setEditorModalVisible(true);
                   }}
                 >
-                  <View style={styles.dreamCardTitleRow}>
-                    <Text style={[styles.cardTitleSerif, { flex: 1 }]} numberOfLines={1}>{dream.title}</Text>
-                    <View style={styles.dreamThemeIconSlot}>
-                      {renderThemeIcon(dream.theme)}
+                  <View style={styles.cardContentRow}>
+                    <View style={styles.cardTextCol}>
+                      <View style={styles.dreamCardTitleRow}>
+                        <Text style={[styles.cardTitleSerif, { flex: 1 }]} numberOfLines={1}>{dream.title}</Text>
+                        <View style={styles.dreamThemeIconSlot}>
+                          {renderThemeIcon(dream.theme)}
+                        </View>
+                      </View>
+                      <View style={styles.cardPreviewRow}>
+                        <Text
+                          style={[styles.cardBodyPreview, { flex: 1 }]}
+                          numberOfLines={1}
+                          ellipsizeMode="tail"
+                        >
+                          {dream.preview}
+                        </Text>
+                        {Boolean(dream.dumpSnippets && dream.dumpSnippets.length > 0) && (
+                          <Pressable
+                            style={styles.cardDumpMarkerBadge}
+                            onPress={(e) => {
+                              e.stopPropagation?.();
+                              setDumpModalVisible(true);
+                            }}
+                            hitSlop={8}
+                            accessibilityLabel="View in Thought Dump"
+                          >
+                            <ThoughtDumpIcon size={13} color={Palette.warmApricot} />
+                          </Pressable>
+                        )}
+                      </View>
+                      <Text style={styles.cardTimestampMono}>{dream.dateTag}</Text>
                     </View>
+                    {Boolean(dream.photos?.length) && (
+                      <Image
+                        source={dream.photos![0]}
+                        style={styles.cardPhotoThumbnail}
+                        contentFit="cover"
+                        transition={150}
+                      />
+                    )}
                   </View>
-                  <Text style={styles.cardBodyPreview} numberOfLines={1} ellipsizeMode="tail">
-                    {dream.preview}
-                  </Text>
-                  <Text style={styles.cardTimestampMono}>{dream.dateTag}</Text>
                 </Pressable>
               ))}
             </View>
@@ -573,32 +1177,73 @@ export default function JournalScreen() {
                     { borderLeftWidth: 3.5, borderLeftColor: note.categoryColor }
                   ]}
                   onPress={() => {
+                    setEditingId(note.id);
                     setEditorType('note');
                     setEditorTitle(note.title);
                     setEditorBody(note.preview);
+                    setEditorFolder(note.folder || 'IDEAS');
+                    setEditorIsWritingType(Boolean(note.isWritingType));
+                    setEditorThemeColor(note.categoryColor || Palette.moodCalm);
+                    setEditorFont(note.fontFamily || (note.isWritingType ? 'serif' : 'sans'));
+                    setEditorPhotos(note.photos || []);
+                    setEditorDumpSnippets(note.dumpSnippets || []);
+                    setEditorHighlightSnippets(note.highlightSnippets || []);
+                    setEditorBoldSnippets(note.boldSnippets || []);
+                    setEditorItalicSnippets(note.italicSnippets || []);
+                    setEditorPreviewMode(false);
                     setEditorModalVisible(true);
                   }}
                 >
-                  <View style={styles.noteCardTitleRow}>
-                    <Text style={[styles.cardTitleSerif, { flex: 1 }]} numberOfLines={1}>
-                      {note.title}
-                    </Text>
-                    {Boolean(note.folder) && (
-                      <View style={styles.noteFolderIconSlot}>
-                        {renderNoteFolderIcon(note.folder)}
+                  <View style={styles.cardContentRow}>
+                    <View style={styles.cardTextCol}>
+                      <View style={styles.noteCardTitleRow}>
+                        <Text style={[styles.cardTitleSerif, { flex: 1 }]} numberOfLines={1}>
+                          {note.title}
+                        </Text>
+                        {Boolean(note.folder) && (
+                          <View style={styles.noteFolderIconSlot}>
+                            {renderNoteFolderIcon(note.folder)}
+                          </View>
+                        )}
                       </View>
+                      <View style={styles.cardPreviewRow}>
+                        <Text
+                          style={[
+                            note.isWritingType ? styles.cardBodyPreviewSerif : styles.cardBodyPreview,
+                            { flex: 1 }
+                          ]}
+                          numberOfLines={1}
+                          ellipsizeMode="tail"
+                        >
+                          {note.preview}
+                        </Text>
+                        {Boolean(note.dumpSnippets && note.dumpSnippets.length > 0) && (
+                          <Pressable
+                            style={styles.cardDumpMarkerBadge}
+                            onPress={(e) => {
+                              e.stopPropagation?.();
+                              setDumpModalVisible(true);
+                            }}
+                            hitSlop={8}
+                            accessibilityLabel="View in Thought Dump"
+                          >
+                            <ThoughtDumpIcon size={13} color={Palette.warmApricot} />
+                          </Pressable>
+                        )}
+                      </View>
+                      <Text style={styles.cardTimestampMono}>
+                        {note.folder ? `${note.folder} · ${note.dateTag}` : note.dateTag}
+                      </Text>
+                    </View>
+                    {Boolean(note.photos?.length) && (
+                      <Image
+                        source={note.photos![0]}
+                        style={styles.cardPhotoThumbnail}
+                        contentFit="cover"
+                        transition={150}
+                      />
                     )}
                   </View>
-                  <Text
-                    style={note.isWritingType ? styles.cardBodyPreviewSerif : styles.cardBodyPreview}
-                    numberOfLines={1}
-                    ellipsizeMode="tail"
-                  >
-                    {note.preview}
-                  </Text>
-                  <Text style={styles.cardTimestampMono}>
-                    {note.folder ? `${note.folder} · ${note.dateTag}` : note.dateTag}
-                  </Text>
                 </Pressable>
               ))}
             </View>
@@ -694,56 +1339,451 @@ export default function JournalScreen() {
           style={styles.fullModalOverlay}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={styles.editorSheetContainer}>
+          <View
+            style={[
+              styles.editorSheetContainer,
+              { paddingTop: insets.top + 12 },
+              editorPaperMode ? styles.editorSheetPaper : null,
+              { backgroundColor: editorSurfaceColor, borderColor: editorBorderColor, borderTopColor: editorBorderColor }
+            ]}
+          >
             <View style={styles.editorHeaderRow}>
               <Pressable onPress={() => setEditorModalVisible(false)} style={styles.editorCancelButton}>
-                <Text style={styles.editorCancelText}>Cancel</Text>
+                <Text style={[styles.editorCancelText, { color: editorCancelTextColor }]}>Cancel</Text>
               </Pressable>
 
-              <Text style={styles.editorModalTitle}>
-                {editorType === 'entry' ? 'Daily Entry' : editorType === 'dream' ? 'Dream Record' : 'Note'}
+              <Text style={[styles.editorModalTitle, { color: editorModalTitleColor }]}>
+                {editorType === 'entry' ? 'Daily Journal' : editorType === 'dream' ? 'Dream Journal' : 'Note'}
               </Text>
 
-              <Pressable onPress={handleSaveEditor} style={styles.editorSaveButton}>
-                <Text style={styles.editorSaveText}>Save</Text>
-              </Pressable>
+              <View style={styles.editorHeaderRightActions}>
+                <Pressable
+                  onPress={() => setEditorPaperMode((prev) => !prev)}
+                  style={[
+                    styles.editorThemeToggleBtn,
+                    {
+                      backgroundColor: editorPaperMode ? 'rgba(0, 0, 0, 0.05)' : 'rgba(255, 255, 255, 0.08)',
+                      borderColor: editorBorderColor
+                    }
+                  ]}
+                  accessibilityLabel="Toggle paper mode"
+                >
+                  {editorPaperMode ? (
+                    <Moon size={16} color="#526B60" strokeWidth={1.8} />
+                  ) : (
+                    <Sun size={16} color={Palette.obsidianTextMuted} strokeWidth={1.8} />
+                  )}
+                </Pressable>
+
+                {Boolean(editingId) && (
+                  <Pressable onPress={handleDeleteCurrent} style={styles.editorDeleteButton} accessibilityLabel="Delete entry">
+                    <Trash2 size={17} color="#C86658" strokeWidth={1.7} />
+                  </Pressable>
+                )}
+                <Pressable
+                  onPress={handleSaveEditor}
+                  style={[styles.editorSaveButton, { backgroundColor: editorSaveBg }]}
+                >
+                  <Text style={[styles.editorSaveText, { color: editorSaveTextColor }]}>Save</Text>
+                </Pressable>
+              </View>
             </View>
 
-            {editorType === 'entry' && (
-              <View style={styles.promptHelperRow}>
-                <Text style={styles.promptHelperText}>
-                  "{prompts[promptIndex]}"
-                </Text>
+            <ScrollView style={styles.editorScrollBody} showsVerticalScrollIndicator={false}>
+              {editorType === 'dream' && (
+                <View style={styles.configStripContainer}>
+                  <Text style={styles.configStripLabel}>Dream Mode</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillsScrollRow}>
+                    {DREAM_MODES.map((dm) => {
+                      const isSel = editorDreamTheme === dm.id;
+                      const ModeIcon = dm.Icon;
+                      return (
+                        <Pressable
+                          key={dm.id}
+                          style={[
+                            styles.modeSelectPill,
+                            {
+                              borderColor: isSel ? dm.color : dm.color + '55',
+                              backgroundColor: isSel ? dm.color + '33' : dm.color + '12',
+                              borderWidth: isSel ? 1.8 : 1.2,
+                            }
+                          ]}
+                          onPress={() => {
+                            setEditorDreamTheme(dm.id);
+                            setEditorThemeColor(dm.color);
+                          }}
+                        >
+                          <ModeIcon size={14} color={dm.color} strokeWidth={isSel ? 2.2 : 1.6} />
+                          <Text
+                            style={[
+                              styles.modeSelectPillText,
+                              { color: isSel ? '#29343A' : '#65747A' },
+                              isSel ? { fontWeight: '600' } : null
+                            ]}
+                          >
+                            {dm.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              )}
+
+              {editorType === 'note' && (
+                <View style={styles.configStripContainer}>
+                  <Text style={styles.configStripLabel}>Folder</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillsScrollRow}>
+                    <Pressable
+                      style={[
+                        styles.folderSelectPill,
+                        !editorFolder ? styles.folderSelectPillActive : null
+                      ]}
+                      onPress={() => {
+                        setEditorFolder('');
+                        setEditorIsWritingType(false);
+                      }}
+                    >
+                      <Text style={[styles.folderSelectPillText, !editorFolder ? styles.folderSelectPillTextActive : null]}>
+                        No Folder
+                      </Text>
+                    </Pressable>
+                    {folders.map((f) => {
+                      const isSel = editorFolder.toUpperCase() === f.name.toUpperCase();
+                      return (
+                        <Pressable
+                          key={f.id}
+                          style={[
+                            styles.folderSelectPill,
+                            isSel ? styles.folderSelectPillActive : null
+                          ]}
+                          onPress={() => {
+                            setEditorFolder(f.name.toUpperCase());
+                            if (f.isWritingType) {
+                              setEditorIsWritingType(true);
+                              setEditorFont('serif');
+                            }
+                          }}
+                        >
+                          <Text style={[styles.folderSelectPillText, isSel ? styles.folderSelectPillTextActive : null]}>
+                            {f.name}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              )}
+
+              {editorType !== 'dream' && (
+                <View style={styles.configStripContainer}>
+                  <Text style={styles.configStripLabel}>Theme</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.themePaletteRow}>
+                    {EMOTION_THEMES.map((th) => {
+                      const isSel = th.id === 'none'
+                        ? (!editorThemeColor || editorThemeColor === Palette.obsidianBorder)
+                        : editorThemeColor === th.color;
+                      return (
+                        <Pressable
+                          key={th.id}
+                          style={[
+                            styles.themeColorDot,
+                            { backgroundColor: th.color },
+                            isSel ? styles.themeColorDotActive : null
+                          ]}
+                          onPress={() => setEditorThemeColor(th.id === 'none' ? '' : th.color)}
+                          accessibilityLabel={th.label}
+                        >
+                          {isSel && <Check size={12} color="#0C0A09" strokeWidth={3} />}
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              )}
+
+              <View
+                style={[
+                  styles.editorCanvasSurface,
+                  editorPaperMode ? styles.editorCanvasPaper : null,
+                  { backgroundColor: editorCanvasColor, borderColor: editorBorderColor }
+                ]}
+              >
+                <TextInput
+                  style={[styles.editorTitleInput, { color: editorTextColor, borderBottomColor: editorBorderColor }]}
+                  placeholder="Title (optional)"
+                  placeholderTextColor={editorPlaceholderColor}
+                  value={editorTitle}
+                  onChangeText={setEditorTitle}
+                />
+
+                {editorPhotos.length > 0 && (
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photosAttachmentRow}>
+                    {editorPhotos.map((photo, idx) => (
+                      <View key={idx} style={styles.photoThumbWrapper}>
+                        <Image source={photo} style={styles.photoThumbImage} contentFit="cover" transition={150} />
+                        <Pressable
+                          style={styles.photoRemoveBtn}
+                          onPress={() => setEditorPhotos(editorPhotos.filter((_, i) => i !== idx))}
+                          accessibilityLabel="Remove photo"
+                        >
+                          <X size={11} color="#FAF5EE" />
+                        </Pressable>
+                      </View>
+                    ))}
+                  </ScrollView>
+                )}
+
+                {editorPreviewMode ? (
+                  <FormattedTextView
+                    text={editorBody || 'Nothing written yet.'}
+                    dumpSnippets={editorDumpSnippets}
+                    highlightSnippets={editorHighlightSnippets}
+                    boldSnippets={editorBoldSnippets}
+                    italicSnippets={editorItalicSnippets}
+                    fontFamily={editorFont}
+                    baseBold={editorIsBold}
+                    baseItalic={editorIsItalic}
+                    isPaperMode={editorPaperMode}
+                    onOpenDump={() => setDumpModalVisible(true)}
+                  />
+                ) : (
+                  <View style={{ flex: 1 }}>
+                    <TextInput
+                      style={[
+                        styles.editorBodyInput,
+                        font(editorFont, editorIsBold ? '600' : '400'),
+                        editorIsItalic ? { fontStyle: 'italic' } : null,
+                        editorFont === 'serif' ? { fontSize: 16.5, lineHeight: 25 } : null,
+                        { color: editorTextColor }
+                      ]}
+                      placeholder={
+                        editorType === 'entry'
+                          ? "Start writing freely..."
+                          : editorType === 'dream'
+                            ? "Describe what you dreamed... corridors, sensations, symbols..."
+                            : "Start writing freely..."
+                      }
+                      placeholderTextColor={editorPlaceholderColor}
+                      multiline
+                      autoFocus
+                      value={editorBody}
+                      onChangeText={setEditorBody}
+                      onSelectionChange={(e) => setSelection(e.nativeEvent.selection)}
+                      textAlignVertical="top"
+                    />
+
+                    {(editorDumpSnippets.length > 0 || editorHighlightSnippets.length > 0) && (
+                      <View style={styles.activeSnippetsContainer}>
+                        {editorDumpSnippets.map((ds, idx) => (
+                          <View key={`dump_${idx}`} style={styles.activeDumpBadge}>
+                            <Pressable
+                              style={styles.activeDumpBadgeMain}
+                              onPress={() => setDumpModalVisible(true)}
+                              accessibilityLabel="Open Thought Dump"
+                            >
+                              <Text style={styles.activeDumpBadgeText} numberOfLines={1}>
+                                {ds}
+                              </Text>
+                              <ThoughtDumpIcon size={12} color={Palette.warmApricot} />
+                            </Pressable>
+                            <Pressable
+                              style={styles.activeSnippetRemove}
+                              onPress={() => setEditorDumpSnippets((prev) => prev.filter((_, i) => i !== idx))}
+                              accessibilityLabel="Unlink dump item"
+                            >
+                              <X size={10} color="#FAF5EE" />
+                            </Pressable>
+                          </View>
+                        ))}
+
+                        {editorHighlightSnippets.map((hs, idx) => (
+                          <View key={`hl_${idx}`} style={styles.activeHighlightBadge}>
+                            <Text style={styles.activeHighlightBadgeText} numberOfLines={1}>
+                              {hs}
+                            </Text>
+                            <Pressable
+                              style={styles.activeSnippetRemove}
+                              onPress={() => setEditorHighlightSnippets((prev) => prev.filter((_, i) => i !== idx))}
+                              accessibilityLabel="Remove highlight"
+                            >
+                              <X size={10} color="#FAF5EE" />
+                            </Pressable>
+                          </View>
+                        ))}
+                      </View>
+                    )}
+                  </View>
+                )}
+              </View>
+            </ScrollView>
+
+            {hasSelection && selectedSnippet.trim().length > 0 && (
+              <View style={styles.floatingSelectionBar}>
                 <Pressable
-                  onPress={() => setPromptIndex((promptIndex + 1) % prompts.length)}
-                  style={styles.anotherPromptButton}
+                  style={styles.selectionDumpAction}
+                  onPress={handleSendSelectionToDump}
+                  accessibilityLabel="Send selected to Thought Dump"
                 >
-                  <Text style={styles.anotherPromptText}>Another question</Text>
+                  <ThoughtDumpIcon size={14} color="#0C0A09" />
+                  <Text style={styles.selectionDumpActionText}>Thought Dump</Text>
+                </Pressable>
+
+                <View style={styles.selectionDivider} />
+
+                <Pressable
+                  style={styles.selectionFormatAction}
+                  onPress={handleHighlightSelection}
+                  accessibilityLabel="Highlight selected text"
+                >
+                  <Highlighter size={13} color={Palette.warmApricot} />
+                  <Text style={styles.selectionFormatActionText}>Highlight</Text>
+                </Pressable>
+
+                <Pressable
+                  style={styles.selectionFormatAction}
+                  onPress={handleBoldSelection}
+                  accessibilityLabel="Bold selected text"
+                >
+                  <Bold size={13} color="#FAF5EE" />
+                </Pressable>
+
+                <Pressable
+                  style={styles.selectionFormatAction}
+                  onPress={handleItalicSelection}
+                  accessibilityLabel="Italic selected text"
+                >
+                  <Italic size={13} color="#FAF5EE" />
                 </Pressable>
               </View>
             )}
 
-            <TextInput
-              style={styles.editorTitleInput}
-              placeholder="Title (optional)"
-              placeholderTextColor="#736B63"
-              value={editorTitle}
-              onChangeText={setEditorTitle}
-            />
+            <View style={[styles.editorToolbarDock, { borderTopColor: editorBorderColor }]}>
+              <View style={styles.toolbarLeftGroup}>
+                <Pressable
+                  style={[styles.toolbarPillBtn, { backgroundColor: editorControlColor, borderColor: editorBorderColor }]}
+                  onPress={() => {
+                    const next = editorFont === 'sans' ? 'serif' : editorFont === 'serif' ? 'mono' : 'sans';
+                    setEditorFont(next);
+                  }}
+                  accessibilityLabel="Switch font"
+                >
+                  <Type size={14} color={Palette.obsidianTextMuted} />
+                  <Text style={styles.toolbarPillBtnText}>
+                    {editorFont === 'serif' ? 'Serif' : editorFont === 'sans' ? 'Sans' : 'Mono'}
+                  </Text>
+                </Pressable>
 
-            <TextInput
-              style={styles.editorBodyInput}
-              placeholder="Start writing freely..."
-              placeholderTextColor="#736B63"
-              multiline
-              autoFocus
-              value={editorBody}
-              onChangeText={setEditorBody}
-              textAlignVertical="top"
-            />
+                <Pressable
+                  style={[{ ...styles.toolbarIconBtn, backgroundColor: editorControlColor, borderColor: editorBorderColor }, editorIsBold ? styles.toolbarIconBtnActive : null]}
+                  onPress={handleBoldSelection}
+                  accessibilityLabel="Toggle bold"
+                >
+                  <Bold size={15} color={editorIsBold ? Palette.warmApricot : Palette.obsidianTextMuted} />
+                </Pressable>
+
+                <Pressable
+                  style={[{ ...styles.toolbarIconBtn, backgroundColor: editorControlColor, borderColor: editorBorderColor }, editorIsItalic ? styles.toolbarIconBtnActive : null]}
+                  onPress={handleItalicSelection}
+                  accessibilityLabel="Toggle italic"
+                >
+                  <Italic size={15} color={editorIsItalic ? Palette.warmApricot : Palette.obsidianTextMuted} />
+                </Pressable>
+
+                <Pressable
+                  style={[styles.toolbarIconBtn, { backgroundColor: editorControlColor, borderColor: editorBorderColor }]}
+                  onPress={handleHighlightSelection}
+                  accessibilityLabel="Highlight text"
+                >
+                  <Highlighter size={15} color={editorAccent} />
+                </Pressable>
+
+                <Pressable
+                  style={[styles.toolbarIconBtn, { backgroundColor: editorControlColor, borderColor: editorBorderColor }]}
+                  onPress={() => setPhotoPickerVisible(true)}
+                  accessibilityLabel="Add photo"
+                >
+                  <ImageIcon size={15} color={editorPaperMode ? '#526B60' : Palette.obsidianTextMuted} />
+                </Pressable>
+
+                <Pressable
+                  style={[styles.toolbarIconBtn, { backgroundColor: editorControlColor, borderColor: editorBorderColor }]}
+                  onPress={() => setEditorPaperMode((prev) => !prev)}
+                  accessibilityLabel="Toggle paper / dark slate mode"
+                >
+                  {editorPaperMode ? (
+                    <Moon size={15} color="#526B60" />
+                  ) : (
+                    <Sun size={15} color={Palette.obsidianTextMuted} />
+                  )}
+                </Pressable>
+
+                <Pressable
+                  style={[{ ...styles.toolbarPillBtn, backgroundColor: editorControlColor, borderColor: editorBorderColor }, editorPreviewMode ? styles.toolbarPreviewBtnActive : null]}
+                  onPress={() => setEditorPreviewMode(!editorPreviewMode)}
+                  accessibilityLabel="Toggle formatted preview"
+                >
+                  {editorPreviewMode ? (
+                    <Edit3 size={13} color={Palette.warmApricot} />
+                  ) : (
+                    <Eye size={13} color={editorPaperMode ? '#40515A' : Palette.obsidianTextMuted} />
+                  )}
+                  <Text style={[styles.toolbarPillBtnText, editorPreviewMode ? { color: Palette.warmApricot } : { color: editorTextColor }]}>
+                    {editorPreviewMode ? 'Write' : 'Preview'}
+                  </Text>
+                </Pressable>
+              </View>
+
+              <Text style={[styles.toolbarWordCountText, { color: editorPaperMode ? '#71877C' : '#A89E96' }]}>
+                {editorBody.trim() ? editorBody.trim().split(/\s+/).length : 0}w
+              </Text>
+            </View>
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      <Modal
+        visible={photoPickerVisible}
+        animationType="fade"
+        transparent={true}
+        onRequestClose={() => setPhotoPickerVisible(false)}
+      >
+        <Pressable style={styles.modalBackdropOverlay} onPress={() => setPhotoPickerVisible(false)}>
+          <View style={styles.photoPickerSheet}>
+            <View style={styles.photoPickerHeader}>
+              <Text style={styles.photoPickerTitle}>Attach Botanical Photo</Text>
+              <Pressable onPress={() => setPhotoPickerVisible(false)}>
+                <X size={18} color="#A89E96" />
+              </Pressable>
+            </View>
+            <View style={styles.photoPickerGrid}>
+              {SAMPLE_PHOTOS.map((sp) => (
+                <Pressable
+                  key={sp.id}
+                  style={styles.photoPickerItem}
+                  onPress={() => {
+                    if (editorPhotos.length < 4) {
+                      setEditorPhotos([...editorPhotos, sp.source]);
+                    }
+                    setPhotoPickerVisible(false);
+                    showToast('Photo attached');
+                  }}
+                >
+                  <Image source={sp.source} style={styles.photoPickerImage} contentFit="cover" transition={150} />
+                  <Text style={styles.photoPickerItemLabel}>{sp.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        </Pressable>
+      </Modal>
+
+      {Boolean(toastMessage) && (
+        <View style={styles.toastContainer} pointerEvents="none">
+          <Check size={14} color="#FAF5EE" strokeWidth={2.5} />
+          <Text style={styles.toastText}>{toastMessage}</Text>
+        </View>
+      )}
 
       <CreateFolderModal
         visible={newFolderModalVisible}
@@ -926,21 +1966,49 @@ const styles = StyleSheet.create({
     marginBottom: 2,
     letterSpacing: -0.2,
   },
+  cardContentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  cardTextCol: {
+    flex: 1,
+  },
+  cardPreviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4,
+  },
+  cardDumpMarkerBadge: {
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: 'rgba(212, 163, 115, 0.2)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.4)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardPhotoThumbnail: {
+    width: 44,
+    height: 44,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+  },
   cardBodyPreview: {
     ...font('sans'),
     fontSize: 12.5,
     lineHeight: 17,
     color: '#C8BEB5',
-    marginBottom: 4,
-    maxWidth: '68%',
   },
   cardBodyPreviewSerif: {
     ...font('serif'),
     fontSize: 12.5,
     lineHeight: 17,
     color: '#C8BEB5',
-    marginBottom: 4,
-    maxWidth: '68%',
   },
   dreamCardTitleRow: {
     flexDirection: 'row',
@@ -1094,22 +2162,45 @@ const styles = StyleSheet.create({
     color: '#736B63',
   },
   editorSheetContainer: {
-    height: '92%',
-    backgroundColor: Palette.obsidianBg,
+    height: '94%',
+    backgroundColor: '#14100D',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderTopWidth: 1,
     borderColor: Palette.obsidianBorder,
-    padding: 20,
+    paddingHorizontal: 18,
+    paddingBottom: Platform.OS === 'ios' ? 24 : 16,
+  },
+  editorSheetPaper: {
+    backgroundColor: '#E6F2EC',
+    borderTopColor: '#C7DED2',
+    borderColor: '#C7DED2',
+  },
+  editorCanvasPaper: {
+    backgroundColor: '#F7FBF8',
+    borderColor: '#C8DDD2',
+    borderWidth: 1,
+  },
+  editorThemeToggleBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
   },
   editorHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 12,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
   },
   editorCancelButton: {
-    padding: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
   },
   editorCancelText: {
     ...font('sans', '400'),
@@ -1120,6 +2211,16 @@ const styles = StyleSheet.create({
     ...font('serif', '600'),
     fontSize: 16,
     color: '#FAF5EE',
+  },
+  editorHeaderRightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  editorDeleteButton: {
+    padding: 6,
+    borderRadius: 8,
+    backgroundColor: 'rgba(200, 102, 88, 0.12)',
   },
   editorSaveButton: {
     backgroundColor: '#FAF5EE',
@@ -1132,46 +2233,438 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     color: '#0C0A09',
   },
-  promptHelperRow: {
-    backgroundColor: '#19130F',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 163, 115, 0.18)',
-    padding: 12,
-    marginBottom: 16,
+  editorScrollBody: {
+    flex: 1,
   },
-  promptHelperText: {
-    ...font('serif', '400'),
-    fontSize: 13.5,
-    lineHeight: 18,
-    fontStyle: 'italic',
-    color: Palette.warmApricot,
+  configStripContainer: {
+    marginBottom: 12,
+  },
+  configStripLabel: {
+    ...font('mono', '500'),
+    fontSize: 10.5,
+    letterSpacing: 1.1,
+    color: '#A89E96',
+    textTransform: 'uppercase',
     marginBottom: 6,
   },
-  anotherPromptButton: {
-    alignSelf: 'flex-start',
+  pillsScrollRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
-  anotherPromptText: {
+  modeSelectPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 18,
+  },
+  modeSelectPillText: {
+    ...font('sans', '400'),
+    fontSize: 12.5,
+    color: '#A89E96',
+  },
+  folderSelectPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Palette.obsidianBorder,
+    backgroundColor: Palette.obsidianSurface,
+  },
+  folderSelectPillActive: {
+    borderColor: Palette.warmApricot,
+    backgroundColor: 'rgba(212, 163, 115, 0.12)',
+  },
+  folderSelectPillText: {
     ...font('sans', '400'),
     fontSize: 12,
     color: '#A89E96',
-    textDecorationLine: 'underline',
+  },
+  folderSelectPillTextActive: {
+    ...font('sans', '600'),
+    color: '#FAF5EE',
+  },
+  themePaletteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 3,
+  },
+  themeColorDot: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+  },
+  themeColorDotActive: {
+    borderWidth: 2.5,
+    borderColor: '#FAF5EE',
+    transform: [{ scale: 1.15 }],
+  },
+  editorCanvasSurface: {
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: Palette.obsidianBorder,
+    backgroundColor: Palette.obsidianSurface,
+    padding: 14,
+    minHeight: 260,
+    marginBottom: 12,
   },
   editorTitleInput: {
     ...font('serif', '600'),
-    fontSize: 20,
+    fontSize: 23,
     color: '#FAF5EE',
-    marginBottom: 14,
+    marginBottom: 10,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255, 255, 255, 0.08)',
     paddingBottom: 8,
   },
+  photosAttachmentRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 12,
+  },
+  photoThumbWrapper: {
+    position: 'relative',
+    width: 58,
+    height: 58,
+    borderRadius: 10,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.15)',
+  },
+  photoThumbImage: {
+    width: '100%',
+    height: '100%',
+  },
+  photoRemoveBtn: {
+    position: 'absolute',
+    top: 3,
+    right: 3,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    borderRadius: 8,
+    padding: 2,
+  },
   editorBodyInput: {
-    ...font('sans', '400'),
-    fontSize: 15,
-    lineHeight: 22,
     color: '#FAF5EE',
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    borderColor: 'transparent',
     flex: 1,
+    minHeight: 260,
+    fontSize: 15.5,
+    lineHeight: 25,
+  },
+  richTextContainer: {
+    minHeight: 260,
+    paddingVertical: 4,
+  },
+  spanHighlight: {
+    backgroundColor: 'rgba(227, 194, 107, 0.3)',
+    color: '#FAF5EE',
+    borderRadius: 4,
+  },
+  spanHighlightPaper: {
+    backgroundColor: '#F5E7A9',
+    color: '#263D35',
+    borderRadius: 4,
+  },
+  spanDumpHighlight: {
+    backgroundColor: 'rgba(212, 163, 115, 0.32)',
+    color: '#FAF5EE',
+    borderRadius: 4,
+  },
+  spanDumpHighlightPaper: {
+    backgroundColor: '#E8D8C8',
+    color: '#263D35',
+    borderRadius: 4,
+  },
+  inlineDumpTriggerSymbol: {
+    fontSize: 11,
+    color: Palette.warmApricot,
+  },
+  activeSnippetsContainer: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.08)',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  activeDumpBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(212, 163, 115, 0.2)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.45)',
+    borderRadius: 10,
+    paddingLeft: 8,
+    paddingRight: 4,
+    paddingVertical: 4,
+    gap: 6,
+    maxWidth: '100%',
+  },
+  activeDumpBadgeMain: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 1,
+  },
+  activeDumpBadgeText: {
+    ...font('sans', '400'),
+    fontSize: 12,
+    color: '#FAF5EE',
+    maxWidth: 200,
+  },
+  activeHighlightBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(227, 194, 107, 0.22)',
+    borderWidth: 1,
+    borderColor: 'rgba(227, 194, 107, 0.45)',
+    borderRadius: 10,
+    paddingLeft: 8,
+    paddingRight: 4,
+    paddingVertical: 4,
+    gap: 6,
+    maxWidth: '100%',
+  },
+  activeHighlightBadgeText: {
+    ...font('sans', '400'),
+    fontSize: 12,
+    color: '#FAF5EE',
+    maxWidth: 200,
+  },
+  activeSnippetRemove: {
+    padding: 3,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  dumpPillListContainer: {
+    marginTop: 18,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.08)',
+    gap: 8,
+  },
+  dumpPillListHeader: {
+    ...font('mono', '500'),
+    fontSize: 10,
+    letterSpacing: 1.1,
+    color: Palette.warmApricot,
+    textTransform: 'uppercase',
+    marginBottom: 2,
+  },
+  dumpMarkerFooterPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(212, 163, 115, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.35)',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  dumpMarkerFooterText: {
+    flex: 1,
+    ...font('sans', '400'),
+    fontSize: 12.5,
+    color: '#FAF5EE',
+  },
+  dumpMarkerFooterAction: {
+    ...font('sans', '600'),
+    fontSize: 11,
+    color: Palette.warmApricot,
+  },
+  floatingSelectionBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#261F1A',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.4)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginBottom: 8,
+    gap: 8,
+    alignSelf: 'center',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 6,
+    elevation: 8,
+  },
+  selectionDumpAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: Palette.warmApricot,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+  },
+  selectionDumpActionText: {
+    ...font('sans', '600'),
+    fontSize: 11.5,
+    color: '#0C0A09',
+  },
+  selectionDivider: {
+    width: 1,
+    height: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+  },
+  selectionFormatAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  selectionFormatActionText: {
+    ...font('sans', '500'),
+    fontSize: 11.5,
+    color: Palette.warmApricot,
+  },
+  editorToolbarDock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: Palette.obsidianBorder,
+    gap: 8,
+  },
+  toolbarLeftGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+    flex: 1,
+  },
+  toolbarPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: Palette.obsidianSurface,
+    borderWidth: 1,
+    borderColor: Palette.obsidianBorder,
+  },
+  toolbarPreviewBtnActive: {
+    backgroundColor: 'rgba(212, 163, 115, 0.15)',
+    borderColor: 'rgba(212, 163, 115, 0.4)',
+  },
+  toolbarPillBtnText: {
+    ...font('sans', '500'),
+    fontSize: 11.5,
+    color: '#FAF5EE',
+  },
+  toolbarIconBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Palette.obsidianSurface,
+    borderWidth: 1,
+    borderColor: Palette.obsidianBorder,
+  },
+  toolbarIconBtnActive: {
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    borderColor: 'rgba(255, 255, 255, 0.3)',
+  },
+  toolbarWordCountText: {
+    ...font('mono', '400'),
+    fontSize: 11,
+    color: '#A89E96',
+  },
+  modalBackdropOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  photoPickerSheet: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: '#18120E',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: Palette.obsidianBorder,
+    padding: 16,
+  },
+  photoPickerHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  photoPickerTitle: {
+    ...font('serif', '600'),
+    fontSize: 15.5,
+    color: '#FAF5EE',
+  },
+  photoPickerGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    justifyContent: 'space-between',
+  },
+  photoPickerItem: {
+    width: '48%',
+    alignItems: 'center',
+    backgroundColor: Palette.obsidianSurface,
+    borderRadius: 12,
+    padding: 8,
+    borderWidth: 1,
+    borderColor: Palette.obsidianBorder,
+  },
+  photoPickerImage: {
+    width: '100%',
+    height: 64,
+    borderRadius: 8,
+    marginBottom: 6,
+  },
+  photoPickerItemLabel: {
+    ...font('sans', '400'),
+    fontSize: 11.5,
+    color: '#C8BEB5',
+  },
+  toastContainer: {
+    position: 'absolute',
+    bottom: 84,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: '#241C16',
+    borderWidth: 1,
+    borderColor: Palette.obsidianBorder,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 20,
+    zIndex: 9999,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+  },
+  toastText: {
+    ...font('sans', '500'),
+    fontSize: 12.5,
+    color: '#FAF5EE',
   },
   searchModalSheet: {
     height: '90%',

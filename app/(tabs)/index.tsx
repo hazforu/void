@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   ScrollView,
@@ -26,6 +26,7 @@ import {
 import Colors, { Palette } from '@/constants/Colors';
 import { Typography, Spacing, Radius, font } from '@/constants/Theme';
 import { useColorScheme } from '@/components/useColorScheme';
+import { useScale } from '@/constants/Responsive';
 
 type MoodType = 'Joyful' | 'Calm' | 'Loved' | 'Grateful' | 'Tired' | 'Anxious' | 'Heavy' | 'Angry';
 
@@ -64,7 +65,7 @@ function FigmaFlower({
   size = 28
 }: {
   color?: string;
-  size?: number
+  size?: number;
 }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 40 40">
@@ -80,7 +81,7 @@ function FigmaFlower({
   );
 }
 
-function HeroMoonSvg({ size = 204 }: { size?: number }) {
+function HeroMoonSvg({ size = 200 }: { size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 200 200">
       <Defs>
@@ -127,97 +128,134 @@ function HeroMoonSvg({ size = 204 }: { size?: number }) {
 
 function MoodCircleSvg({
   color,
-  isSelected
+  isSelected,
+  size = 40
 }: {
   color: string;
   isSelected: boolean;
+  size?: number;
 }) {
+  const rOuter = size / 2;
+  const rInner = (size / 2) * 0.7;
+  const strokeW = Math.max(1.5, Math.round((size / 22) * 10) / 10);
+
   return (
-    <Svg width={44} height={44} viewBox="0 0 44 44">
+    <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
       {isSelected && (
         <Circle
-          cx="22"
-          cy="22"
-          r="20"
+          cx={rOuter}
+          cy={rOuter}
+          r={rOuter - strokeW}
           stroke="#FAF5EE"
-          strokeWidth="2"
+          strokeWidth={strokeW}
           fill="none"
         />
       )}
       <Circle
-        cx="22"
-        cy="22"
-        r="15"
+        cx={rOuter}
+        cy={rOuter}
+        r={rInner}
         fill={color}
       />
     </Svg>
   );
 }
 
-const HERO_REF_WIDTH = 488;
-const HERO_HEIGHT = 180;
-
 function HeroCard() {
-  const [width, setWidth] = useState(0);
-  const s = width ? Math.min(width / HERO_REF_WIDTH, 1) : 1;
-  const shift = (1 - s) * 180;
+  const { sc, fs } = useScale();
+  const plantWidth = sc(204);
+  const plantHeight = plantWidth * (215 / 336);
+  const [liveTime, setLiveTime] = useState<string>('');
+
+  useEffect(() => {
+    const updateTime = () => {
+      const now = new Date();
+      let hours = now.getHours();
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      const seconds = String(now.getSeconds()).padStart(2, '0');
+      const ampm = hours >= 12 ? 'PM' : 'AM';
+      hours = hours % 12;
+      const hourStr = String(hours ? hours : 12).padStart(2, '0');
+      setLiveTime(`${hourStr}:${minutes}:${seconds} ${ampm}`);
+    };
+    updateTime();
+    const timer: ReturnType<typeof setInterval> = setInterval(updateTime, 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   return (
-    <View
-      style={[styles.heroCard, { height: HERO_HEIGHT }]}
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-    >
+    <View style={[styles.heroCard, { height: sc(156), borderRadius: sc(20), marginBottom: sc(18) }]}>
       <View
         style={{
           flex: 1,
-          paddingLeft: 22 * s,
-          paddingTop: 18,
-          paddingBottom: 16,
+          paddingLeft: sc(18),
+          paddingTop: sc(12),
+          paddingBottom: sc(13),
+          justifyContent: 'space-between',
           zIndex: 2,
+          maxWidth: '56%',
         }}
       >
-        <Text
-          style={[
-            styles.heroDateTag,
-            { fontSize: 12 * s, letterSpacing: 1.5 * s, marginBottom: 6 },
-          ]}
-        >
-          THU, NOV 7
-        </Text>
-        <Text
-          style={[
-            styles.heroQuoteSerif,
-            { fontSize: 28 * s, lineHeight: 34 * s, letterSpacing: -0.4 * s },
-          ]}
-        >
-          Small steps{'\n'}create big changes.
-        </Text>
+        <View>
+          <Text
+            style={[
+              styles.heroDateTag,
+              { fontSize: fs(11), letterSpacing: sc(1.0), marginBottom: sc(8) },
+            ]}
+            allowFontScaling={false}
+          >
+            THU, NOV 7
+          </Text>
+          <Text
+            style={[
+              styles.heroQuoteSerif,
+              { fontSize: fs(21), lineHeight: fs(26), letterSpacing: -0.2 },
+            ]}
+            allowFontScaling={false}
+          >
+            Small steps{'\n'}create big changes.
+          </Text>
+        </View>
+
+        {liveTime ? (
+          <View style={styles.heroClockWrapper}>
+            <Text
+              style={[
+                styles.heroClockText,
+                { fontSize: fs(18), letterSpacing: sc(0.5) },
+              ]}
+              allowFontScaling={false}
+            >
+              {liveTime}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       <View
         pointerEvents="none"
         style={{
           position: 'absolute',
-          right: -2 - shift,
-          top: -2,
-          bottom: -2,
-          width: 250,
+          right: sc(2),
+          top: 0,
+          bottom: 0,
+          width: sc(195),
+          alignItems: 'center',
+          justifyContent: 'flex-end',
           overflow: 'hidden',
           zIndex: 1,
         }}
       >
-        <View style={{ position: 'absolute', right: -10, top: -20 }}>
-          <HeroMoonSvg size={256} />
+        <View style={{ position: 'absolute', top: sc(-18), transform: [{ translateX: sc(22) }] }}>
+          <HeroMoonSvg size={sc(205)} />
         </View>
         <Image
           source={require('@/assets/illustration/hero_plant.png')}
           resizeMode="cover"
           style={{
-            position: 'absolute',
-            right: -4,
-            bottom: 0,
-            width: 232,
-            height: 154,
+            width: plantWidth,
+            height: plantHeight,
+            marginBottom: -2,
           }}
         />
       </View>
@@ -228,6 +266,7 @@ function HeroCard() {
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { sc, fs } = useScale();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme];
 
@@ -303,27 +342,27 @@ export default function HomeScreen() {
     >
       <View style={styles.headerRow}>
         <View style={styles.greetingColumn}>
-          <Text style={styles.greetingSmallText}>
+          <Text style={[styles.greetingSmallText, { fontSize: fs(11.5) }]} allowFontScaling={false}>
             GOOD EVENING
           </Text>
-          <Text style={styles.greetingLargeText}>
+          <Text style={[styles.greetingLargeText, { fontSize: fs(22) }]} allowFontScaling={false}>
             You're doing great
           </Text>
         </View>
 
         <Pressable
-          style={styles.avatarButton}
+          style={[styles.avatarButton, { width: sc(40), height: sc(40), borderRadius: sc(20) }]}
           onPress={() => router.push('/settings' as any)}
           accessibilityLabel="Open settings"
         >
-          <User size={20} color="#FAF5EE" strokeWidth={1.8} />
+          <User size={sc(18)} color="#FAF5EE" strokeWidth={1.8} />
         </Pressable>
       </View>
 
       <HeroCard />
 
       <View style={styles.sectionHeaderRow}>
-        <Text style={styles.sectionTitle}>Today's Overview</Text>
+        <Text style={[styles.sectionTitle, { fontSize: fs(19) }]}>Today's Overview</Text>
         <Pressable
           onPress={() => router.push('/tasks' as any)}
           style={styles.taskCounterPill}
@@ -336,32 +375,36 @@ export default function HomeScreen() {
         </Pressable>
       </View>
 
-      <View style={styles.cardSurface}>
+      <View style={[styles.cardSurface, { borderRadius: sc(20), paddingHorizontal: sc(16), paddingVertical: sc(12), marginBottom: sc(18) }]}>
         {tasks.map((task, index) => (
           <React.Fragment key={task.id}>
             {index > 0 && <View style={styles.taskDivider} />}
             <Pressable
-              style={styles.taskItemRow}
+              style={[styles.taskItemRow, { paddingVertical: sc(9) }]}
               onPress={() => toggleTask(task.id)}
             >
               <View
                 style={[
                   styles.taskCircleButton,
                   {
+                    width: sc(22),
+                    height: sc(22),
+                    borderRadius: sc(11),
+                    marginRight: sc(14),
                     borderColor: task.color,
                     backgroundColor: task.done ? task.color : 'transparent'
                   }
                 ]}
               >
-                {task.done && <Check size={14} color="#0C0A09" strokeWidth={3} />}
+                {task.done && <Check size={sc(13)} color="#0C0A09" strokeWidth={3} />}
               </View>
 
-              <Text style={[styles.taskLabelText, task.done && styles.taskLabelDone]}>
+              <Text style={[styles.taskLabelText, { fontSize: fs(14.5) }, task.done && styles.taskLabelDone]}>
                 {task.title}
               </Text>
 
               {!task.done && (
-                <ChevronRight size={18} color={Palette.obsidianTextMuted} style={{ marginLeft: 'auto' }} />
+                <ChevronRight size={sc(17)} color={Palette.obsidianTextMuted} style={{ marginLeft: 'auto' }} />
               )}
             </Pressable>
           </React.Fragment>
@@ -369,11 +412,11 @@ export default function HomeScreen() {
       </View>
 
       <View style={styles.sectionHeaderRowStacked}>
-        <Text style={styles.sectionTitle}>Mood Check-in</Text>
-        <Text style={styles.sectionSubtitle}>How are you feeling today?</Text>
+        <Text style={[styles.sectionTitle, { fontSize: fs(19) }]}>Mood Check-in</Text>
+        <Text style={[styles.sectionSubtitle, { fontSize: fs(13) }]}>How are you feeling today?</Text>
       </View>
 
-      <View style={styles.cardSurfaceMood}>
+      <View style={[styles.cardSurfaceMood, { borderRadius: sc(20), paddingVertical: sc(12), paddingHorizontal: sc(6), marginBottom: sc(18) }]}>
         {moodRows.map((row, rowIdx) => (
           <View key={rowIdx} style={styles.moodRow}>
             {row.map((mood) => {
@@ -386,17 +429,18 @@ export default function HomeScreen() {
                   onPress={() => setSelectedMood(mood)}
                   accessibilityLabel={cfg.name}
                 >
-                  <View style={styles.moodSvgWrapper}>
+                  <View style={[styles.moodSvgWrapper, { width: sc(40), height: sc(40) }]}>
                     <MoodCircleSvg
                       color={cfg.color}
                       isSelected={isSelected}
+                      size={sc(40)}
                     />
                   </View>
 
                   <Text
                     style={[
                       styles.moodItemLabel,
-                      { color: isSelected ? '#FAF5EE' : Palette.obsidianTextMuted }
+                      { fontSize: fs(11), color: isSelected ? '#FAF5EE' : Palette.obsidianTextMuted }
                     ]}
                   >
                     {cfg.name}
@@ -410,8 +454,8 @@ export default function HomeScreen() {
 
       <View style={styles.sectionHeaderRow}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.sectionTitle}>Weekly Bloom</Text>
-          <Text style={styles.sectionSubtitle}>Every feeling has room to grow.</Text>
+          <Text style={[styles.sectionTitle, { fontSize: fs(19) }]}>Weekly Bloom</Text>
+          <Text style={[styles.sectionSubtitle, { fontSize: fs(13) }]}>Every feeling has room to grow.</Text>
         </View>
         <Pressable
           style={styles.viewMonthTabletButton}
@@ -424,7 +468,7 @@ export default function HomeScreen() {
         </Pressable>
       </View>
 
-      <View style={styles.weeklyBloomCard}>
+      <View style={[styles.weeklyBloomCard, { borderRadius: sc(20), paddingHorizontal: sc(10), paddingTop: sc(14), paddingBottom: sc(16), marginBottom: sc(18) }]}>
         <View style={styles.weeklyColumnsRow}>
           {weekBlooms.map((wb) => {
             const isSelected = selectedDay === wb.day;
@@ -440,15 +484,15 @@ export default function HomeScreen() {
                 ]}
                 onPress={() => setSelectedDay(wb.day)}
               >
-                <Text style={styles.weekdayHeaderLabel}>
+                <Text style={[styles.weekdayHeaderLabel, { fontSize: fs(11.5) }]}>
                   {wb.weekday}
                 </Text>
 
-                <View style={styles.flowerBloomSlot}>
-                  <FigmaFlower color={flowerColor} size={28} />
+                <View style={[styles.flowerBloomSlot, { height: sc(30) }]}>
+                  <FigmaFlower color={flowerColor} size={sc(26)} />
                 </View>
 
-                <Text style={styles.dateNumberText}>
+                <Text style={[styles.dateNumberText, { fontSize: fs(12) }]}>
                   {formattedDayNumber}
                 </Text>
 
@@ -461,51 +505,51 @@ export default function HomeScreen() {
         <View style={styles.bloomCardDivider} />
 
         <View style={styles.selectedDayDetailRow}>
-          <Text style={styles.selectedDayDateTitle}>
+          <Text style={[styles.selectedDayDateTitle, { fontSize: fs(14) }]}>
             {currentSelectedRecord.dayName}, {String(currentSelectedRecord.day).padStart(2, '0')}
           </Text>
-          <Text style={styles.selectedDayMetaLabel}>
+          <Text style={[styles.selectedDayMetaLabel, { fontSize: fs(11.5) }]}>
             Selected day
           </Text>
         </View>
 
         <View style={styles.selectedDayTaskRow}>
-          <View style={styles.selectedDayTaskCheckCircle}>
-            <Check size={11} color="#D4A373" strokeWidth={2.8} />
+          <View style={[styles.selectedDayTaskCheckCircle, { width: sc(18), height: sc(18), borderRadius: sc(9) }]}>
+            <Check size={sc(10)} color="#D4A373" strokeWidth={2.8} />
           </View>
-          <Text style={styles.selectedDayTaskText}>
+          <Text style={[styles.selectedDayTaskText, { fontSize: fs(13.5) }]}>
             {currentSelectedRecord.taskText ?? 'Finished reading'}
           </Text>
         </View>
       </View>
 
       <View style={styles.sectionHeaderRow}>
-        <Text style={styles.sectionTitle}>Mindful Sanctuary</Text>
+        <Text style={[styles.sectionTitle, { fontSize: fs(19) }]}>Mindful Sanctuary</Text>
       </View>
 
-      <View style={styles.sanctuaryGrid}>
+      <View style={[styles.sanctuaryGrid, { gap: sc(12), marginBottom: sc(28) }]}>
         <Pressable
-          style={styles.sanctuaryCard}
+          style={[styles.sanctuaryCard, { borderRadius: sc(18), padding: sc(14) }]}
           onPress={() => router.push('/tasks' as any)}
         >
-          <View style={[styles.sanctuaryIconBox, { backgroundColor: 'rgba(216, 180, 212, 0.12)' }]}>
-            <Wind size={18} color="#D8B4D4" />
+          <View style={[styles.sanctuaryIconBox, { width: sc(34), height: sc(34), borderRadius: sc(10), backgroundColor: 'rgba(216, 180, 212, 0.12)' }]}>
+            <Wind size={sc(17)} color="#D8B4D4" />
           </View>
-          <Text style={styles.sanctuaryCardTitle}>The Pause</Text>
-          <Text style={styles.sanctuaryCardDesc}>
+          <Text style={[styles.sanctuaryCardTitle, { fontSize: fs(13.5) }]}>The Pause</Text>
+          <Text style={[styles.sanctuaryCardDesc, { fontSize: fs(11), lineHeight: fs(15) }]}>
             1-minute calm breath when urges arise
           </Text>
         </Pressable>
 
         <Pressable
-          style={styles.sanctuaryCard}
+          style={[styles.sanctuaryCard, { borderRadius: sc(18), padding: sc(14) }]}
           onPress={() => router.push('/notes/thought-dump' as any)}
         >
-          <View style={[styles.sanctuaryIconBox, { backgroundColor: 'rgba(244, 114, 182, 0.12)' }]}>
-            <BookHeart size={18} color="#F472B6" />
+          <View style={[styles.sanctuaryIconBox, { width: sc(34), height: sc(34), borderRadius: sc(10), backgroundColor: 'rgba(244, 114, 182, 0.12)' }]}>
+            <BookHeart size={sc(17)} color="#F472B6" />
           </View>
-          <Text style={styles.sanctuaryCardTitle}>Thought Dump</Text>
-          <Text style={styles.sanctuaryCardDesc}>
+          <Text style={[styles.sanctuaryCardTitle, { fontSize: fs(13.5) }]}>Thought Dump</Text>
+          <Text style={[styles.sanctuaryCardDesc, { fontSize: fs(11), lineHeight: fs(15) }]}>
             Empty your heavy mind without judgment
           </Text>
         </Pressable>
@@ -643,21 +687,16 @@ const styles = StyleSheet.create({
   },
   greetingSmallText: {
     ...font('mono', '400'),
-    fontSize: 12,
     letterSpacing: 1.2,
     color: Palette.obsidianTextMuted,
     marginBottom: 4,
   },
   greetingLargeText: {
     ...font('serif', '600'),
-    fontSize: 22,
     color: Palette.obsidianText,
     letterSpacing: -0.3,
   },
   avatarButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: Palette.obsidianSurfaceElevated,
@@ -666,58 +705,27 @@ const styles = StyleSheet.create({
     marginRight: 0,
   },
   heroCard: {
-    height: 180,
-    borderRadius: 22,
     backgroundColor: Palette.heroBase,
     borderWidth: 1,
     borderColor: Palette.obsidianBorder,
     overflow: 'hidden',
     flexDirection: 'row',
-    marginBottom: Spacing.lg,
     position: 'relative',
-  },
-  heroTextSection: {
-    flex: 1,
-    paddingLeft: 22,
-    paddingTop: 18,
-    paddingBottom: 16,
-    justifyContent: 'flex-start',
-    zIndex: 2,
   },
   heroDateTag: {
     ...font('mono', '400'),
-    fontSize: 12,
-    letterSpacing: 1.5,
     color: '#A89E96',
-    marginBottom: 6,
   },
   heroQuoteSerif: {
-    ...font('serif', '500'),
-    fontSize: 28,
-    lineHeight: 34,
+    ...font('serif', '400'),
     color: '#FAF5EE',
-    letterSpacing: -0.4,
   },
-  heroArtworkContainer: {
-    position: 'absolute',
-    right: -2,
-    bottom: -2,
-    top: -2,
-    width: 250,
-    overflow: 'hidden',
-    zIndex: 1,
+  heroClockWrapper: {
+    marginTop: 6,
   },
-  heroMoonWrapper: {
-    position: 'absolute',
-    right: -10,
-    top: -20,
-  },
-  heroPlantIllustration: {
-    position: 'absolute',
-    right: -4,
-    bottom: 0,
-    width: 232,
-    height: 154,
+  heroClockText: {
+    ...font('mono', '400'),
+    color: '#EAE2D7',
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -730,13 +738,11 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     ...font('serif', '600'),
-    fontSize: 22,
     color: Palette.obsidianText,
     letterSpacing: -0.3,
   },
   sectionSubtitle: {
     ...font('sans', '400'),
-    fontSize: 14,
     color: Palette.obsidianTextMuted,
     marginTop: 4,
   },
@@ -757,12 +763,8 @@ const styles = StyleSheet.create({
   },
   cardSurface: {
     backgroundColor: Palette.obsidianSurface,
-    borderRadius: 22,
     borderWidth: 1,
     borderColor: Palette.obsidianBorder,
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    marginBottom: Spacing.lg,
   },
   taskDivider: {
     height: 1,
@@ -772,20 +774,14 @@ const styles = StyleSheet.create({
   taskItemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
   },
   taskCircleButton: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
     borderWidth: 1.8,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 16,
   },
   taskLabelText: {
     ...font('sans', '400'),
-    fontSize: 15,
     color: '#FAF5EE',
   },
   taskLabelDone: {
@@ -794,12 +790,8 @@ const styles = StyleSheet.create({
   },
   cardSurfaceMood: {
     backgroundColor: Palette.obsidianSurface,
-    borderRadius: 22,
     borderWidth: 1,
     borderColor: Palette.obsidianBorder,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    marginBottom: Spacing.lg,
   },
   moodRow: {
     flexDirection: 'row',
@@ -812,14 +804,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   moodSvgWrapper: {
-    width: 42,
-    height: 42,
     alignItems: 'center',
     justifyContent: 'center',
   },
   moodItemLabel: {
     ...font('sans', '400'),
-    fontSize: 12,
     marginTop: 4,
     textAlign: 'center',
   },
@@ -841,13 +830,8 @@ const styles = StyleSheet.create({
   },
   weeklyBloomCard: {
     backgroundColor: Palette.obsidianSurface,
-    borderRadius: 22,
     borderWidth: 1,
     borderColor: Palette.obsidianBorder,
-    paddingHorizontal: 12,
-    paddingTop: 16,
-    paddingBottom: 18,
-    marginBottom: Spacing.lg,
   },
   weeklyColumnsRow: {
     flexDirection: 'row',
@@ -869,19 +853,16 @@ const styles = StyleSheet.create({
   },
   weekdayHeaderLabel: {
     ...font('sans', '400'),
-    fontSize: 12,
     color: Palette.obsidianTextMuted,
     marginBottom: 8,
   },
   flowerBloomSlot: {
-    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
   },
   dateNumberText: {
     ...font('mono', '400'),
-    fontSize: 13,
     color: '#FAF5EE',
     marginBottom: 4,
   },
@@ -906,12 +887,10 @@ const styles = StyleSheet.create({
   },
   selectedDayDateTitle: {
     ...font('sans', '600'),
-    fontSize: 15,
     color: '#FAF5EE',
   },
   selectedDayMetaLabel: {
     ...font('sans', '400'),
-    fontSize: 12,
     color: Palette.obsidianTextMuted,
   },
   selectedDayTaskRow: {
@@ -920,9 +899,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   selectedDayTaskCheckCircle: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
     borderWidth: 1.8,
     borderColor: '#D4A373',
     backgroundColor: 'transparent',
@@ -932,40 +908,29 @@ const styles = StyleSheet.create({
   },
   selectedDayTaskText: {
     ...font('sans', '400'),
-    fontSize: 14,
     color: '#FAF5EE',
   },
   sanctuaryGrid: {
     flexDirection: 'row',
-    gap: Spacing.md,
-    marginBottom: Spacing.xl,
   },
   sanctuaryCard: {
     flex: 1,
-    borderRadius: 22,
     borderWidth: 1,
     borderColor: Palette.obsidianBorder,
     backgroundColor: Palette.obsidianSurface,
-    padding: Spacing.md,
   },
   sanctuaryIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.sm,
   },
   sanctuaryCardTitle: {
     ...font('serif', '600'),
-    fontSize: 14,
     color: Palette.obsidianText,
     marginBottom: 4,
   },
   sanctuaryCardDesc: {
     ...font('sans', '400'),
-    fontSize: 11.5,
-    lineHeight: 16,
     color: Palette.obsidianTextMuted,
   },
   modalOverlay: {

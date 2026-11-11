@@ -93,8 +93,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="tasks"
         options={{
+          headerShown: false,
           title: 'Tasks',
-          headerTitle: 'Everyday Tasks',
           tabBarIcon: ({ color, focused }) => (
             <View style={styles.tabIconWrapper}>
               <CheckCircle2 size={20} color={color} strokeWidth={focused ? 2.2 : 1.7} />

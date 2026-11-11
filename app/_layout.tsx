@@ -14,11 +14,13 @@ import {
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
+import { View, StyleSheet } from 'react-native';
 import 'react-native-reanimated';
 
-import Colors from '@/constants/Colors';
+import Colors, { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 import { useColorScheme } from '@/components/useColorScheme';
+import { MAX_APP_WIDTH } from '@/constants/Responsive';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -55,7 +57,13 @@ export default function RootLayout() {
     return null;
   }
 
-  return <RootLayoutNav />;
+  return (
+    <View style={styles.outerContainer}>
+      <View style={styles.canvasContainer}>
+        <RootLayoutNav />
+      </View>
+    </View>
+  );
 }
 
 function RootLayoutNav() {
@@ -121,3 +129,18 @@ function RootLayoutNav() {
     </Stack>
   );
 }
+
+const styles = StyleSheet.create({
+  outerContainer: {
+    flex: 1,
+    backgroundColor: Palette.obsidianBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  canvasContainer: {
+    flex: 1,
+    width: '100%',
+    maxWidth: MAX_APP_WIDTH,
+    overflow: 'hidden',
+  },
+});
