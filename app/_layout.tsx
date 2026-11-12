@@ -4,12 +4,16 @@ import {
   Fraunces_500Medium,
   Fraunces_600SemiBold,
   Fraunces_700Bold,
+  Fraunces_400Regular_Italic,
+  Fraunces_700Bold_Italic,
 } from '@expo-google-fonts/fraunces';
 import {
   PlusJakartaSans_400Regular,
   PlusJakartaSans_500Medium,
   PlusJakartaSans_600SemiBold,
   PlusJakartaSans_700Bold,
+  PlusJakartaSans_400Regular_Italic,
+  PlusJakartaSans_700Bold_Italic,
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -37,10 +41,14 @@ export default function RootLayout() {
     Fraunces_500Medium,
     Fraunces_600SemiBold,
     Fraunces_700Bold,
+    Fraunces_400Regular_Italic,
+    Fraunces_700Bold_Italic,
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold,
     PlusJakartaSans_700Bold,
+    PlusJakartaSans_400Regular_Italic,
+    PlusJakartaSans_700Bold_Italic,
   });
 
   useEffect(() => {

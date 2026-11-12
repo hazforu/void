@@ -24,12 +24,36 @@ const WEB_STACKS: Record<FontFamily, string> = {
   mono: '"SpaceMono", ui-monospace, monospace',
 };
 
-export function font(family: FontFamily, weight: FontWeight = '400'): TextStyle {
+const NATIVE_ITALIC_FONTS = {
+  serif: {
+    '400': 'Fraunces_400Regular_Italic',
+    '500': 'Fraunces_400Regular_Italic',
+    '600': 'Fraunces_700Bold_Italic',
+    '700': 'Fraunces_700Bold_Italic',
+  },
+  sans: {
+    '400': 'PlusJakartaSans_400Regular_Italic',
+    '500': 'PlusJakartaSans_400Regular_Italic',
+    '600': 'PlusJakartaSans_700Bold_Italic',
+    '700': 'PlusJakartaSans_700Bold_Italic',
+  },
+} as const;
+
+export function font(family: FontFamily, weight: FontWeight = '400', italic = false): TextStyle {
   if (Platform.OS === 'web') {
-    return { fontFamily: WEB_STACKS[family], fontWeight: weight };
+    return italic
+      ? { fontFamily: WEB_STACKS[family], fontWeight: weight, fontStyle: 'italic' }
+      : { fontFamily: WEB_STACKS[family], fontWeight: weight };
   }
-  const fontFamily = family === 'mono' ? 'SpaceMono' : NATIVE_FONTS[family][weight];
-  return { fontFamily, fontWeight: 'normal' };
+  if (family === 'mono') {
+    return {
+      fontFamily: 'SpaceMono',
+      fontWeight: weight === '600' || weight === '700' ? 'bold' : 'normal',
+      ...(italic ? { fontStyle: 'italic' as const } : null),
+    };
+  }
+  const fontFamily = italic ? NATIVE_ITALIC_FONTS[family][weight] : NATIVE_FONTS[family][weight];
+  return { fontFamily, fontWeight: 'normal', fontStyle: 'normal' };
 }
 
 export const Typography = {

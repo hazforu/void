@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   StyleSheet,
   ScrollView,
@@ -27,6 +27,7 @@ import Colors, { Palette } from '@/constants/Colors';
 import { Typography, Spacing, Radius, font } from '@/constants/Theme';
 import { useColorScheme } from '@/components/useColorScheme';
 import { useScale } from '@/constants/Responsive';
+import { useTasksStore } from '@/constants/TasksStore';
 
 type MoodType = 'Joyful' | 'Calm' | 'Loved' | 'Grateful' | 'Tired' | 'Anxious' | 'Heavy' | 'Angry';
 
@@ -189,9 +190,7 @@ function HeroCard() {
         style={{
           flex: 1,
           paddingLeft: sc(18),
-          paddingTop: sc(12),
-          paddingBottom: sc(13),
-          justifyContent: 'space-between',
+          paddingTop: sc(15),
           zIndex: 2,
           maxWidth: '56%',
         }}
@@ -200,7 +199,7 @@ function HeroCard() {
           <Text
             style={[
               styles.heroDateTag,
-              { fontSize: fs(11), letterSpacing: sc(1.0), marginBottom: sc(8) },
+              { fontSize: fs(11), letterSpacing: sc(1.0), marginBottom: sc(6) },
             ]}
             allowFontScaling={false}
           >
@@ -218,7 +217,7 @@ function HeroCard() {
         </View>
 
         {liveTime ? (
-          <View style={styles.heroClockWrapper}>
+          <View style={[styles.heroClockWrapper, { marginTop: sc(20) }]}>
             <Text
               style={[
                 styles.heroClockText,
@@ -275,19 +274,13 @@ export default function HomeScreen() {
   const [calendarVisible, setCalendarVisible] = useState(false);
   const [modalSelectedRecord, setModalSelectedRecord] = useState<DayBloom | null>(null);
 
-  const [tasks, setTasks] = useState([
-    { id: '1', title: 'Read a chapter', done: true, color: Palette.moodCalm },
-    { id: '2', title: 'Practice the Pause', done: false, color: Palette.moodJoyful },
-    { id: '3', title: 'Write something', done: false, color: Palette.moodLoved },
-  ]);
+  const { tasks: allTasks, toggleTask } = useTasksStore();
+  const tasks = useMemo(() => {
+    const todayList = allTasks.filter((t) => t.dueDate === 'Today');
+    return (todayList.length > 0 ? todayList : allTasks).slice(0, 4);
+  }, [allTasks]);
 
-  const toggleTask = (id: string) => {
-    setTasks((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t))
-    );
-  };
-
-  const completedCount = tasks.filter((t) => t.done).length;
+  const completedCount = tasks.filter((t) => t.completed).length;
 
   const weekBlooms: DayBloom[] = [
     { day: 9, weekday: 'M', dayName: 'Monday', mood: 'Joyful', taskText: 'Morning meditation', tasksCompleted: 1 },
@@ -391,19 +384,19 @@ export default function HomeScreen() {
                     height: sc(22),
                     borderRadius: sc(11),
                     marginRight: sc(14),
-                    borderColor: task.color,
-                    backgroundColor: task.done ? task.color : 'transparent'
+                    borderColor: Palette.warmApricot,
+                    backgroundColor: task.completed ? Palette.warmApricot : 'transparent'
                   }
                 ]}
               >
-                {task.done && <Check size={sc(13)} color="#0C0A09" strokeWidth={3} />}
+                {task.completed && <Check size={sc(13)} color="#0C0A09" strokeWidth={3} />}
               </View>
 
-              <Text style={[styles.taskLabelText, { fontSize: fs(14.5) }, task.done && styles.taskLabelDone]}>
+              <Text style={[styles.taskLabelText, { fontSize: fs(14.5) }, task.completed && styles.taskLabelDone]}>
                 {task.title}
               </Text>
 
-              {!task.done && (
+              {!task.completed && (
                 <ChevronRight size={sc(17)} color={Palette.obsidianTextMuted} style={{ marginLeft: 'auto' }} />
               )}
             </Pressable>
@@ -721,7 +714,7 @@ const styles = StyleSheet.create({
     color: '#FAF5EE',
   },
   heroClockWrapper: {
-    marginTop: 6,
+    justifyContent: 'center',
   },
   heroClockText: {
     ...font('mono', '400'),

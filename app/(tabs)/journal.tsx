@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   StyleSheet,
   ScrollView,
@@ -38,6 +38,18 @@ import {
 
 import { Palette } from '@/constants/Colors';
 import { Spacing, font } from '@/constants/Theme';
+import {
+  FormatRange,
+  FormatType,
+  TextSpan,
+  TypingOverride,
+  applyTextEdit,
+  buildSpans,
+  getActiveFormats,
+  legacySnippetsToRanges,
+  toggleFormat,
+  trimWithRanges,
+} from '@/components/richText';
 import { useFolders } from '@/constants/FoldersStore';
 import {
   FolderCard,
@@ -61,6 +73,7 @@ interface JournalEntry {
   highlightSnippets?: string[];
   boldSnippets?: string[];
   italicSnippets?: string[];
+  formats?: FormatRange[];
 }
 
 interface DreamEntry {
@@ -76,6 +89,7 @@ interface DreamEntry {
   highlightSnippets?: string[];
   boldSnippets?: string[];
   italicSnippets?: string[];
+  formats?: FormatRange[];
 }
 
 interface NoteItem {
@@ -92,6 +106,7 @@ interface NoteItem {
   highlightSnippets?: string[];
   boldSnippets?: string[];
   italicSnippets?: string[];
+  formats?: FormatRange[];
 }
 
 interface DumpItem {
@@ -101,173 +116,54 @@ interface DumpItem {
   dayTag: string;
 }
 
-interface TextSpan {
-  text: string;
-  isDump?: boolean;
-  isHighlight?: boolean;
-  isBold?: boolean;
-  isItalic?: boolean;
-}
-
-function buildFormattedSpans(
-  fullText: string,
-  dumpSnippets: string[] = [],
-  highlightSnippets: string[] = [],
-  boldSnippets: string[] = [],
-  italicSnippets: string[] = []
-): TextSpan[] {
-  if (!fullText) return [];
-
-  type Match = {
-    start: number;
-    end: number;
-    isDump?: boolean;
-    isHighlight?: boolean;
-    isBold?: boolean;
-    isItalic?: boolean;
-  };
-
-  const matches: Match[] = [];
-
-  for (const d of dumpSnippets) {
-    if (!d) continue;
-    let idx = fullText.indexOf(d);
-    while (idx !== -1) {
-      matches.push({ start: idx, end: idx + d.length, isDump: true });
-      idx = fullText.indexOf(d, idx + d.length);
-    }
-  }
-
-  for (const h of highlightSnippets) {
-    if (!h) continue;
-    let idx = fullText.indexOf(h);
-    while (idx !== -1) {
-      matches.push({ start: idx, end: idx + h.length, isHighlight: true });
-      idx = fullText.indexOf(h, idx + h.length);
-    }
-  }
-
-  for (const b of boldSnippets) {
-    if (!b) continue;
-    let idx = fullText.indexOf(b);
-    while (idx !== -1) {
-      matches.push({ start: idx, end: idx + b.length, isBold: true });
-      idx = fullText.indexOf(b, idx + b.length);
-    }
-  }
-
-  for (const it of italicSnippets) {
-    if (!it) continue;
-    let idx = fullText.indexOf(it);
-    while (idx !== -1) {
-      matches.push({ start: idx, end: idx + it.length, isItalic: true });
-      idx = fullText.indexOf(it, idx + it.length);
-    }
-  }
-
-  if (matches.length === 0) {
-    return [{ text: fullText }];
-  }
-
-  const points = new Set<number>([0, fullText.length]);
-  for (const m of matches) {
-    points.add(m.start);
-    points.add(m.end);
-  }
-  const sortedPoints = Array.from(points).sort((a, b) => a - b);
-
-  const spans: TextSpan[] = [];
-  for (let i = 0; i < sortedPoints.length - 1; i++) {
-    const start = sortedPoints[i];
-    const end = sortedPoints[i + 1];
-    if (start >= end) continue;
-    const sub = fullText.substring(start, end);
-
-    let isDump = false;
-    let isHighlight = false;
-    let isBold = false;
-    let isItalic = false;
-
-    for (const m of matches) {
-      if (start >= m.start && end <= m.end) {
-        if (m.isDump) isDump = true;
-        if (m.isHighlight) isHighlight = true;
-        if (m.isBold) isBold = true;
-        if (m.isItalic) isItalic = true;
-      }
-    }
-
-    spans.push({
-      text: sub,
-      isDump,
-      isHighlight,
-      isBold,
-      isItalic
-    });
-  }
-
-  return spans;
+function spanTextStyle(span: TextSpan, family: 'serif' | 'sans' | 'mono', isPaperMode: boolean) {
+  return [
+    font(family, span.isBold ? '700' : '400', span.isItalic),
+    span.isHighlight ? (isPaperMode ? styles.spanHighlightPaper : styles.spanHighlight) : null,
+    span.isDump ? (isPaperMode ? styles.spanDumpHighlightPaper : styles.spanDumpHighlight) : null,
+  ];
 }
 
 function FormattedTextView({
   text,
+  formats = [],
   dumpSnippets = [],
-  highlightSnippets = [],
-  boldSnippets = [],
-  italicSnippets = [],
   fontFamily = 'sans',
-  baseBold = false,
-  baseItalic = false,
   isPaperMode = false,
   onOpenDump
 }: {
   text: string;
+  formats?: FormatRange[];
   dumpSnippets?: string[];
-  highlightSnippets?: string[];
-  boldSnippets?: string[];
-  italicSnippets?: string[];
   fontFamily?: 'serif' | 'sans' | 'mono';
-  baseBold?: boolean;
-  baseItalic?: boolean;
   isPaperMode?: boolean;
   onOpenDump?: () => void;
 }) {
-  const spans = buildFormattedSpans(text, dumpSnippets, highlightSnippets, boldSnippets, italicSnippets);
+  const spans = buildSpans(text, formats, dumpSnippets);
 
   return (
     <View style={styles.richTextContainer}>
       <Text
         style={[
-          font(fontFamily, baseBold ? '600' : '400'),
-          baseItalic ? { fontStyle: 'italic' } : null,
+          font(fontFamily, '400'),
           fontFamily === 'serif' ? { fontSize: 16.5, lineHeight: 26 } : { fontSize: 15, lineHeight: 23 },
           { color: isPaperMode ? '#29343A' : '#FAF5EE' }
         ]}
       >
-        {spans.map((span, idx) => {
-          return (
-            <Text
-              key={idx}
-              style={[
-                span.isBold ? { fontWeight: '700' } : null,
-                span.isItalic ? { fontStyle: 'italic' } : null,
-                span.isHighlight ? (isPaperMode ? styles.spanHighlightPaper : styles.spanHighlight) : null,
-                span.isDump ? (isPaperMode ? styles.spanDumpHighlightPaper : styles.spanDumpHighlight) : null,
-              ]}
-            >
-              {span.text}
-              {span.isDump && onOpenDump && (
-                <Text
-                  onPress={onOpenDump}
-                  style={styles.inlineDumpTriggerSymbol}
-                  suppressHighlighting={false}
-                >
-                  {' '}
-                </Text>
-              )}
-            </Text>
-          );
-        })}
+        {spans.map((span, idx) => (
+          <Text key={idx} style={spanTextStyle(span, fontFamily, isPaperMode)}>
+            {span.text}
+            {span.isDump && onOpenDump && (
+              <Text
+                onPress={onOpenDump}
+                style={styles.inlineDumpTriggerSymbol}
+                suppressHighlighting={false}
+              >
+                {' '}
+              </Text>
+            )}
+          </Text>
+        ))}
       </Text>
 
       {dumpSnippets.length > 0 && onOpenDump && (
@@ -427,8 +323,6 @@ export default function JournalScreen() {
   const [editorBody, setEditorBody] = useState('');
   const [editorThemeColor, setEditorThemeColor] = useState<string>('');
   const [editorFont, setEditorFont] = useState<'serif' | 'sans' | 'mono'>('sans');
-  const [editorIsBold, setEditorIsBold] = useState(false);
-  const [editorIsItalic, setEditorIsItalic] = useState(false);
   const [editorPhotos, setEditorPhotos] = useState<(number | string)[]>([]);
   const [editorDreamTheme, setEditorDreamTheme] = useState<DreamEntry['theme']>('lucid');
   const [editorFolder, setEditorFolder] = useState<string>('');
@@ -439,11 +333,28 @@ export default function JournalScreen() {
   const [editorPaperMode, setEditorPaperMode] = useState(false);
 
   const [editorDumpSnippets, setEditorDumpSnippets] = useState<string[]>([]);
-  const [editorHighlightSnippets, setEditorHighlightSnippets] = useState<string[]>([]);
-  const [editorBoldSnippets, setEditorBoldSnippets] = useState<string[]>([]);
-  const [editorItalicSnippets, setEditorItalicSnippets] = useState<string[]>([]);
+  const [editorFormats, setEditorFormats] = useState<FormatRange[]>([]);
 
   const [selection, setSelection] = useState<{ start: number; end: number }>({ start: 0, end: 0 });
+  const [forcedSelection, setForcedSelection] = useState<{ start: number; end: number } | undefined>(undefined);
+  const [typingOverride, setTypingOverrideState] = useState<TypingOverride>(null);
+  const typingOverrideRef = useRef<TypingOverride>(null);
+  const typingAnchorRef = useRef<number | null>(null);
+  const selectionRef = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
+  const bodyInputRef = useRef<React.ElementRef<typeof TextInput>>(null);
+
+  const setTypingOverride = (value: TypingOverride) => {
+    typingOverrideRef.current = value;
+    setTypingOverrideState(value);
+  };
+
+  const resetEditorSelection = () => {
+    selectionRef.current = { start: 0, end: 0 };
+    typingAnchorRef.current = null;
+    setSelection({ start: 0, end: 0 });
+    setForcedSelection(undefined);
+    setTypingOverride(null);
+  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -457,14 +368,10 @@ export default function JournalScreen() {
     setEditorTitle('');
     setEditorBody('');
     setEditorPhotos([]);
-    setEditorIsBold(false);
-    setEditorIsItalic(false);
     setEditorPreviewMode(false);
     setEditorDumpSnippets([]);
-    setEditorHighlightSnippets([]);
-    setEditorBoldSnippets([]);
-    setEditorItalicSnippets([]);
-    setSelection({ start: 0, end: 0 });
+    setEditorFormats([]);
+    resetEditorSelection();
 
     if (activeSegment === 'daily') {
       setEditorType('entry');
@@ -653,52 +560,58 @@ export default function JournalScreen() {
     showToast('Sent to Thought Dump');
   };
 
-  const handleHighlightSelection = () => {
-    if (hasSelection && selectedSnippet.trim()) {
-      const target = selectedSnippet.trim();
-      if (editorHighlightSnippets.includes(target)) {
-        setEditorHighlightSnippets((prev) => prev.filter((s) => s !== target));
-        showToast('Highlight removed');
-      } else {
-        setEditorHighlightSnippets((prev) => [...prev, target]);
-        setEditorPreviewMode(true);
-        showToast('Text highlighted');
-      }
-    } else {
-      showToast('Select text to highlight');
+  const editorSpans = useMemo(
+    () => buildSpans(editorBody, editorFormats, editorDumpSnippets),
+    [editorBody, editorFormats, editorDumpSnippets]
+  );
+
+  const activeFormats = getActiveFormats(editorFormats, selStart, selEnd, typingOverride);
+
+  const handleBodyChange = (nextText: string) => {
+    const result = applyTextEdit(editorFormats, editorBody, nextText, typingOverrideRef.current);
+    setEditorFormats(result.ranges);
+    setEditorBody(nextText);
+    typingAnchorRef.current = result.cursor;
+  };
+
+  const handleBodySelectionChange = (e: { nativeEvent: { selection: { start: number; end: number } } }) => {
+    const next = e.nativeEvent.selection;
+    selectionRef.current = next;
+    setSelection(next);
+
+    if (typingOverrideRef.current) {
+      requestAnimationFrame(() => {
+        const cur = selectionRef.current;
+        if (typingOverrideRef.current && (cur.start !== cur.end || cur.start !== typingAnchorRef.current)) {
+          setTypingOverride(null);
+        }
+      });
     }
   };
 
-  const handleBoldSelection = () => {
-    if (hasSelection && selectedSnippet.trim()) {
-      const target = selectedSnippet.trim();
-      if (editorBoldSnippets.includes(target)) {
-        setEditorBoldSnippets((prev) => prev.filter((s) => s !== target));
-        showToast('Bold removed');
-      } else {
-        setEditorBoldSnippets((prev) => [...prev, target]);
-        setEditorPreviewMode(true);
-        showToast('Text bolded');
-      }
+  const toggleEditorFormat = (type: FormatType) => {
+    const s = Math.min(selectionRef.current.start, selectionRef.current.end);
+    const e = Math.max(selectionRef.current.start, selectionRef.current.end);
+
+    if (e > s) {
+      setEditorFormats((prev) => toggleFormat(prev, type, s, e));
+      setForcedSelection({ start: s, end: e });
+      setTimeout(() => setForcedSelection(undefined), 150);
     } else {
-      setEditorIsBold(!editorIsBold);
+      const current = getActiveFormats(editorFormats, s, s, typingOverrideRef.current)[type];
+      setTypingOverride({ ...(typingOverrideRef.current || {}), [type]: !current });
+      typingAnchorRef.current = s;
     }
+    if (!editorPreviewMode) bodyInputRef.current?.focus();
   };
 
-  const handleItalicSelection = () => {
-    if (hasSelection && selectedSnippet.trim()) {
-      const target = selectedSnippet.trim();
-      if (editorItalicSnippets.includes(target)) {
-        setEditorItalicSnippets((prev) => prev.filter((s) => s !== target));
-        showToast('Italic removed');
-      } else {
-        setEditorItalicSnippets((prev) => [...prev, target]);
-        setEditorPreviewMode(true);
-        showToast('Text italicized');
-      }
-    } else {
-      setEditorIsItalic(!editorIsItalic);
-    }
+  const handleHighlightSelection = () => toggleEditorFormat('highlight');
+  const handleBoldSelection = () => toggleEditorFormat('bold');
+  const handleItalicSelection = () => toggleEditorFormat('italic');
+
+  const handleTogglePreview = () => {
+    resetEditorSelection();
+    setEditorPreviewMode((prev) => !prev);
   };
 
   const handleAddDump = () => {
@@ -736,7 +649,7 @@ export default function JournalScreen() {
       return;
     }
     const finalTitle = editorTitle.trim() || 'Untitled';
-    const finalBody = editorBody.trim();
+    const { text: finalBody, ranges: finalFormats } = trimWithRanges(editorBody, editorFormats);
 
     if (editorType === 'entry') {
       if (editingId) {
@@ -751,9 +664,7 @@ export default function JournalScreen() {
                 fontFamily: editorFont,
                 photos: editorPhotos,
                 dumpSnippets: editorDumpSnippets,
-                highlightSnippets: editorHighlightSnippets,
-                boldSnippets: editorBoldSnippets,
-                italicSnippets: editorItalicSnippets,
+                formats: finalFormats,
               }
               : e
           )
@@ -770,9 +681,7 @@ export default function JournalScreen() {
           fontFamily: editorFont,
           photos: editorPhotos,
           dumpSnippets: editorDumpSnippets,
-          highlightSnippets: editorHighlightSnippets,
-          boldSnippets: editorBoldSnippets,
-          italicSnippets: editorItalicSnippets,
+          formats: finalFormats,
         };
         setJournalEntries((prev) => [newEntry, ...prev]);
         showToast('Entry saved');
@@ -791,9 +700,7 @@ export default function JournalScreen() {
                 fontFamily: editorFont,
                 photos: editorPhotos,
                 dumpSnippets: editorDumpSnippets,
-                highlightSnippets: editorHighlightSnippets,
-                boldSnippets: editorBoldSnippets,
-                italicSnippets: editorItalicSnippets,
+                formats: finalFormats,
               }
               : d
           )
@@ -810,9 +717,7 @@ export default function JournalScreen() {
           fontFamily: editorFont,
           photos: editorPhotos,
           dumpSnippets: editorDumpSnippets,
-          highlightSnippets: editorHighlightSnippets,
-          boldSnippets: editorBoldSnippets,
-          italicSnippets: editorItalicSnippets,
+          formats: finalFormats,
         };
         setDreamEntries((prev) => [newDream, ...prev]);
         showToast('Dream saved');
@@ -836,9 +741,7 @@ export default function JournalScreen() {
                 fontFamily: editorFont,
                 photos: editorPhotos,
                 dumpSnippets: editorDumpSnippets,
-                highlightSnippets: editorHighlightSnippets,
-                boldSnippets: editorBoldSnippets,
-                italicSnippets: editorItalicSnippets,
+                formats: finalFormats,
               }
               : n
           )
@@ -856,9 +759,7 @@ export default function JournalScreen() {
           fontFamily: editorFont,
           photos: editorPhotos,
           dumpSnippets: editorDumpSnippets,
-          highlightSnippets: editorHighlightSnippets,
-          boldSnippets: editorBoldSnippets,
-          italicSnippets: editorItalicSnippets,
+          formats: finalFormats,
         };
         setNotes((prev) => [newNote, ...prev]);
         showToast('Note saved');
@@ -1005,9 +906,11 @@ export default function JournalScreen() {
                     setEditorFont(entry.fontFamily || 'sans');
                     setEditorPhotos(entry.photos || []);
                     setEditorDumpSnippets(entry.dumpSnippets || []);
-                    setEditorHighlightSnippets(entry.highlightSnippets || []);
-                    setEditorBoldSnippets(entry.boldSnippets || []);
-                    setEditorItalicSnippets(entry.italicSnippets || []);
+                    setEditorFormats(
+                      entry.formats ??
+                      legacySnippetsToRanges(entry.preview, entry.highlightSnippets, entry.boldSnippets, entry.italicSnippets)
+                    );
+                    resetEditorSelection();
                     setEditorPreviewMode(false);
                     setEditorModalVisible(true);
                   }}
@@ -1085,9 +988,11 @@ export default function JournalScreen() {
                     setEditorFont(dream.fontFamily || 'serif');
                     setEditorPhotos(dream.photos || []);
                     setEditorDumpSnippets(dream.dumpSnippets || []);
-                    setEditorHighlightSnippets(dream.highlightSnippets || []);
-                    setEditorBoldSnippets(dream.boldSnippets || []);
-                    setEditorItalicSnippets(dream.italicSnippets || []);
+                    setEditorFormats(
+                      dream.formats ??
+                      legacySnippetsToRanges(dream.preview, dream.highlightSnippets, dream.boldSnippets, dream.italicSnippets)
+                    );
+                    resetEditorSelection();
                     setEditorPreviewMode(false);
                     setEditorModalVisible(true);
                   }}
@@ -1187,9 +1092,11 @@ export default function JournalScreen() {
                     setEditorFont(note.fontFamily || (note.isWritingType ? 'serif' : 'sans'));
                     setEditorPhotos(note.photos || []);
                     setEditorDumpSnippets(note.dumpSnippets || []);
-                    setEditorHighlightSnippets(note.highlightSnippets || []);
-                    setEditorBoldSnippets(note.boldSnippets || []);
-                    setEditorItalicSnippets(note.italicSnippets || []);
+                    setEditorFormats(
+                      note.formats ??
+                      legacySnippetsToRanges(note.preview, note.highlightSnippets, note.boldSnippets, note.italicSnippets)
+                    );
+                    resetEditorSelection();
                     setEditorPreviewMode(false);
                     setEditorModalVisible(true);
                   }}
@@ -1389,7 +1296,11 @@ export default function JournalScreen() {
               </View>
             </View>
 
-            <ScrollView style={styles.editorScrollBody} showsVerticalScrollIndicator={false}>
+            <ScrollView
+              style={styles.editorScrollBody}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
               {editorType === 'dream' && (
                 <View style={styles.configStripContainer}>
                   <Text style={styles.configStripLabel}>Dream Mode</Text>
@@ -1537,23 +1448,19 @@ export default function JournalScreen() {
                 {editorPreviewMode ? (
                   <FormattedTextView
                     text={editorBody || 'Nothing written yet.'}
+                    formats={editorFormats}
                     dumpSnippets={editorDumpSnippets}
-                    highlightSnippets={editorHighlightSnippets}
-                    boldSnippets={editorBoldSnippets}
-                    italicSnippets={editorItalicSnippets}
                     fontFamily={editorFont}
-                    baseBold={editorIsBold}
-                    baseItalic={editorIsItalic}
                     isPaperMode={editorPaperMode}
                     onOpenDump={() => setDumpModalVisible(true)}
                   />
                 ) : (
                   <View style={{ flex: 1 }}>
                     <TextInput
+                      ref={bodyInputRef}
                       style={[
                         styles.editorBodyInput,
-                        font(editorFont, editorIsBold ? '600' : '400'),
-                        editorIsItalic ? { fontStyle: 'italic' } : null,
+                        font(editorFont, '400'),
                         editorFont === 'serif' ? { fontSize: 16.5, lineHeight: 25 } : null,
                         { color: editorTextColor }
                       ]}
@@ -1567,13 +1474,28 @@ export default function JournalScreen() {
                       placeholderTextColor={editorPlaceholderColor}
                       multiline
                       autoFocus
-                      value={editorBody}
-                      onChangeText={setEditorBody}
-                      onSelectionChange={(e) => setSelection(e.nativeEvent.selection)}
+                      {...(Platform.OS === 'web' ? { value: editorBody } : {})}
+                      onChangeText={handleBodyChange}
+                      onSelectionChange={handleBodySelectionChange}
+                      selection={forcedSelection}
                       textAlignVertical="top"
-                    />
+                    >
+                      {Platform.OS === 'web'
+                        ? null
+                        : editorSpans.map((span, idx) => (
+                          <Text key={idx} style={spanTextStyle(span, editorFont, editorPaperMode)}>
+                            {span.text}
+                          </Text>
+                        ))}
+                    </TextInput>
 
-                    {(editorDumpSnippets.length > 0 || editorHighlightSnippets.length > 0) && (
+                    {Platform.OS === 'web' && editorFormats.length > 0 && (
+                      <Text style={[styles.toolbarWordCountText, { marginTop: 6 }]}>
+                        Formatting is applied — tap Preview to see it on web.
+                      </Text>
+                    )}
+
+                    {editorDumpSnippets.length > 0 && (
                       <View style={styles.activeSnippetsContainer}>
                         {editorDumpSnippets.map((ds, idx) => (
                           <View key={`dump_${idx}`} style={styles.activeDumpBadge}>
@@ -1596,21 +1518,6 @@ export default function JournalScreen() {
                             </Pressable>
                           </View>
                         ))}
-
-                        {editorHighlightSnippets.map((hs, idx) => (
-                          <View key={`hl_${idx}`} style={styles.activeHighlightBadge}>
-                            <Text style={styles.activeHighlightBadgeText} numberOfLines={1}>
-                              {hs}
-                            </Text>
-                            <Pressable
-                              style={styles.activeSnippetRemove}
-                              onPress={() => setEditorHighlightSnippets((prev) => prev.filter((_, i) => i !== idx))}
-                              accessibilityLabel="Remove highlight"
-                            >
-                              <X size={10} color="#FAF5EE" />
-                            </Pressable>
-                          </View>
-                        ))}
                       </View>
                     )}
                   </View>
@@ -1618,7 +1525,7 @@ export default function JournalScreen() {
               </View>
             </ScrollView>
 
-            {hasSelection && selectedSnippet.trim().length > 0 && (
+            {!editorPreviewMode && hasSelection && selectedSnippet.trim().length > 0 && (
               <View style={styles.floatingSelectionBar}>
                 <Pressable
                   style={styles.selectionDumpAction}
@@ -1632,7 +1539,7 @@ export default function JournalScreen() {
                 <View style={styles.selectionDivider} />
 
                 <Pressable
-                  style={styles.selectionFormatAction}
+                  style={[styles.selectionFormatAction, activeFormats.highlight ? styles.selectionFormatActionActive : null]}
                   onPress={handleHighlightSelection}
                   accessibilityLabel="Highlight selected text"
                 >
@@ -1641,19 +1548,19 @@ export default function JournalScreen() {
                 </Pressable>
 
                 <Pressable
-                  style={styles.selectionFormatAction}
+                  style={[styles.selectionFormatAction, activeFormats.bold ? styles.selectionFormatActionActive : null]}
                   onPress={handleBoldSelection}
                   accessibilityLabel="Bold selected text"
                 >
-                  <Bold size={13} color="#FAF5EE" />
+                  <Bold size={13} color={activeFormats.bold ? Palette.warmApricot : '#FAF5EE'} />
                 </Pressable>
 
                 <Pressable
-                  style={styles.selectionFormatAction}
+                  style={[styles.selectionFormatAction, activeFormats.italic ? styles.selectionFormatActionActive : null]}
                   onPress={handleItalicSelection}
                   accessibilityLabel="Italic selected text"
                 >
-                  <Italic size={13} color="#FAF5EE" />
+                  <Italic size={13} color={activeFormats.italic ? Palette.warmApricot : '#FAF5EE'} />
                 </Pressable>
               </View>
             )}
@@ -1675,27 +1582,27 @@ export default function JournalScreen() {
                 </Pressable>
 
                 <Pressable
-                  style={[{ ...styles.toolbarIconBtn, backgroundColor: editorControlColor, borderColor: editorBorderColor }, editorIsBold ? styles.toolbarIconBtnActive : null]}
+                  style={[{ ...styles.toolbarIconBtn, backgroundColor: editorControlColor, borderColor: editorBorderColor }, activeFormats.bold ? styles.toolbarIconBtnActive : null]}
                   onPress={handleBoldSelection}
                   accessibilityLabel="Toggle bold"
                 >
-                  <Bold size={15} color={editorIsBold ? Palette.warmApricot : Palette.obsidianTextMuted} />
+                  <Bold size={15} color={activeFormats.bold ? Palette.warmApricot : Palette.obsidianTextMuted} />
                 </Pressable>
 
                 <Pressable
-                  style={[{ ...styles.toolbarIconBtn, backgroundColor: editorControlColor, borderColor: editorBorderColor }, editorIsItalic ? styles.toolbarIconBtnActive : null]}
+                  style={[{ ...styles.toolbarIconBtn, backgroundColor: editorControlColor, borderColor: editorBorderColor }, activeFormats.italic ? styles.toolbarIconBtnActive : null]}
                   onPress={handleItalicSelection}
                   accessibilityLabel="Toggle italic"
                 >
-                  <Italic size={15} color={editorIsItalic ? Palette.warmApricot : Palette.obsidianTextMuted} />
+                  <Italic size={15} color={activeFormats.italic ? Palette.warmApricot : Palette.obsidianTextMuted} />
                 </Pressable>
 
                 <Pressable
-                  style={[styles.toolbarIconBtn, { backgroundColor: editorControlColor, borderColor: editorBorderColor }]}
+                  style={[{ ...styles.toolbarIconBtn, backgroundColor: editorControlColor, borderColor: editorBorderColor }, activeFormats.highlight ? styles.toolbarIconBtnActive : null]}
                   onPress={handleHighlightSelection}
                   accessibilityLabel="Highlight text"
                 >
-                  <Highlighter size={15} color={editorAccent} />
+                  <Highlighter size={15} color={activeFormats.highlight ? Palette.warmApricot : editorAccent} />
                 </Pressable>
 
                 <Pressable
@@ -1720,7 +1627,7 @@ export default function JournalScreen() {
 
                 <Pressable
                   style={[{ ...styles.toolbarPillBtn, backgroundColor: editorControlColor, borderColor: editorBorderColor }, editorPreviewMode ? styles.toolbarPreviewBtnActive : null]}
-                  onPress={() => setEditorPreviewMode(!editorPreviewMode)}
+                  onPress={handleTogglePreview}
                   accessibilityLabel="Toggle formatted preview"
                 >
                   {editorPreviewMode ? (
@@ -1893,14 +1800,15 @@ const styles = StyleSheet.create({
   },
   segmentTabBar: {
     flexDirection: 'row',
+    justifyContent: 'space-around',
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255, 255, 255, 0.08)',
     marginBottom: 16,
     marginTop: 4,
+    paddingHorizontal: 8,
   },
   segmentTabItem: {
     paddingVertical: 10,
-    marginRight: 24,
     position: 'relative',
   },
   segmentTabText: {
@@ -2042,7 +1950,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: '#FAF5EE',
+    backgroundColor: Palette.ctaBg,
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 8,
@@ -2528,6 +2436,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 4,
     borderRadius: 6,
+  },
+  selectionFormatActionActive: {
+    backgroundColor: 'rgba(212, 163, 115, 0.22)',
   },
   selectionFormatActionText: {
     ...font('sans', '500'),

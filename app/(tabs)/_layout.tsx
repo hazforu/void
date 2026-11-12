@@ -106,8 +106,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="garden"
         options={{
+          headerShown: false,
           title: 'Grow',
-          headerTitle: 'Bloom Garden',
           tabBarIcon: ({ color, focused }) => (
             <View style={styles.tabIconWrapper}>
               <Sprout size={20} color={color} strokeWidth={focused ? 2.2 : 1.7} />
