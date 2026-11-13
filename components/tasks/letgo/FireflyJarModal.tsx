@@ -6,7 +6,8 @@ import {
   Pressable,
   Modal,
   Animated,
-  Dimensions
+  Dimensions,
+  Image
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, Sparkles, X, Heart } from 'lucide-react-native';
@@ -153,8 +154,17 @@ export function FireflyJarModal({
       transparent={false}
       onRequestClose={onClose}
     >
-      <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <View style={styles.navBar}>
+      <View style={styles.root}>
+        <View pointerEvents="none" style={styles.backgroundWrapper}>
+          <Image
+            source={require('@/assets/illustration/letgobackground.png')}
+            style={styles.backgroundImage}
+            resizeMode="stretch"
+          />
+        </View>
+
+        <View style={[styles.contentContainer, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+          <View style={styles.navBar}>
           <Pressable
             style={styles.backButton}
             onPress={onClose}
@@ -269,15 +279,32 @@ export function FireflyJarModal({
           </Pressable>
         </View>
       </View>
-    </Modal>
+    </View>
+  </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: Palette.obsidianBg,
-    justifyContent: 'space-between'
+    backgroundColor: Palette.obsidianBg
+  },
+  backgroundWrapper: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    overflow: 'hidden'
+  },
+  backgroundImage: {
+    width: '100%',
+    height: '100%'
+  },
+  contentContainer: {
+    flex: 1,
+    justifyContent: 'space-between',
+    backgroundColor: 'transparent'
   },
   navBar: {
     height: 56,
@@ -418,7 +445,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 20,
-    backgroundColor: Palette.obsidianBg
+    backgroundColor: 'transparent'
   },
   primaryCtaBtn: {
     height: 52,

@@ -761,23 +761,18 @@ export default function TasksScreen() {
                     {reset.cleanStreakDays}{' '}
                     {reset.cleanStreakDays === 1 ? 'day' : 'days'}
                   </Text>
-                  <Text style={[styles.activeGoalStreakSub, { fontSize: fs(13) }]}>
-                    {reset.cleanStreakDays === 0
-                      ? '0 days • Fresh start'
-                      : 'Current streak'}
+                  <Text
+                    style={[
+                      styles.activeGoalStreakSub,
+                      { fontSize: fs(13) },
+                      reset.bestStreak === 0 && { marginBottom: 16 }
+                    ]}
+                  >
+                    {reset.cleanStreakDays === 0 ? 'Fresh start' : 'Current streak'}
                   </Text>
-                  {reset.cleanStreakDays === 0 && reset.totalDays > 0 ? (
-                    <View style={styles.keptDaysChipRow}>
-                      <View style={styles.keptDaysChip}>
-                        <Sprout size={sc(13)} color={Palette.warmApricot} />
-                        <Text style={[styles.keptDaysChipText, { fontSize: fs(11.5) }]}>
-                          {reset.totalDays} {reset.totalDays === 1 ? 'day' : 'days'} kept
-                        </Text>
-                      </View>
-                    </View>
-                  ) : (
+                  {reset.bestStreak > 0 && (
                     <Text style={[styles.activeGoalTotalDaysText, { fontSize: fs(12) }]}>
-                      Total clean: {reset.totalDays} {reset.totalDays === 1 ? 'day' : 'days'} • Best: {reset.bestStreak} {reset.bestStreak === 1 ? 'day' : 'days'}
+                      Best streak: {reset.bestStreak} {reset.bestStreak === 1 ? 'day' : 'days'}
                     </Text>
                   )}
 
@@ -2814,26 +2809,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 4,
     marginBottom: 16
-  },
-  keptDaysChipRow: {
-    alignItems: 'center',
-    marginTop: 6,
-    marginBottom: 16
-  },
-  keptDaysChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 14,
-    backgroundColor: 'rgba(212, 163, 115, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(212, 163, 115, 0.28)'
-  },
-  keptDaysChipText: {
-    ...font('sans', '500'),
-    color: Palette.warmApricot
   },
   activeGoalProgressBarTrack: {
     height: 6,

@@ -70,18 +70,10 @@ export function MilestoneTrack({
     }
   }
 
-  const nextMilestone = milestones.find((m) => !earnedMilestones.includes(m));
-  const daysLeft = nextMilestone ? Math.max(1, nextMilestone - currentStreak) : 0;
-
   return (
     <View style={styles.container}>
       <View style={styles.headerRow}>
         <Text style={styles.sectionTitle}>Milestones</Text>
-        <Text style={styles.helperText}>
-          {nextMilestone
-            ? `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} to your ${nextMilestone}-day milestone`
-            : 'All milestones earned!'}
-        </Text>
       </View>
 
       <View style={styles.trackWrapper}>
@@ -162,20 +154,12 @@ const styles = StyleSheet.create({
     marginBottom: 20
   },
   headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
     marginBottom: 16
   },
   sectionTitle: {
     ...font('serif', '400'),
     fontSize: 20,
     color: Palette.obsidianText
-  },
-  helperText: {
-    ...font('sans', '400'),
-    fontSize: 12,
-    color: Palette.warmApricot
   },
   trackWrapper: {
     position: 'relative',
