@@ -1,4 +1,3 @@
-
 export type FormatType = 'bold' | 'italic' | 'highlight';
 
 export interface FormatRange {
@@ -19,7 +18,6 @@ export interface TextSpan {
     isBold: boolean;
     isItalic: boolean;
 }
-
 
 export function normalizeRanges(ranges: FormatRange[], textLength = Infinity): FormatRange[] {
     const out: FormatRange[] = [];
@@ -100,7 +98,6 @@ export function getActiveFormats(
     return active;
 }
 
-
 export interface EditResult {
     ranges: FormatRange[];
     cursor: number;
@@ -164,7 +161,6 @@ export function trimWithRanges(text: string, ranges: FormatRange[]): { text: str
     const shifted = ranges.map((r) => ({ type: r.type, start: r.start - lead, end: r.end - lead }));
     return { text: trimmed, ranges: normalizeRanges(shifted, trimmed.length) };
 }
-
 
 export function buildSpans(text: string, ranges: FormatRange[], dumpSnippets: string[] = []): TextSpan[] {
     if (!text) return [];

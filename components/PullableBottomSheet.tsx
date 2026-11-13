@@ -5,11 +5,13 @@ import {
   Pressable,
   Modal,
   Animated,
+  Easing,
   Platform,
   KeyboardAvoidingView,
   PanResponder,
-  Dimensions
+  useWindowDimensions
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Palette } from '@/constants/Colors';
 
@@ -20,26 +22,60 @@ interface PullableBottomSheetProps {
   avoidKeyboard?: boolean;
 }
 
+const COLLAPSED_RATIO = 0.62;
+const EXPANDED_RATIO = 0.92;
+
 export function PullableBottomSheet({
   visible,
   onClose,
   children,
   avoidKeyboard = false
 }: PullableBottomSheetProps) {
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+
   const [mounted, setMounted] = useState(visible);
-  const translateY = useRef(new Animated.Value(600)).current;
+  const [fixedHeight, setFixedHeight] = useState(false);
+
+  const translateY = useRef(new Animated.Value(windowHeight)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
-  const screenHeight = Dimensions.get('window').height;
+  const heightAnim = useRef(new Animated.Value(0)).current;
+
   const onCloseRef = useRef(onClose);
+  const windowHeightRef = useRef(windowHeight);
+  const restHeightRef = useRef(0);
+  const expandedRef = useRef(false);
+  const fixedRef = useRef(false);
+  const collapsedMaxRef = useRef(0);
+  const expandedMaxRef = useRef(0);
+
+  const collapsedMax = Math.round(windowHeight * COLLAPSED_RATIO);
+  const expandedMax = Math.round(
+    Math.min(windowHeight * EXPANDED_RATIO, windowHeight - insets.top - 12)
+  );
+
+  collapsedMaxRef.current = collapsedMax;
+  expandedMaxRef.current = expandedMax;
 
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
 
   useEffect(() => {
+    windowHeightRef.current = windowHeight;
+  }, [windowHeight]);
+
+  const setFixed = (value: boolean) => {
+    fixedRef.current = value;
+    setFixedHeight(value);
+  };
+
+  useEffect(() => {
     if (visible) {
       setMounted(true);
-      translateY.setValue(screenHeight);
+      expandedRef.current = false;
+      setFixed(false);
+      translateY.setValue(windowHeightRef.current);
       Animated.parallel([
         Animated.spring(translateY, {
           toValue: 0,
@@ -57,7 +93,7 @@ export function PullableBottomSheet({
     } else if (mounted) {
       Animated.parallel([
         Animated.timing(translateY, {
-          toValue: screenHeight,
+          toValue: windowHeightRef.current,
           duration: 180,
           useNativeDriver: true
         }),
@@ -72,10 +108,28 @@ export function PullableBottomSheet({
     }
   }, [visible]);
 
+  const springBack = () => {
+    Animated.spring(translateY, {
+      toValue: 0,
+      damping: 20,
+      stiffness: 240,
+      useNativeDriver: true
+    }).start();
+  };
+
+  const animateHeight = (to: number, done?: () => void) => {
+    Animated.timing(heightAnim, {
+      toValue: to,
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false
+    }).start(done);
+  };
+
   const handleClose = () => {
     Animated.parallel([
       Animated.timing(translateY, {
-        toValue: screenHeight,
+        toValue: windowHeightRef.current,
         duration: 180,
         useNativeDriver: true
       }),
@@ -89,41 +143,82 @@ export function PullableBottomSheet({
     });
   };
 
+  const handleCloseRef = useRef(handleClose);
+  handleCloseRef.current = handleClose;
+
+  const canExpand = () =>
+    expandedRef.current || restHeightRef.current >= collapsedMaxRef.current - 2;
+
   const panResponder = useMemo(
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: (_, gestureState) => {
-          return gestureState.dy > 3;
+        onMoveShouldSetPanResponder: (_, gestureState) =>
+          Math.abs(gestureState.dy) > 3,
+        onPanResponderGrant: () => {
+          if (!expandedRef.current && canExpand()) {
+            heightAnim.setValue(restHeightRef.current);
+            setFixed(true);
+          }
         },
         onPanResponderMove: (_, gestureState) => {
           if (gestureState.dy > 0) {
             translateY.setValue(gestureState.dy);
+            return;
+          }
+          if (!expandedRef.current && fixedRef.current) {
+            const next = Math.min(
+              expandedMaxRef.current,
+              restHeightRef.current - gestureState.dy
+            );
+            heightAnim.setValue(next);
           }
         },
         onPanResponderRelease: (_, gestureState) => {
-          if (gestureState.dy > 80 || gestureState.vy > 0.45) {
-            handleClose();
-          } else {
-            Animated.spring(translateY, {
-              toValue: 0,
-              damping: 20,
-              stiffness: 240,
-              useNativeDriver: true
-            }).start();
+          const pulledUp = gestureState.dy < -40 || gestureState.vy < -0.5;
+          const pulledDown = gestureState.dy > 80 || gestureState.vy > 0.45;
+
+          if (pulledDown) {
+            const hardPull = gestureState.dy > 220 || gestureState.vy > 1.2;
+            if (expandedRef.current && !hardPull) {
+              expandedRef.current = false;
+              animateHeight(restHeightRef.current, () => setFixed(false));
+              springBack();
+            } else {
+              handleCloseRef.current();
+            }
+            return;
+          }
+
+          springBack();
+
+          if (expandedRef.current) return;
+
+          if (pulledUp && fixedRef.current) {
+            expandedRef.current = true;
+            animateHeight(expandedMaxRef.current);
+            return;
+          }
+
+          if (fixedRef.current) {
+            animateHeight(restHeightRef.current, () => setFixed(false));
           }
         }
       }),
-    [handleClose, translateY]
+    [translateY, heightAnim]
   );
 
   if (!mounted) return null;
+
+  const bottomPadding = Math.max(insets.bottom, 12) + 16;
 
   return (
     <Modal
       visible={mounted}
       transparent
       animationType="none"
+      statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={handleClose}
     >
       <View style={sheetStyles.rootBackdrop}>
@@ -147,18 +242,34 @@ export function PullableBottomSheet({
         >
           <Animated.View
             style={[
-              sheetStyles.card,
+              sheetStyles.mover,
               { transform: [{ translateY }] }
             ]}
           >
-            <View
-              {...panResponder.panHandlers}
-              style={sheetStyles.dragZone}
-              accessibilityLabel="Drag down to close"
+            <Animated.View
+              onLayout={(e) => {
+                if (!fixedRef.current) {
+                  restHeightRef.current = e.nativeEvent.layout.height;
+                }
+              }}
+              style={[
+                sheetStyles.card,
+                {
+                  paddingBottom: bottomPadding,
+                  maxHeight: fixedHeight ? expandedMax : collapsedMax
+                },
+                fixedHeight ? { height: heightAnim } : null
+              ]}
             >
-              <View style={sheetStyles.handle} />
-            </View>
-            {children}
+              <View
+                {...panResponder.panHandlers}
+                style={sheetStyles.dragZone}
+                accessibilityLabel="Drag to expand or close"
+              >
+                <View style={sheetStyles.handle} />
+              </View>
+              {children}
+            </Animated.View>
           </Animated.View>
         </KeyboardAvoidingView>
       </View>
@@ -180,21 +291,22 @@ const sheetStyles = StyleSheet.create({
     width: '100%',
     alignItems: 'center'
   },
+  mover: {
+    width: '100%'
+  },
   card: {
     width: '100%',
-    maxHeight: '90%',
     backgroundColor: '#18120E',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderWidth: 1,
     borderColor: Palette.obsidianBorder,
     paddingHorizontal: 20,
-    paddingTop: 4,
-    paddingBottom: 32
+    paddingTop: 4
   },
   dragZone: {
     width: '100%',
-    height: 32,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
     cursor: Platform.OS === 'web' ? ('grab' as any) : undefined

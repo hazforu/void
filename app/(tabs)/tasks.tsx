@@ -2777,7 +2777,7 @@ const styles = StyleSheet.create({
   letGoHeroWrap: {
     alignItems: 'center',
     marginBottom: 8,
-    overflow: 'hidden'
+    overflow: 'visible'
   },
   activeGoalCard: {
     backgroundColor: Palette.obsidianSurface,

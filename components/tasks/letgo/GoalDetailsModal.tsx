@@ -374,7 +374,8 @@ export function GoalDetailsModal({
 
 const styles = StyleSheet.create({
   scrollArea: {
-    maxHeight: 620
+    flexGrow: 0,
+    flexShrink: 1
   },
   scrollContent: {
     paddingTop: 4,
@@ -672,3 +673,4 @@ const styles = StyleSheet.create({
     color: Palette.destructiveText
   }
 });
+

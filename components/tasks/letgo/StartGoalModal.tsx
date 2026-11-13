@@ -193,7 +193,8 @@ export function StartGoalModal({ visible, onClose, onStart }: StartGoalModalProp
 
 const styles = StyleSheet.create({
   scrollArea: {
-    maxHeight: 560
+    flexGrow: 0,
+    flexShrink: 1
   },
   scrollContent: {
     paddingTop: 4,
@@ -357,3 +358,4 @@ const styles = StyleSheet.create({
     color: Palette.ctaText
   }
 });
+

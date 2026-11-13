@@ -80,7 +80,8 @@ export function MilestoneCelebrationModal({
 
 const styles = StyleSheet.create({
   scrollArea: {
-    maxHeight: 520
+    flexGrow: 0,
+    flexShrink: 1
   },
   scrollContent: {
     alignItems: 'center',
@@ -142,3 +143,4 @@ const styles = StyleSheet.create({
     color: Palette.ctaText
   }
 });
+

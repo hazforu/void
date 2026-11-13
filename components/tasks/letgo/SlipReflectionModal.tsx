@@ -176,7 +176,8 @@ export function SlipReflectionModal({
 
 const styles = StyleSheet.create({
   scrollArea: {
-    maxHeight: 560
+    flexGrow: 0,
+    flexShrink: 1
   },
   scrollContent: {
     paddingTop: 8,
@@ -314,3 +315,4 @@ const styles = StyleSheet.create({
     marginTop: 4
   }
 });
+
