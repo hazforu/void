@@ -4,18 +4,19 @@ import {
   View,
   Text,
   Pressable,
-  Modal
+  ScrollView
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { X } from 'lucide-react-native';
 
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 import { MilestoneCelebrationSvg } from './LetGoIllustrations';
+import { PullableBottomSheet } from '@/components/PullableBottomSheet';
 
 interface MilestoneCelebrationModalProps {
   visible: boolean;
   days: number;
+  isEarned?: boolean;
+  daysLeft?: number;
   onClose: () => void;
 }
 
@@ -29,146 +30,115 @@ const MILESTONE_MESSAGES: Record<number, string> = {
 export function MilestoneCelebrationModal({
   visible,
   days,
+  isEarned = true,
+  daysLeft,
   onClose
 }: MilestoneCelebrationModalProps) {
-  const insets = useSafeAreaInsets();
-  const message = MILESTONE_MESSAGES[days] || 'A little more peace, one day at a time.';
+  const isLocked = !isEarned;
+  const label = isLocked ? 'Upcoming Milestone' : 'Milestone Reached!';
+  const sub = isLocked
+    ? `${daysLeft ?? days} more ${(daysLeft ?? days) === 1 ? 'day' : 'days'} to unlock.`
+    : "You're doing so well!";
+  const quote = isLocked
+    ? `Reach a streak of ${days} days to earn this sprout and release a golden firefly into your jar.`
+    : (MILESTONE_MESSAGES[days] || 'A little more peace, one day at a time.');
+  const buttonLabel = isLocked ? 'Keep Going →' : 'Continue';
 
   return (
-    <Modal
+    <PullableBottomSheet
       visible={visible}
-      animationType="fade"
-      transparent={false}
-      onRequestClose={onClose}
+      onClose={onClose}
     >
-      <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <View style={styles.navBar}>
-          <View style={styles.navPlaceholder} />
-          <Pressable
-            style={styles.closeButton}
-            onPress={onClose}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            accessibilityLabel="Close"
-          >
-            <X size={20} color={Palette.obsidianTextMuted} />
-          </Pressable>
+      <ScrollView
+        style={styles.scrollArea}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.illustrationWrap}>
+          <MilestoneCelebrationSvg width={220} height={160} />
         </View>
 
-        <View style={styles.content}>
-          <View style={styles.illustrationWrap}>
-            <MilestoneCelebrationSvg width={260} height={190} />
-          </View>
+        <Text style={styles.milestoneLabel}>{label}</Text>
+        <Text style={styles.daysTitle}>{days} Days</Text>
+        <Text style={styles.subtext}>{sub}</Text>
 
-          <Text style={styles.milestoneLabel}>Milestone Reached!</Text>
-          <Text style={styles.daysTitle}>{days} Days</Text>
-          <Text style={styles.subtext}>You're doing so well!</Text>
-
-          <View style={styles.quoteCard}>
-            <Text style={styles.quoteText}>"{message}"</Text>
-          </View>
+        <View style={styles.quoteCard}>
+          <Text style={styles.quoteText}>"{quote}"</Text>
         </View>
 
-        <View style={styles.footerAction}>
-          <Pressable
-            style={styles.primaryCtaBtn}
-            onPress={onClose}
-            accessibilityLabel="Continue"
-          >
-            <Text style={styles.primaryCtaBtnText}>Continue</Text>
-          </Pressable>
-        </View>
-      </View>
-    </Modal>
+        <Pressable
+          style={styles.primaryCtaBtn}
+          onPress={onClose}
+          accessibilityLabel={buttonLabel}
+        >
+          <Text style={styles.primaryCtaBtnText}>{buttonLabel}</Text>
+        </Pressable>
+      </ScrollView>
+    </PullableBottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: Palette.obsidianBg,
-    justifyContent: 'space-between'
+  scrollArea: {
+    maxHeight: 520
   },
-  navBar: {
-    height: 52,
-    flexDirection: 'row',
+  scrollContent: {
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20
-  },
-  navPlaceholder: {
-    width: 40
-  },
-  closeButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: Palette.obsidianSurface,
-    justifyContent: 'center',
-    alignItems: 'center'
-  },
-  content: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 28
+    paddingTop: 8,
+    paddingBottom: 16
   },
   illustrationWrap: {
-    marginBottom: 20,
+    marginBottom: 16,
     alignItems: 'center'
   },
   milestoneLabel: {
     ...font('serif', '500'),
-    fontSize: 16,
+    fontSize: 15,
     color: Palette.warmApricot,
     letterSpacing: 0.5,
-    marginBottom: 6
+    marginBottom: 4
   },
   daysTitle: {
     ...font('serif', '600'),
-    fontSize: 42,
+    fontSize: 38,
     color: Palette.obsidianText,
     marginBottom: 6
   },
   subtext: {
     ...font('sans', '400'),
-    fontSize: 15,
-    color: Palette.obsidianText,
-    marginBottom: 28
+    fontSize: 14,
+    color: Palette.obsidianTextMuted,
+    marginBottom: 20
   },
   quoteCard: {
     backgroundColor: Palette.obsidianSurface,
     borderWidth: 1,
-    borderColor: 'rgba(212, 163, 115, 0.25)',
-    borderRadius: 18,
+    borderColor: 'rgba(212, 163, 115, 0.22)',
+    borderRadius: 16,
     paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingVertical: 14,
     width: '100%',
-    alignItems: 'center'
+    alignItems: 'center',
+    marginBottom: 20
   },
   quoteText: {
     ...font('serif', '400'),
-    fontSize: 14,
+    fontSize: 13.5,
     color: Palette.obsidianText,
     textAlign: 'center',
-    lineHeight: 22
-  },
-  footerAction: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 20,
-    backgroundColor: Palette.obsidianBg
+    lineHeight: 20
   },
   primaryCtaBtn: {
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: Palette.obsidianText,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: Palette.ctaBg,
     justifyContent: 'center',
-    alignItems: 'center'
+    alignItems: 'center',
+    width: '100%'
   },
   primaryCtaBtnText: {
     ...font('sans', '600'),
     fontSize: 15,
-    color: Palette.obsidianBg
+    color: Palette.ctaText
   }
 });
-

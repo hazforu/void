@@ -24,12 +24,21 @@ import { font } from '@/constants/Theme';
 interface ThePauseModalProps {
   visible: boolean;
   onClose: () => void;
+  onUrgeResisted: () => void;
+  onLogSlip: () => void;
 }
 
-export function ThePauseModal({ visible, onClose }: ThePauseModalProps) {
+export function ThePauseModal({
+  visible,
+  onClose,
+  onUrgeResisted,
+  onLogSlip
+}: ThePauseModalProps) {
   const insets = useSafeAreaInsets();
   const [secondsLeft, setSecondsLeft] = useState(60);
   const [selectedTip, setSelectedTip] = useState<string | null>(null);
+  const [breathPhase, setBreathPhase] = useState('Inhale slowly');
+  const [timerKey, setTimerKey] = useState(0);
 
   const breathAnim = useRef(new Animated.Value(1)).current;
   const isCompleted = secondsLeft === 0;
@@ -38,9 +47,11 @@ export function ThePauseModal({ visible, onClose }: ThePauseModalProps) {
     if (!visible) {
       setSecondsLeft(60);
       setSelectedTip(null);
+      setBreathPhase('Inhale slowly');
       return;
     }
 
+    setSecondsLeft(60);
     const timer = setInterval(() => {
       setSecondsLeft((prev) => {
         if (prev <= 1) {
@@ -52,38 +63,48 @@ export function ThePauseModal({ visible, onClose }: ThePauseModalProps) {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [visible]);
+  }, [visible, timerKey]);
 
   useEffect(() => {
     if (!visible || isCompleted) return;
 
-    const breathLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(breathAnim, {
-          toValue: 1.15,
-          duration: 4000,
-          useNativeDriver: true
-        }),
-        Animated.timing(breathAnim, {
-          toValue: 1.15,
-          duration: 2000,
-          useNativeDriver: true
-        }),
-        Animated.timing(breathAnim, {
-          toValue: 0.95,
-          duration: 4000,
-          useNativeDriver: true
-        }),
-        Animated.timing(breathAnim, {
-          toValue: 0.95,
-          duration: 2000,
-          useNativeDriver: true
-        })
-      ])
-    );
+    let mounted = true;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
-    breathLoop.start();
-    return () => breathLoop.stop();
+    const runBreathCycle = () => {
+      if (!mounted) return;
+      setBreathPhase('Inhale slowly');
+      Animated.timing(breathAnim, {
+        toValue: 1.18,
+        duration: 4000,
+        useNativeDriver: true
+      }).start(() => {
+        if (!mounted) return;
+        setBreathPhase('Hold gently');
+        timeoutId = setTimeout(() => {
+          if (!mounted) return;
+          setBreathPhase('Exhale slowly');
+          Animated.timing(breathAnim, {
+            toValue: 0.92,
+            duration: 4000,
+            useNativeDriver: true
+          }).start(() => {
+            if (!mounted) return;
+            setBreathPhase('Rest gently');
+            timeoutId = setTimeout(() => {
+              if (mounted) runBreathCycle();
+            }, 2000);
+          });
+        }, 2000);
+      });
+    };
+
+    runBreathCycle();
+
+    return () => {
+      mounted = false;
+      if (timeoutId) clearTimeout(timeoutId);
+    };
   }, [visible, isCompleted]);
 
   const minutes = Math.floor(secondsLeft / 60);
@@ -91,8 +112,14 @@ export function ThePauseModal({ visible, onClose }: ThePauseModalProps) {
   const timeFormatted = `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 
   const resetTimer = () => {
-    setSecondsLeft(60);
     setSelectedTip(null);
+    setBreathPhase('Inhale slowly');
+    setTimerKey((k) => k + 1);
+  };
+
+  const handleFinishRodeItOut = () => {
+    onUrgeResisted();
+    onClose();
   };
 
   return (
@@ -138,14 +165,14 @@ export function ThePauseModal({ visible, onClose }: ThePauseModalProps) {
               <View style={styles.breathingInnerCircle}>
                 <Text style={styles.timerDisplay}>{timeFormatted}</Text>
                 <Text style={styles.breathingLabel}>
-                  {isCompleted ? 'Complete' : 'Breathe'}
+                  {isCompleted ? 'Complete' : breathPhase}
                 </Text>
               </View>
             </Animated.View>
 
             <Text style={styles.breathingSubtitle}>
               {isCompleted
-                ? 'You gave yourself space.'
+                ? 'You gave yourself space. The urge passed.'
                 : 'Breathe in slowly, then breathe out.'}
             </Text>
           </View>
@@ -219,7 +246,7 @@ export function ThePauseModal({ visible, onClose }: ThePauseModalProps) {
               <View style={styles.completionCardContent}>
                 <Text style={styles.completionCardTitle}>You rode it out.</Text>
                 <Text style={styles.completionCardSubtitle}>
-                  One moment at a time. The urge passed.
+                  One moment at a time. Urge resisted and logged.
                 </Text>
               </View>
             </View>
@@ -229,11 +256,24 @@ export function ThePauseModal({ visible, onClose }: ThePauseModalProps) {
         <View style={styles.footerAction}>
           <Pressable
             style={styles.primaryCtaBtn}
-            onPress={onClose}
-            accessibilityLabel="Done"
+            onPress={handleFinishRodeItOut}
+            accessibilityLabel={isCompleted ? 'I rode it out' : 'Finish early'}
           >
             <Text style={styles.primaryCtaBtnText}>
-              {isCompleted ? 'I feel grounded →' : 'I rode it out →'}
+              {isCompleted ? 'I rode it out →' : 'Finish early →'}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            style={styles.slipFromPauseLink}
+            onPress={() => {
+              onClose();
+              onLogSlip();
+            }}
+            accessibilityLabel="Urge still overwhelming? Log a slip"
+          >
+            <Text style={styles.slipFromPauseText}>
+              Urge still overwhelming? Log a slip
             </Text>
           </Pressable>
         </View>
@@ -421,14 +461,25 @@ const styles = StyleSheet.create({
   primaryCtaBtn: {
     height: 52,
     borderRadius: 26,
-    backgroundColor: Palette.obsidianText,
+    backgroundColor: Palette.ctaBg,
     justifyContent: 'center',
     alignItems: 'center'
   },
   primaryCtaBtnText: {
     ...font('sans', '600'),
     fontSize: 15,
-    color: Palette.obsidianBg
+    color: Palette.ctaText
+  },
+  slipFromPauseLink: {
+    alignSelf: 'center',
+    paddingVertical: 12,
+    marginTop: 4
+  },
+  slipFromPauseText: {
+    ...font('sans', '400'),
+    fontSize: 12.5,
+    color: Palette.obsidianTextMuted,
+    textDecorationLine: 'underline'
   }
 });
 

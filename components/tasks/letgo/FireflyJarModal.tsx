@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
   primaryCtaBtn: {
     height: 52,
     borderRadius: 26,
-    backgroundColor: Palette.obsidianText,
+    backgroundColor: Palette.ctaBg,
     justifyContent: 'center',
     alignItems: 'center'
   },
@@ -433,7 +433,7 @@ const styles = StyleSheet.create({
   primaryCtaBtnText: {
     ...font('sans', '600'),
     fontSize: 15,
-    color: Palette.obsidianBg
+    color: Palette.ctaText
   }
 });
 

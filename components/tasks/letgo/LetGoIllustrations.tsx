@@ -9,118 +9,12 @@ import Svg, {
   RadialGradient,
   Stop
 } from 'react-native-svg';
+import { LetGoHeroBanner } from './LetGoHeroBanner';
 
-export function ButterflyHeroSvg({ width = 340, height = 190 }: { width?: number; height?: number }) {
-  return (
-    <Svg width={width} height={height} viewBox="0 0 340 190" fill="none">
-      <Defs>
-        <RadialGradient id="heroGoldenHalo" cx="50%" cy="40%" r="55%">
-          <Stop offset="0%" stopColor="#FFE082" stopOpacity="0.45" />
-          <Stop offset="35%" stopColor="#D4A373" stopOpacity="0.22" />
-          <Stop offset="70%" stopColor="#4A3423" stopOpacity="0.08" />
-          <Stop offset="100%" stopColor="#0C0A09" stopOpacity="0" />
-        </RadialGradient>
-        <LinearGradient id="heroHillBackGrad" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0%" stopColor="#32251D" />
-          <Stop offset="100%" stopColor="#1B140F" />
-        </LinearGradient>
-        <LinearGradient id="heroHillFrontGrad" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0%" stopColor="#251B15" />
-          <Stop offset="100%" stopColor="#0F0C09" />
-        </LinearGradient>
-      </Defs>
+export { LetGoHeroBanner };
 
-      <Circle cx="170" cy="75" r="95" fill="url(#heroGoldenHalo)" />
-
-      <Circle cx="70" cy="45" r="1.5" fill="#FFEAA7" opacity="0.75" />
-      <Circle cx="115" cy="30" r="1" fill="#FAF5EE" opacity="0.6" />
-      <Circle cx="230" cy="35" r="1.5" fill="#FFEAA7" opacity="0.7" />
-      <Circle cx="275" cy="50" r="1" fill="#FAF5EE" opacity="0.5" />
-      <Circle cx="150" cy="20" r="1.2" fill="#FAF5EE" opacity="0.6" />
-      <Circle cx="195" cy="22" r="1" fill="#FFEAA7" opacity="0.65" />
-
-      <Path
-        d="M0 160 Q85 118 170 128 Q255 138 340 120 L340 190 L0 190 Z"
-        fill="url(#heroHillBackGrad)"
-      />
-
-      <Path
-        d="M0 190 L0 148 Q80 122 170 142 Q260 162 340 138 L340 190 Z"
-        fill="url(#heroHillFrontGrad)"
-      />
-
-      <Path
-        d="M26 150 C28 140, 36 138, 42 144 C38 152, 30 154, 26 150 Z"
-        fill="#3A2D23"
-      />
-      <Path
-        d="M48 144 C50 136, 56 135, 60 140 C57 146, 52 148, 48 144 Z"
-        fill="#4A392D"
-      />
-      <Path
-        d="M280 146 C284 138, 292 139, 294 146 C288 151, 282 150, 280 146 Z"
-        fill="#3A2D23"
-      />
-      <Path
-        d="M305 142 C308 134, 316 136, 318 142 C312 147, 307 146, 305 142 Z"
-        fill="#4A392D"
-      />
-
-      <G transform="translate(170, 72)">
-        <Circle cx="0" cy="0" r="28" fill="#FFE699" opacity="0.32" />
-
-        <Path
-          d="M-2 -18 Q-24 -30 -26 -6 Q-18 12 -2 0 Z"
-          fill="#FCE082"
-        />
-        <Path
-          d="M2 -18 Q24 -30 26 -6 Q18 12 2 0 Z"
-          fill="#FCE082"
-        />
-
-        <Path
-          d="M-2 -15 Q-18 -23 -19 -6 Q-14 6 -2 0 Z"
-          fill="#FFF3C4"
-          opacity="0.65"
-        />
-        <Path
-          d="M2 -15 Q18 -23 19 -6 Q14 6 2 0 Z"
-          fill="#FFF3C4"
-          opacity="0.65"
-        />
-
-        <Path
-          d="M-2 3 Q-18 14 -12 26 Q-3 22 -2 6 Z"
-          fill="#E5B242"
-        />
-        <Path
-          d="M2 3 Q18 14 12 26 Q3 22 2 6 Z"
-          fill="#E5B242"
-        />
-
-        <Path
-          d="M0 -22 L0 14"
-          stroke="#422E1B"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-        <Path
-          d="M-1 -20 Q-6 -28 -10 -28"
-          stroke="#422E1B"
-          strokeWidth="1.2"
-          strokeLinecap="round"
-          fill="none"
-        />
-        <Path
-          d="M1 -20 Q6 -28 10 -28"
-          stroke="#422E1B"
-          strokeWidth="1.2"
-          strokeLinecap="round"
-          fill="none"
-        />
-      </G>
-    </Svg>
-  );
+export function ButterflyHeroSvg({ width = 340, height = 144 }: { width?: number; height?: number }) {
+  return <LetGoHeroBanner width={width} height={height} />;
 }
 
 export function MilestoneSproutSvg({

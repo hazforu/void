@@ -1,25 +1,24 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   View,
   Text,
   TextInput,
   Pressable,
-  Modal,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform
+  ScrollView
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronLeft, Sprout } from 'lucide-react-native';
+import { Sprout } from 'lucide-react-native';
 
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 import { SoftHeartSvg } from '@/components/TasksIllustrations';
+import { PullableBottomSheet } from '@/components/PullableBottomSheet';
 
 interface SlipReflectionModalProps {
   visible: boolean;
   cleanStreakDays: number;
+  totalCleanDays: number;
+  bestStreak: number;
   onClose: () => void;
   onSubmit: (trigger: string, note?: string) => void;
 }
@@ -38,53 +37,59 @@ const TRIGGERS = [
 export function SlipReflectionModal({
   visible,
   cleanStreakDays,
+  totalCleanDays,
+  bestStreak,
   onClose,
   onSubmit
 }: SlipReflectionModalProps) {
-  const insets = useSafeAreaInsets();
-  const [selectedTrigger, setSelectedTrigger] = useState('Stress');
+  const [step, setStep] = useState<1 | 2>(1);
+  const [selectedTrigger, setSelectedTrigger] = useState<string | null>(null);
   const [reflectionNote, setReflectionNote] = useState('');
 
-  const handleContinue = () => {
-    onSubmit(selectedTrigger, reflectionNote);
-    setReflectionNote('');
-    setSelectedTrigger('Stress');
+  useEffect(() => {
+    if (!visible) {
+      setStep(1);
+      setSelectedTrigger(null);
+      setReflectionNote('');
+    }
+  }, [visible]);
+
+  const canContinue = Boolean(selectedTrigger) || Boolean(reflectionNote.trim());
+  const streakCount = cleanStreakDays > 0 ? cleanStreakDays : totalCleanDays;
+
+  const handleSheetClose = () => {
+    if (step === 2) {
+      onSubmit(selectedTrigger || 'Other', reflectionNote);
+    }
+    onClose();
+  };
+
+  const handleContinueToStep2 = () => {
+    if (!canContinue) return;
+    setStep(2);
+  };
+
+  const handleBackHome = () => {
+    onSubmit(selectedTrigger || 'Other', reflectionNote);
     onClose();
   };
 
   return (
-    <Modal
+    <PullableBottomSheet
       visible={visible}
-      animationType="slide"
-      transparent={false}
-      onRequestClose={onClose}
+      onClose={handleSheetClose}
+      avoidKeyboard
     >
-      <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <View style={styles.navBar}>
-          <Pressable
-            style={styles.backButton}
-            onPress={onClose}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            accessibilityLabel="Back"
-          >
-            <ChevronLeft size={22} color={Palette.obsidianText} />
-          </Pressable>
-          <Text style={styles.navTitle}>Slip Reflection</Text>
-          <View style={styles.navPlaceholder} />
-        </View>
-
-        <KeyboardAvoidingView
-          style={styles.keyboardContainer}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <ScrollView
-            style={styles.scrollArea}
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
+      <ScrollView
+        style={styles.scrollArea}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        {step === 1 ? (
+          <>
             <View style={styles.heartIllustrationWrap}>
-              <SoftHeartSvg size={70} />
+              <SoftHeartSvg size={58} />
             </View>
 
             <Text style={styles.mainHeading}>
@@ -118,78 +123,68 @@ export function SlipReflectionModal({
               multiline
             />
 
-            <View style={styles.reassuranceCard}>
-              <View style={styles.reassuranceIconWrap}>
-                <Sprout size={22} color={Palette.warmApricot} />
-              </View>
-              <View style={styles.reassuranceContent}>
-                <Text style={styles.reassuranceTitle}>
-                  Your {cleanStreakDays} {cleanStreakDays === 1 ? 'day' : 'days'} still happened.
-                </Text>
-                <Text style={styles.reassuranceSubtitle}>
-                  Your progress isn't erased. Start again today.
-                </Text>
-              </View>
-            </View>
-          </ScrollView>
-
-          <View style={styles.footerAction}>
             <Pressable
-              style={styles.primaryCtaBtn}
-              onPress={handleContinue}
+              style={[
+                styles.primaryCtaBtn,
+                !canContinue && styles.primaryCtaBtnDisabled
+              ]}
+              onPress={handleContinueToStep2}
+              disabled={!canContinue}
               accessibilityLabel="Continue"
             >
               <Text style={styles.primaryCtaBtnText}>Continue</Text>
             </Pressable>
-          </View>
-        </KeyboardAvoidingView>
-      </View>
-    </Modal>
+          </>
+        ) : (
+          <>
+            <View style={styles.sproutIllustrationWrap}>
+              <View style={styles.sproutCircle}>
+                <Sprout size={36} color={Palette.warmApricot} />
+              </View>
+            </View>
+
+            <Text style={styles.step2Title}>
+              Your {streakCount} {streakCount === 1 ? 'day' : 'days'} still happened.
+            </Text>
+            <Text style={styles.step2Sub}>
+              Best streak: {bestStreak} {bestStreak === 1 ? 'day' : 'days'}.
+            </Text>
+
+            <View style={styles.step2SummaryCard}>
+              <Text style={styles.step2FreshText}>Starting fresh today.</Text>
+              <Text style={styles.step2TriggerText}>
+                Trigger noted: {selectedTrigger || 'Self-reflection'}
+              </Text>
+              {reflectionNote.trim().length > 0 && (
+                <Text style={styles.step2NoteText}>"{reflectionNote.trim()}"</Text>
+              )}
+            </View>
+
+            <Pressable
+              style={styles.primaryCtaBtn}
+              onPress={handleBackHome}
+              accessibilityLabel="Back home"
+            >
+              <Text style={styles.primaryCtaBtnText}>Back home</Text>
+            </Pressable>
+          </>
+        )}
+      </ScrollView>
+    </PullableBottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: Palette.obsidianBg
-  },
-  navBar: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'flex-start'
-  },
-  navTitle: {
-    ...font('serif', '500'),
-    fontSize: 16,
-    color: Palette.obsidianText
-  },
-  navPlaceholder: {
-    width: 40
-  },
-  keyboardContainer: {
-    flex: 1
-  },
   scrollArea: {
-    flex: 1
+    maxHeight: 560
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 32,
-    alignItems: 'center'
+    paddingTop: 8,
+    paddingBottom: 16
   },
   heartIllustrationWrap: {
-    marginTop: 10,
-    marginBottom: 16,
-    alignItems: 'center'
+    alignItems: 'center',
+    marginBottom: 12
   },
   mainHeading: {
     ...font('serif', '400'),
@@ -197,29 +192,28 @@ const styles = StyleSheet.create({
     color: Palette.obsidianText,
     textAlign: 'center',
     lineHeight: 28,
-    marginBottom: 20
+    marginBottom: 16,
+    paddingHorizontal: 12
   },
   sectionLabel: {
     ...font('sans', '500'),
     fontSize: 13,
     color: Palette.obsidianTextMuted,
-    alignSelf: 'flex-start',
-    marginBottom: 12
+    marginBottom: 10
   },
   chipsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    width: '100%',
-    marginBottom: 20
+    marginBottom: 16
   },
   chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
     backgroundColor: Palette.obsidianSurface,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 9
+    borderColor: 'rgba(255, 255, 255, 0.08)'
   },
   chipActive: {
     borderColor: Palette.warmApricot,
@@ -228,77 +222,95 @@ const styles = StyleSheet.create({
   chipText: {
     ...font('sans', '400'),
     fontSize: 13,
-    color: Palette.obsidianTextMuted
+    color: Palette.obsidianText
   },
   chipTextActive: {
-    ...font('sans', '500'),
-    color: Palette.obsidianText
+    ...font('sans', '600'),
+    color: Palette.warmApricot
   },
   multilineInput: {
     ...font('sans', '400'),
-    width: '100%',
     backgroundColor: Palette.obsidianSurface,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     borderRadius: 14,
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 12,
     fontSize: 14,
     color: Palette.obsidianText,
-    minHeight: 85,
+    minHeight: 74,
     textAlignVertical: 'top',
     marginBottom: 20
   },
-  reassuranceCard: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Palette.obsidianSurface,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 163, 115, 0.25)',
-    borderRadius: 16,
-    padding: 16,
-    gap: 12
-  },
-  reassuranceIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(212, 163, 115, 0.12)',
-    justifyContent: 'center',
-    alignItems: 'center'
-  },
-  reassuranceContent: {
-    flex: 1
-  },
-  reassuranceTitle: {
-    ...font('serif', '500'),
-    fontSize: 14.5,
-    color: Palette.obsidianText
-  },
-  reassuranceSubtitle: {
-    ...font('sans', '400'),
-    fontSize: 12,
-    color: Palette.obsidianTextMuted,
-    marginTop: 2
-  },
-  footerAction: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 20,
-    backgroundColor: Palette.obsidianBg
-  },
   primaryCtaBtn: {
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: Palette.obsidianText,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: Palette.ctaBg,
     justifyContent: 'center',
-    alignItems: 'center'
+    alignItems: 'center',
+    marginTop: 4
+  },
+  primaryCtaBtnDisabled: {
+    opacity: 0.35
   },
   primaryCtaBtnText: {
     ...font('sans', '600'),
     fontSize: 15,
-    color: Palette.obsidianBg
+    color: Palette.ctaText
+  },
+  sproutIllustrationWrap: {
+    alignItems: 'center',
+    marginTop: 10,
+    marginBottom: 16
+  },
+  sproutCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: 'rgba(212, 163, 115, 0.14)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(212, 163, 115, 0.35)',
+    justifyContent: 'center',
+    alignItems: 'center'
+  },
+  step2Title: {
+    ...font('serif', '500'),
+    fontSize: 22,
+    color: Palette.obsidianText,
+    textAlign: 'center',
+    marginBottom: 6
+  },
+  step2Sub: {
+    ...font('sans', '400'),
+    fontSize: 14,
+    color: Palette.obsidianTextMuted,
+    textAlign: 'center',
+    marginBottom: 20
+  },
+  step2SummaryCard: {
+    backgroundColor: Palette.obsidianSurface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.2)',
+    padding: 16,
+    marginBottom: 22,
+    gap: 6
+  },
+  step2FreshText: {
+    ...font('sans', '600'),
+    fontSize: 14.5,
+    color: Palette.warmApricot
+  },
+  step2TriggerText: {
+    ...font('sans', '400'),
+    fontSize: 13,
+    color: Palette.obsidianText
+  },
+  step2NoteText: {
+    ...font('sans', '400'),
+    fontSize: 12.5,
+    color: Palette.obsidianTextMuted,
+    fontStyle: 'italic',
+    marginTop: 4
   }
 });
-

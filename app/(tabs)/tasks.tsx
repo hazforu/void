@@ -50,17 +50,19 @@ import {
   HabitItem,
   formatLocalDate,
   getPastDate,
-  getMondayOfWeek
+  getMondayOfWeek,
+  getMilestonesForTarget
 } from '@/constants/TasksStore';
 import {
   JarButterflyIllustrationSvg,
   ButterflyHaloSvg
 } from '@/components/TasksIllustrations';
 import {
-  ButterflyHeroSvg,
+  LetGoHeroBanner,
   MilestoneSproutSvg,
   JarIconSvg
 } from '@/components/tasks/letgo/LetGoIllustrations';
+import { MilestoneTrack } from '@/components/tasks/letgo/MilestoneTrack';
 import { StartGoalModal } from '@/components/tasks/letgo/StartGoalModal';
 import { ThePauseModal } from '@/components/tasks/letgo/ThePauseModal';
 import { SlipReflectionModal } from '@/components/tasks/letgo/SlipReflectionModal';
@@ -172,6 +174,7 @@ export default function TasksScreen() {
     setupReset,
     updateReset,
     recordSlip,
+    recordUrgeResisted,
     awardMilestone,
     releaseAllFireflies,
     clearUnreadFirefly,
@@ -224,8 +227,20 @@ export default function TasksScreen() {
   const [showSlipModal, setShowSlipModal] = useState(false);
   const [showMilestoneModal, setShowMilestoneModal] = useState(false);
   const [milestoneModalDays, setMilestoneModalDays] = useState(7);
+  const [milestoneModalEarned, setMilestoneModalEarned] = useState(true);
+  const [milestoneModalDaysLeft, setMilestoneModalDaysLeft] = useState(0);
   const [showGoalDetails, setShowGoalDetails] = useState(false);
   const [showFireflyJar, setShowFireflyJar] = useState(false);
+  const [showEditWhySheet, setShowEditWhySheet] = useState(false);
+  const [editWhyText, setEditWhyText] = useState(reset.whyIStarted || '');
+  const [letGoToastMessage, setLetGoToastMessage] = useState<string | null>(null);
+
+  const showLetGoToast = (msg: string) => {
+    setLetGoToastMessage(msg);
+    setTimeout(() => {
+      setLetGoToastMessage((curr) => (curr === msg ? null : curr));
+    }, 3500);
+  };
 
   const todayDateStr = formatLocalDate(new Date());
 
@@ -378,20 +393,10 @@ export default function TasksScreen() {
           >
             <Search size={sc(20)} color={Palette.obsidianTextMuted} strokeWidth={1.8} />
           </Pressable>
-          <Pressable
-            style={styles.headerJarBtn}
-            onPress={() => {
-              clearUnreadFirefly();
-              setShowFireflyJar(true);
-            }}
-            accessibilityLabel="Firefly Jar"
-          >
-            <JarIconSvg size={sc(21)} color={Palette.obsidianTextMuted} hasDot={hasUnreadFirefly} />
-          </Pressable>
         </View>
       </View>
 
-      <View style={styles.primaryTabsBar}>
+      <View style={[styles.primaryTabsBar, activeTab === 'letgo' && styles.primaryTabsBarLetGo]}>
         <Pressable
           style={styles.primaryTabItem}
           onPress={() => setActiveTab('todos')}
@@ -705,14 +710,38 @@ export default function TasksScreen() {
       )}
 
       {activeTab === 'letgo' && (
-        <ScrollView
-          style={styles.scrollArea}
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 100 }]}
-          showsVerticalScrollIndicator={false}
-        >
+        <View style={styles.tabContentContainer}>
+          {letGoToastMessage && (
+            <View style={styles.letGoToastBanner} pointerEvents="none">
+              <Sprout size={sc(16)} color={Palette.warmApricot} />
+              <Text style={[styles.letGoToastText, { fontSize: fs(12.5) }]}>
+                {letGoToastMessage}
+              </Text>
+            </View>
+          )}
+
+          <View
+            pointerEvents="none"
+            style={styles.fixedLetGoIllustrationWrapper}
+          >
+            <Image
+              source={require('@/assets/illustration/letgobackground.png')}
+              style={styles.fixedLetGoIllustration}
+              resizeMode="stretch"
+            />
+          </View>
+
+          <ScrollView
+            style={styles.scrollArea}
+            contentContainerStyle={[
+              styles.scrollContent,
+              { paddingTop: 6, paddingBottom: insets.bottom + 100 }
+            ]}
+            showsVerticalScrollIndicator={false}
+          >
           <View style={styles.letGoContainer}>
             <View style={styles.letGoHeroWrap}>
-              <ButterflyHeroSvg width={sc(335)} height={sc(185)} />
+              <LetGoHeroBanner width={sc(345)} height={sc(165)} />
             </View>
 
             {reset.active ? (
@@ -726,17 +755,31 @@ export default function TasksScreen() {
                     <Text style={[styles.activeGoalBehaviorTitle, { fontSize: fs(18) }]}>
                       {reset.behavior}
                     </Text>
-                    <View style={styles.activeGoalBadge}>
-                      <Text style={[styles.activeGoalBadgeText, { fontSize: fs(11) }]}>Active</Text>
-                    </View>
                   </View>
 
                   <Text style={[styles.activeGoalStreakNum, { fontSize: fs(38) }]}>
-                    {reset.cleanStreakDays} {reset.cleanStreakDays === 1 ? 'day' : 'days'}
+                    {reset.cleanStreakDays}{' '}
+                    {reset.cleanStreakDays === 1 ? 'day' : 'days'}
                   </Text>
                   <Text style={[styles.activeGoalStreakSub, { fontSize: fs(13) }]}>
-                    Your current streak
+                    {reset.cleanStreakDays === 0
+                      ? '0 days • Fresh start'
+                      : 'Current streak'}
                   </Text>
+                  {reset.cleanStreakDays === 0 && reset.totalDays > 0 ? (
+                    <View style={styles.keptDaysChipRow}>
+                      <View style={styles.keptDaysChip}>
+                        <Sprout size={sc(13)} color={Palette.warmApricot} />
+                        <Text style={[styles.keptDaysChipText, { fontSize: fs(11.5) }]}>
+                          {reset.totalDays} {reset.totalDays === 1 ? 'day' : 'days'} kept
+                        </Text>
+                      </View>
+                    </View>
+                  ) : (
+                    <Text style={[styles.activeGoalTotalDaysText, { fontSize: fs(12) }]}>
+                      Total clean: {reset.totalDays} {reset.totalDays === 1 ? 'day' : 'days'} • Best: {reset.bestStreak} {reset.bestStreak === 1 ? 'day' : 'days'}
+                    </Text>
+                  )}
 
                   <View style={styles.activeGoalProgressBarTrack}>
                     <View
@@ -745,7 +788,9 @@ export default function TasksScreen() {
                         {
                           width: `${Math.min(
                             100,
-                            Math.round((reset.cleanStreakDays / Math.max(1, reset.targetDays)) * 100)
+                            Math.round(
+                              (reset.cleanStreakDays / Math.max(1, reset.targetDays)) * 100
+                            )
                           )}%`
                         }
                       ]}
@@ -763,8 +808,30 @@ export default function TasksScreen() {
                 </Pressable>
 
                 <Pressable
+                  style={styles.primaryUrgeCta}
+                  onPress={() => setShowPauseModal(true)}
+                  accessibilityLabel="I feel an urge"
+                >
+                  <Pause size={sc(16)} color={Palette.ctaText} fill={Palette.ctaText} />
+                  <Text style={[styles.primaryUrgeCtaText, { fontSize: fs(15) }]}>
+                    {'  '}I feel an urge{'  '}→
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  style={styles.logSlipLink}
+                  onPress={() => setShowSlipModal(true)}
+                  accessibilityLabel="Log a slip"
+                >
+                  <Text style={[styles.logSlipLinkText, { fontSize: fs(13) }]}>Log a slip</Text>
+                </Pressable>
+
+                <Pressable
                   style={styles.whyStartedRow}
-                  onPress={() => setShowGoalDetails(true)}
+                  onPress={() => {
+                    setEditWhyText(reset.whyIStarted || '');
+                    setShowEditWhySheet(true);
+                  }}
                   accessibilityLabel="Why I started"
                 >
                   <Sprout size={sc(20)} color={Palette.warmApricot} />
@@ -780,59 +847,17 @@ export default function TasksScreen() {
                   <ChevronRight size={sc(18)} color={Palette.obsidianTextSubtle} />
                 </Pressable>
 
-                <Pressable
-                  style={styles.primaryUrgeCta}
-                  onPress={() => setShowPauseModal(true)}
-                  accessibilityLabel="I feel an urge"
-                >
-                  <Pause size={sc(16)} color={Palette.obsidianBg} fill={Palette.obsidianBg} />
-                  <Text style={[styles.primaryUrgeCtaText, { fontSize: fs(15) }]}>
-                    {'  '}I feel an urge{'  '}→
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  style={styles.logSlipLink}
-                  onPress={() => setShowSlipModal(true)}
-                  accessibilityLabel="Log a slip"
-                >
-                  <Text style={[styles.logSlipLinkText, { fontSize: fs(13) }]}>Log a slip</Text>
-                </Pressable>
-
-                <View style={styles.milestonesSection}>
-                  <Text style={[styles.milestonesSectionTitle, { fontSize: fs(16) }]}>
-                    Milestones
-                  </Text>
-                  <View style={styles.milestonesRow}>
-                    {[3, 7, 14, 30].map((m) => {
-                      const isEarned = reset.earnedMilestones.includes(m);
-                      return (
-                        <Pressable
-                          key={m}
-                          style={styles.milestoneColumn}
-                          onPress={() => {
-                            if (isEarned) {
-                              setMilestoneModalDays(m);
-                              setShowMilestoneModal(true);
-                            }
-                          }}
-                          accessibilityLabel={`${m} days milestone`}
-                        >
-                          <MilestoneSproutSvg earned={isEarned} size={sc(36)} />
-                          <Text
-                            style={[
-                              styles.milestoneDaysLabel,
-                              isEarned && styles.milestoneDaysLabelEarned,
-                              { fontSize: fs(12) }
-                            ]}
-                          >
-                            {m} days
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </View>
+                <MilestoneTrack
+                  milestones={getMilestonesForTarget(reset.targetDays)}
+                  currentStreak={reset.cleanStreakDays}
+                  earnedMilestones={reset.earnedMilestones || []}
+                  onSelectMilestone={(days, isEarned, daysLeft) => {
+                    setMilestoneModalDays(days);
+                    setMilestoneModalEarned(isEarned);
+                    setMilestoneModalDaysLeft(daysLeft);
+                    setShowMilestoneModal(true);
+                  }}
+                />
               </>
             ) : (
               <View style={styles.noActiveGoalCard}>
@@ -855,7 +880,19 @@ export default function TasksScreen() {
             )}
           </View>
         </ScrollView>
-      )}
+
+        <Pressable
+          style={styles.floatingJarBtn}
+          onPress={() => {
+            clearUnreadFirefly();
+            setShowFireflyJar(true);
+          }}
+          accessibilityLabel="Firefly Jar"
+        >
+          <JarIconSvg size={sc(21)} color={Palette.ctaBg} hasDot={hasUnreadFirefly} />
+        </Pressable>
+      </View>
+    )}
 
       {activeTab !== 'letgo' && (
         <Pressable
@@ -1647,26 +1684,41 @@ export default function TasksScreen() {
         onClose={() => setShowStartGoal(false)}
         onStart={(behavior, targetDays, whyIStarted) => {
           setupReset(behavior, targetDays, whyIStarted);
+          showLetGoToast('Goal started. One day at a time.');
         }}
       />
 
       <ThePauseModal
         visible={showPauseModal}
         onClose={() => setShowPauseModal(false)}
+        onUrgeResisted={() => {
+          recordUrgeResisted();
+        }}
+        onLogSlip={() => {
+          setShowPauseModal(false);
+          setTimeout(() => {
+            setShowSlipModal(true);
+          }, 350);
+        }}
       />
 
       <SlipReflectionModal
         visible={showSlipModal}
         cleanStreakDays={reset.cleanStreakDays}
+        totalCleanDays={reset.totalDays}
+        bestStreak={reset.bestStreak}
         onClose={() => setShowSlipModal(false)}
         onSubmit={(trigger, note) => {
           recordSlip(trigger, note);
+          showLetGoToast("Reflection saved. You're starting fresh, and that takes courage.");
         }}
       />
 
       <MilestoneCelebrationModal
         visible={showMilestoneModal}
         days={milestoneModalDays}
+        isEarned={milestoneModalEarned}
+        daysLeft={milestoneModalDaysLeft}
         onClose={() => setShowMilestoneModal(false)}
       />
 
@@ -1690,6 +1742,37 @@ export default function TasksScreen() {
           releaseAllFireflies();
         }}
       />
+
+      <PullableBottomSheet
+        visible={showEditWhySheet}
+        onClose={() => setShowEditWhySheet(false)}
+        avoidKeyboard
+      >
+        <Text style={[styles.sheetHeading, { fontSize: fs(18) }]}>Why I Started</Text>
+        <TextInput
+          style={[
+            styles.sheetSubtitleInput,
+            { fontSize: fs(14), minHeight: 90, textAlignVertical: 'top' }
+          ]}
+          placeholder="What motivates you to let go? (e.g. I want my time and attention back)"
+          placeholderTextColor={Palette.obsidianTextSubtle}
+          value={editWhyText}
+          onChangeText={setEditWhyText}
+          multiline
+          autoFocus
+        />
+        <Pressable
+          style={[styles.primarySaveButton, !editWhyText.trim() ? styles.primarySaveButtonDisabled : null]}
+          onPress={() => {
+            updateReset({ whyIStarted: editWhyText.trim() });
+            setShowEditWhySheet(false);
+          }}
+          accessibilityLabel="Save reason"
+          disabled={!editWhyText.trim()}
+        >
+          <Text style={[styles.primarySaveButtonText, { fontSize: fs(14) }]}>Save</Text>
+        </Pressable>
+      </PullableBottomSheet>
 
       <PullableBottomSheet
         visible={showSearchModal}
@@ -1867,6 +1950,9 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 16
   },
+  primaryTabsBarLetGo: {
+    marginBottom: 0
+  },
   primaryTabItem: {
     paddingVertical: 10,
     alignItems: 'center',
@@ -1892,7 +1978,8 @@ const styles = StyleSheet.create({
   },
   tabContentContainer: {
     flex: 1,
-    position: 'relative'
+    position: 'relative',
+    overflow: 'hidden'
   },
   scrollArea: {
     flex: 1,
@@ -2650,12 +2737,37 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8
   },
-  headerJarBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+  fixedLetGoIllustrationWrapper: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    zIndex: 1,
+    overflow: 'hidden'
+  },
+  fixedLetGoIllustration: {
+    width: '100%',
+    height: '100%'
+  },
+  floatingJarBtn: {
+    position: 'absolute',
+    top: 12,
+    right: 20,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(28, 22, 18, 0.88)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.25)',
     justifyContent: 'center',
-    alignItems: 'center'
+    alignItems: 'center',
+    zIndex: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.35,
+    shadowRadius: 4,
+    elevation: 4
   },
   letGoContainer: {
     paddingHorizontal: 20,
@@ -2684,16 +2796,6 @@ const styles = StyleSheet.create({
     ...font('serif', '400'),
     color: Palette.obsidianText
   },
-  activeGoalBadge: {
-    backgroundColor: 'rgba(74, 222, 128, 0.12)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12
-  },
-  activeGoalBadgeText: {
-    ...font('sans', '600'),
-    color: Palette.leafGreen
-  },
   activeGoalStreakNum: {
     ...font('serif', '600'),
     color: Palette.obsidianText,
@@ -2704,8 +2806,34 @@ const styles = StyleSheet.create({
     ...font('sans', '400'),
     color: Palette.obsidianTextMuted,
     textAlign: 'center',
-    marginTop: 2,
-    marginBottom: 20
+    marginTop: 2
+  },
+  activeGoalTotalDaysText: {
+    ...font('sans', '400'),
+    color: Palette.obsidianTextSubtle,
+    textAlign: 'center',
+    marginTop: 4,
+    marginBottom: 16
+  },
+  keptDaysChipRow: {
+    alignItems: 'center',
+    marginTop: 6,
+    marginBottom: 16
+  },
+  keptDaysChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 14,
+    backgroundColor: 'rgba(212, 163, 115, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.28)'
+  },
+  keptDaysChipText: {
+    ...font('sans', '500'),
+    color: Palette.warmApricot
   },
   activeGoalProgressBarTrack: {
     height: 6,
@@ -2740,6 +2868,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    marginTop: 10,
     marginBottom: 18
   },
   whyStartedContent: {
@@ -2757,7 +2886,7 @@ const styles = StyleSheet.create({
   primaryUrgeCta: {
     height: 54,
     borderRadius: 27,
-    backgroundColor: Palette.obsidianText,
+    backgroundColor: Palette.ctaBg,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
@@ -2765,7 +2894,7 @@ const styles = StyleSheet.create({
   },
   primaryUrgeCtaText: {
     ...font('sans', '600'),
-    color: Palette.obsidianBg
+    color: Palette.ctaText
   },
   logSlipLink: {
     alignSelf: 'center',
@@ -2777,30 +2906,31 @@ const styles = StyleSheet.create({
     color: Palette.obsidianTextMuted,
     textDecorationLine: 'underline'
   },
-  milestonesSection: {
-    marginTop: 24
-  },
-  milestonesSectionTitle: {
-    ...font('serif', '500'),
-    color: Palette.obsidianText,
-    marginBottom: 16
-  },
-  milestonesRow: {
+  letGoToastBanner: {
+    position: 'absolute',
+    top: 10,
+    left: 20,
+    right: 20,
+    backgroundColor: 'rgba(28, 22, 18, 0.96)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.3)',
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 8
-  },
-  milestoneColumn: {
     alignItems: 'center',
     gap: 8,
-    minWidth: 54
+    zIndex: 30,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.35,
+    shadowRadius: 6,
+    elevation: 6
   },
-  milestoneDaysLabel: {
-    ...font('sans', '400'),
-    color: Palette.obsidianTextSubtle
-  },
-  milestoneDaysLabelEarned: {
-    color: Palette.obsidianText
+  letGoToastText: {
+    ...font('sans', '500'),
+    color: '#FAF5EE',
+    flex: 1
   },
   noActiveGoalCard: {
     backgroundColor: Palette.obsidianSurface,
@@ -2827,13 +2957,13 @@ const styles = StyleSheet.create({
   startGoalCtaBtn: {
     height: 48,
     borderRadius: 24,
-    backgroundColor: Palette.obsidianText,
+    backgroundColor: Palette.ctaBg,
     paddingHorizontal: 24,
     justifyContent: 'center',
     alignItems: 'center'
   },
   startGoalCtaBtnText: {
     ...font('sans', '600'),
-    color: Palette.obsidianBg
+    color: Palette.ctaText
   }
 });

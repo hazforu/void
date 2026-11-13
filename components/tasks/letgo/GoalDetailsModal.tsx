@@ -4,17 +4,14 @@ import {
   View,
   Text,
   Pressable,
-  Modal,
   ScrollView,
   TextInput,
   Alert
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ChevronLeft,
   ChevronRight,
   Trash2,
-  Calendar as CalendarIcon,
   Sprout,
   Check
 } from 'lucide-react-native';
@@ -24,8 +21,9 @@ import { font } from '@/constants/Theme';
 import {
   ResetJourney,
   formatLocalDate,
-  MONTH_NAMES
+  getMilestonesForTarget
 } from '@/constants/TasksStore';
+import { PullableBottomSheet } from '@/components/PullableBottomSheet';
 
 interface GoalDetailsModalProps {
   visible: boolean;
@@ -61,7 +59,6 @@ export function GoalDetailsModal({
   onUpdateGoal,
   onEndGoal
 }: GoalDetailsModalProps) {
-  const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState<DetailsTab>('history');
 
   const today = new Date();
@@ -129,317 +126,284 @@ export function GoalDetailsModal({
   const todayStr = formatLocalDate(today);
 
   return (
-    <Modal
+    <PullableBottomSheet
       visible={visible}
-      animationType="slide"
-      transparent={false}
-      onRequestClose={onClose}
+      onClose={onClose}
+      avoidKeyboard
     >
-      <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <View style={styles.navBar}>
-          <Pressable
-            style={styles.backButton}
-            onPress={onClose}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            accessibilityLabel="Back"
-          >
-            <ChevronLeft size={22} color={Palette.obsidianText} />
-          </Pressable>
-          <Text style={styles.navTitle}>Goal Details</Text>
-          <View style={styles.navPlaceholder} />
+      <ScrollView
+        style={styles.scrollArea}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={styles.sheetTitle}>Goal Details</Text>
+
+        <View style={styles.headerInfo}>
+          <Text style={styles.goalTitle}>{reset.behavior}</Text>
+          <Text style={styles.goalSubtitle}>Started on {reset.startDate}</Text>
         </View>
 
-        <ScrollView
-          style={styles.scrollArea}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.headerInfo}>
-            <Text style={styles.goalTitle}>{reset.behavior}</Text>
-            <Text style={styles.goalSubtitle}>Started on {reset.startDate}</Text>
+        <View style={styles.statsRow}>
+          <View style={styles.statCard}>
+            <Text style={styles.statNumber}>{reset.cleanStreakDays} days</Text>
+            <Text style={styles.statLabel}>Current Streak</Text>
           </View>
 
-          <View style={styles.statsRow}>
-            <View style={styles.statCard}>
-              <Text style={styles.statNumber}>{reset.cleanStreakDays} days</Text>
-              <Text style={styles.statLabel}>Current Streak</Text>
-            </View>
-
-            <View style={styles.statCard}>
-              <Text style={styles.statNumber}>{reset.totalDays} days</Text>
-              <Text style={styles.statLabel}>Total Days</Text>
-            </View>
-
-            <View style={styles.statCard}>
-              <Text style={styles.statNumber}>{reset.bestStreak} days</Text>
-              <Text style={styles.statLabel}>Best Streak</Text>
-            </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statNumber}>{reset.totalDays} days</Text>
+            <Text style={styles.statLabel}>Total Clean</Text>
           </View>
 
-          <View style={styles.calendarCard}>
-            <View style={styles.calendarHeader}>
-              <Pressable
-                onPress={prevMonth}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                accessibilityLabel="Previous Month"
-              >
-                <ChevronLeft size={18} color={Palette.obsidianTextMuted} />
-              </Pressable>
-              <Text style={styles.calendarMonthTitle}>
-                {FULL_MONTH_NAMES[calendarMonth]} {calendarYear}
+          <View style={styles.statCard}>
+            <Text style={styles.statNumber}>{reset.bestStreak} days</Text>
+            <Text style={styles.statLabel}>Best Streak</Text>
+          </View>
+        </View>
+
+        <View style={styles.calendarCard}>
+          <View style={styles.calendarHeader}>
+            <Pressable
+              onPress={prevMonth}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              accessibilityLabel="Previous Month"
+            >
+              <ChevronLeft size={18} color={Palette.obsidianTextMuted} />
+            </Pressable>
+            <Text style={styles.calendarMonthTitle}>
+              {FULL_MONTH_NAMES[calendarMonth]} {calendarYear}
+            </Text>
+            <Pressable
+              onPress={nextMonth}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              accessibilityLabel="Next Month"
+            >
+              <ChevronRight size={18} color={Palette.obsidianTextMuted} />
+            </Pressable>
+          </View>
+
+          <View style={styles.weekdaysRow}>
+            {WEEKDAY_NAMES.map((w) => (
+              <Text key={w} style={styles.weekdayText}>
+                {w}
               </Text>
-              <Pressable
-                onPress={nextMonth}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                accessibilityLabel="Next Month"
-              >
-                <ChevronRight size={18} color={Palette.obsidianTextMuted} />
-              </Pressable>
-            </View>
+            ))}
+          </View>
 
-            <View style={styles.weekdaysRow}>
-              {WEEKDAY_NAMES.map((w) => (
-                <Text key={w} style={styles.weekdayText}>
-                  {w}
-                </Text>
-              ))}
-            </View>
+          <View style={styles.calendarGrid}>
+            {Array.from({ length: firstDayWeekday }).map((_, i) => (
+              <View key={`empty_${i}`} style={styles.calendarCell} />
+            ))}
 
-            <View style={styles.calendarGrid}>
-              {Array.from({ length: firstDayWeekday }).map((_, i) => (
-                <View key={`empty_${i}`} style={styles.calendarCell} />
-              ))}
+            {Array.from({ length: daysInMonth }).map((_, i) => {
+              const dayNum = i + 1;
+              const dateStr = `${calendarYear}-${String(calendarMonth + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+              const isClean = completedSet.has(dateStr);
+              const isSlip = slipDateSet.has(dateStr);
+              const isTodayDate = dateStr === todayStr;
 
-              {Array.from({ length: daysInMonth }).map((_, i) => {
-                const dayNum = i + 1;
-                const dateStr = `${calendarYear}-${String(calendarMonth + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
-                const isClean = completedSet.has(dateStr);
-                const isSlip = slipDateSet.has(dateStr);
-                const isTodayDate = dateStr === todayStr;
-
-                return (
-                  <View key={dateStr} style={styles.calendarCell}>
-                    <View
+              return (
+                <View key={dateStr} style={styles.calendarCell}>
+                  <View
+                    style={[
+                      styles.dayCircle,
+                      isClean && styles.dayCircleClean,
+                      isSlip && styles.dayCircleSlip,
+                      isTodayDate && !isClean && styles.dayCircleToday
+                    ]}
+                  >
+                    <Text
                       style={[
-                        styles.dayCircle,
-                        isClean && styles.dayCircleClean,
-                        isSlip && styles.dayCircleSlip,
-                        isTodayDate && !isClean && styles.dayCircleToday
+                        styles.dayNumberText,
+                        isClean && styles.dayNumberTextClean,
+                        isSlip && styles.dayNumberTextSlip
                       ]}
                     >
-                      <Text
-                        style={[
-                          styles.dayNumberText,
-                          isClean && styles.dayNumberTextClean,
-                          isSlip && styles.dayNumberTextSlip
-                        ]}
-                      >
-                        {dayNum}
+                      {dayNum}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+
+        <View style={styles.tabsRow}>
+          {(['history', 'triggers', 'edit'] as const).map((tab) => {
+            const isSelected = activeTab === tab;
+            const labels = { history: 'History', triggers: 'Triggers', edit: 'Edit' };
+            return (
+              <Pressable
+                key={tab}
+                style={[styles.tabButton, isSelected && styles.tabButtonActive]}
+                onPress={() => setActiveTab(tab)}
+              >
+                <Text style={[styles.tabButtonText, isSelected && styles.tabButtonTextActive]}>
+                  {labels[tab]}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {activeTab === 'history' && (
+          <View style={styles.tabContent}>
+            <Text style={styles.subSectionTitle}>Milestones Reached</Text>
+            <View style={styles.historyList}>
+              {getMilestonesForTarget(reset.targetDays).map((m) => {
+                const isEarned = (reset.earnedMilestones || []).includes(m);
+                return (
+                  <View key={m} style={styles.historyItem}>
+                    <View style={[styles.historyIconWrap, isEarned && styles.historyIconWrapEarned]}>
+                      <Sprout size={16} color={isEarned ? Palette.warmApricot : Palette.obsidianTextSubtle} />
+                    </View>
+                    <View style={styles.historyItemContent}>
+                      <Text style={[styles.historyItemTitle, !isEarned && { color: Palette.obsidianTextMuted }]}>
+                        {m} Days Milestone
+                      </Text>
+                      <Text style={styles.historyItemDate}>
+                        {isEarned ? 'Earned & saved in Jar' : 'Upcoming'}
                       </Text>
                     </View>
+                    {isEarned && <Check size={16} color={Palette.warmApricot} />}
                   </View>
                 );
               })}
             </View>
-          </View>
 
-          <View style={styles.tabsRow}>
-            {(['history', 'triggers', 'edit'] as const).map((tab) => {
-              const isSelected = activeTab === tab;
-              const labels = { history: 'History', triggers: 'Triggers', edit: 'Edit' };
-              return (
-                <Pressable
-                  key={tab}
-                  style={[styles.tabButton, isSelected && styles.tabButtonActive]}
-                  onPress={() => setActiveTab(tab)}
-                >
-                  <Text style={[styles.tabButtonText, isSelected && styles.tabButtonTextActive]}>
-                    {labels[tab]}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {activeTab === 'history' && (
-            <View style={styles.tabContent}>
-              <Text style={styles.subSectionTitle}>Milestones Reached</Text>
+            <Text style={[styles.subSectionTitle, { marginTop: 20 }]}>Past Slips</Text>
+            {reset.slips.length === 0 ? (
+              <Text style={styles.emptyNote}>No slips recorded. Clean and steady.</Text>
+            ) : (
               <View style={styles.historyList}>
-                {[3, 7, 14, 30].map((m) => {
-                  const isEarned = reset.earnedMilestones.includes(m);
-                  return (
-                    <View key={m} style={styles.historyItem}>
-                      <View style={[styles.historyIconWrap, isEarned && styles.historyIconWrapEarned]}>
-                        <Sprout size={16} color={isEarned ? Palette.warmApricot : Palette.obsidianTextSubtle} />
-                      </View>
-                      <View style={styles.historyItemContent}>
-                        <Text style={[styles.historyItemTitle, !isEarned && { color: Palette.obsidianTextMuted }]}>
-                          {m} Days Milestone
-                        </Text>
-                        <Text style={styles.historyItemDate}>
-                          {isEarned ? 'Earned & saved in Jar' : 'Upcoming'}
-                        </Text>
-                      </View>
-                      {isEarned && <Check size={16} color={Palette.warmApricot} />}
-                    </View>
-                  );
-                })}
-              </View>
-
-              <Text style={[styles.subSectionTitle, { marginTop: 20 }]}>Past Slips</Text>
-              {reset.slips.length === 0 ? (
-                <Text style={styles.emptyNote}>No slips recorded. Clean and steady.</Text>
-              ) : (
-                <View style={styles.historyList}>
-                  {reset.slips.map((slip) => (
-                    <View key={slip.id} style={styles.historyItem}>
-                      <View style={styles.slipDot} />
-                      <View style={styles.historyItemContent}>
-                        <Text style={styles.historyItemTitle}>Trigger: {slip.trigger}</Text>
-                        <Text style={styles.historyItemDate}>{slip.date}</Text>
-                        {Boolean(slip.note) && (
-                          <Text style={styles.historyItemNote}>"{slip.note}"</Text>
-                        )}
-                      </View>
-                    </View>
-                  ))}
-                </View>
-              )}
-            </View>
-          )}
-
-          {activeTab === 'triggers' && (
-            <View style={styles.tabContent}>
-              <Text style={styles.subSectionTitle}>Slip Triggers Summary</Text>
-              {reset.slips.length === 0 ? (
-                <Text style={styles.emptyNote}>No triggers observed yet.</Text>
-              ) : (
-                <View style={styles.historyList}>
-                  {reset.slips.map((slip) => (
-                    <View key={slip.id} style={styles.triggerBreakdownCard}>
-                      <View style={styles.triggerCardTop}>
-                        <Text style={styles.triggerBadge}>{slip.trigger}</Text>
-                        <Text style={styles.triggerDate}>{slip.date}</Text>
-                      </View>
+                {reset.slips.map((slip) => (
+                  <View key={slip.id} style={styles.historyItem}>
+                    <View style={styles.slipDot} />
+                    <View style={styles.historyItemContent}>
+                      <Text style={styles.historyItemTitle}>Trigger: {slip.trigger}</Text>
+                      <Text style={styles.historyItemDate}>{slip.date}</Text>
                       {Boolean(slip.note) && (
-                        <Text style={styles.triggerNoteText}>{slip.note}</Text>
+                        <Text style={styles.historyItemNote}>"{slip.note}"</Text>
                       )}
                     </View>
-                  ))}
-                </View>
-              )}
-            </View>
-          )}
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
+        )}
 
-          {activeTab === 'edit' && (
-            <View style={styles.tabContent}>
-              <Text style={styles.fieldLabel}>GOAL BEHAVIOR</Text>
-              <TextInput
-                style={styles.inputField}
-                value={editBehavior}
-                onChangeText={setEditBehavior}
-                placeholder="Behavior..."
-                placeholderTextColor={Palette.obsidianTextSubtle}
-              />
+        {activeTab === 'triggers' && (
+          <View style={styles.tabContent}>
+            <Text style={styles.subSectionTitle}>Slip Triggers Summary</Text>
+            {reset.slips.length === 0 ? (
+              <Text style={styles.emptyNote}>No triggers observed yet.</Text>
+            ) : (
+              <View style={styles.historyList}>
+                {reset.slips.map((slip) => (
+                  <View key={slip.id} style={styles.triggerBreakdownCard}>
+                    <View style={styles.triggerCardTop}>
+                      <Text style={styles.triggerBadge}>{slip.trigger}</Text>
+                      <Text style={styles.triggerDate}>{slip.date}</Text>
+                    </View>
+                    {Boolean(slip.note) && (
+                      <Text style={styles.triggerNoteText}>{slip.note}</Text>
+                    )}
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
+        )}
 
-              <Text style={styles.fieldLabel}>TARGET DURATION (DAYS)</Text>
-              <TextInput
-                style={styles.inputField}
-                value={editTargetDays}
-                onChangeText={setEditTargetDays}
-                keyboardType="numeric"
-                placeholder="30"
-                placeholderTextColor={Palette.obsidianTextSubtle}
-              />
+        {activeTab === 'edit' && (
+          <View style={styles.tabContent}>
+            <Text style={styles.fieldLabel}>GOAL BEHAVIOR</Text>
+            <TextInput
+              style={styles.inputField}
+              value={editBehavior}
+              onChangeText={setEditBehavior}
+              placeholder="Behavior..."
+              placeholderTextColor={Palette.obsidianTextSubtle}
+            />
 
-              <Text style={styles.fieldLabel}>WHY I STARTED</Text>
-              <TextInput
-                style={[styles.inputField, { minHeight: 80, textAlignVertical: 'top' }]}
-                value={editWhy}
-                onChangeText={setEditWhy}
-                multiline
-                placeholder="Reason..."
-                placeholderTextColor={Palette.obsidianTextSubtle}
-              />
+            <Text style={styles.fieldLabel}>TARGET DURATION (DAYS)</Text>
+            <TextInput
+              style={styles.inputField}
+              value={editTargetDays}
+              onChangeText={setEditTargetDays}
+              keyboardType="numeric"
+              placeholder="30"
+              placeholderTextColor={Palette.obsidianTextSubtle}
+            />
 
-              <Pressable
-                style={styles.saveChangesBtn}
-                onPress={handleSaveEdit}
-                accessibilityLabel="Save Changes"
-              >
-                <Text style={styles.saveChangesBtnText}>
-                  {savedSuccess ? 'Changes Saved' : 'Save Changes'}
-                </Text>
-              </Pressable>
-            </View>
-          )}
+            <Text style={styles.fieldLabel}>WHY I STARTED</Text>
+            <TextInput
+              style={[styles.inputField, { minHeight: 80, textAlignVertical: 'top' }]}
+              value={editWhy}
+              onChangeText={setEditWhy}
+              multiline
+              placeholder="Reason..."
+              placeholderTextColor={Palette.obsidianTextSubtle}
+            />
 
-          <Pressable
-            style={styles.endGoalBtn}
-            onPress={handleEndGoalPress}
-            accessibilityLabel="End Goal"
-          >
-            <Trash2 size={16} color={Palette.destructiveText} />
-            <Text style={styles.endGoalText}>End Goal</Text>
-          </Pressable>
-        </ScrollView>
-      </View>
-    </Modal>
+            <Pressable
+              style={styles.saveChangesBtn}
+              onPress={handleSaveEdit}
+              accessibilityLabel="Save Changes"
+            >
+              <Text style={styles.saveChangesBtnText}>
+                {savedSuccess ? 'Changes Saved' : 'Save Changes'}
+              </Text>
+            </Pressable>
+          </View>
+        )}
+
+        <Pressable
+          style={styles.endGoalBtn}
+          onPress={handleEndGoalPress}
+          accessibilityLabel="End Goal"
+        >
+          <Trash2 size={16} color={Palette.destructiveText} />
+          <Text style={styles.endGoalText}>End Goal</Text>
+        </Pressable>
+      </ScrollView>
+    </PullableBottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: Palette.obsidianBg
-  },
-  navBar: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'flex-start'
-  },
-  navTitle: {
-    ...font('serif', '500'),
-    fontSize: 16,
-    color: Palette.obsidianText
-  },
-  navPlaceholder: {
-    width: 40
-  },
   scrollArea: {
-    flex: 1
+    maxHeight: 620
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 40
+    paddingTop: 4,
+    paddingBottom: 24
+  },
+  sheetTitle: {
+    ...font('serif', '500'),
+    fontSize: 16,
+    color: Palette.obsidianTextMuted,
+    marginBottom: 8
   },
   headerInfo: {
-    marginBottom: 18
+    marginBottom: 16
   },
   goalTitle: {
     ...font('serif', '500'),
-    fontSize: 23,
+    fontSize: 22,
     color: Palette.obsidianText
   },
   goalSubtitle: {
     ...font('sans', '400'),
     fontSize: 13,
     color: Palette.obsidianTextMuted,
-    marginTop: 4
+    marginTop: 3
   },
   statsRow: {
     flexDirection: 'row',
     gap: 8,
-    marginBottom: 20
+    marginBottom: 18
   },
   statCard: {
     flex: 1,
@@ -447,35 +411,34 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
-    paddingVertical: 14,
+    paddingVertical: 12,
     paddingHorizontal: 10,
     alignItems: 'center'
   },
   statNumber: {
     ...font('serif', '600'),
-    fontSize: 18,
-    color: Palette.obsidianText,
-    marginBottom: 4
+    fontSize: 16,
+    color: Palette.obsidianText
   },
   statLabel: {
     ...font('sans', '400'),
     fontSize: 11,
     color: Palette.obsidianTextMuted,
-    textAlign: 'center'
+    marginTop: 3
   },
   calendarCard: {
     backgroundColor: Palette.obsidianSurface,
-    borderRadius: 18,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: 16,
-    marginBottom: 24
+    padding: 14,
+    marginBottom: 18
   },
   calendarHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16
+    marginBottom: 12
   },
   calendarMonthTitle: {
     ...font('serif', '500'),
@@ -484,91 +447,94 @@ const styles = StyleSheet.create({
   },
   weekdaysRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 10
+    justifyContent: 'space-around',
+    marginBottom: 8
   },
   weekdayText: {
-    ...font('sans', '500'),
+    ...font('sans', '400'),
     fontSize: 11,
     color: Palette.obsidianTextSubtle,
-    width: 34,
+    width: 32,
     textAlign: 'center'
   },
   calendarGrid: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between'
+    flexWrap: 'wrap'
   },
   calendarCell: {
-    width: '14.28%',
-    height: 38,
+    width: `${100 / 7}%`,
+    height: 32,
     justifyContent: 'center',
-    alignItems: 'center'
+    alignItems: 'center',
+    marginVertical: 2
   },
   dayCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center'
   },
   dayCircleClean: {
-    backgroundColor: Palette.warmApricot
+    backgroundColor: 'rgba(212, 163, 115, 0.18)',
+    borderWidth: 1,
+    borderColor: Palette.warmApricot
   },
   dayCircleSlip: {
-    borderWidth: 1.5,
-    borderColor: Palette.destructiveText,
-    backgroundColor: 'rgba(224, 109, 94, 0.12)'
+    backgroundColor: 'rgba(235, 138, 90, 0.18)',
+    borderWidth: 1,
+    borderColor: '#EB8A5A'
   },
   dayCircleToday: {
-    borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.3)'
+    borderWidth: 1,
+    borderColor: Palette.obsidianBorder
   },
   dayNumberText: {
     ...font('sans', '400'),
     fontSize: 12,
-    color: Palette.obsidianText
+    color: Palette.obsidianTextMuted
   },
   dayNumberTextClean: {
-    ...font('sans', '600'),
-    color: Palette.obsidianBg
+    color: Palette.warmApricot,
+    fontWeight: '600'
   },
   dayNumberTextSlip: {
-    color: Palette.destructiveText
+    color: '#EB8A5A',
+    fontWeight: '600'
   },
   tabsRow: {
     flexDirection: 'row',
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
-    marginBottom: 18
+    backgroundColor: Palette.obsidianSurface,
+    borderRadius: 12,
+    padding: 3,
+    marginBottom: 16
   },
   tabButton: {
-    paddingVertical: 10,
-    marginRight: 24,
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent'
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 10,
+    alignItems: 'center'
   },
   tabButtonActive: {
-    borderBottomColor: Palette.warmApricot
+    backgroundColor: 'rgba(255, 255, 255, 0.08)'
   },
   tabButtonText: {
     ...font('sans', '400'),
-    fontSize: 13.5,
+    fontSize: 13,
     color: Palette.obsidianTextMuted
   },
   tabButtonTextActive: {
-    ...font('sans', '500'),
-    color: Palette.obsidianText
+    color: Palette.obsidianText,
+    fontWeight: '600'
   },
   tabContent: {
-    marginBottom: 24
+    marginBottom: 16
   },
   subSectionTitle: {
-    ...font('sans', '500'),
-    fontSize: 12,
-    color: Palette.obsidianTextMuted,
-    letterSpacing: 0.5,
-    marginBottom: 10
+    ...font('serif', '500'),
+    fontSize: 15,
+    color: Palette.obsidianText,
+    marginBottom: 12
   },
   historyList: {
     gap: 8
@@ -578,8 +544,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: Palette.obsidianSurface,
     borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
     padding: 12,
     gap: 12
   },
@@ -587,7 +551,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: Palette.obsidianSurfaceSubtle,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
     justifyContent: 'center',
     alignItems: 'center'
   },
@@ -598,13 +562,13 @@ const styles = StyleSheet.create({
     flex: 1
   },
   historyItemTitle: {
-    ...font('serif', '500'),
-    fontSize: 13.5,
+    ...font('sans', '500'),
+    fontSize: 13,
     color: Palette.obsidianText
   },
   historyItemDate: {
     ...font('sans', '400'),
-    fontSize: 11.5,
+    fontSize: 11,
     color: Palette.obsidianTextMuted,
     marginTop: 2
   },
@@ -612,27 +576,28 @@ const styles = StyleSheet.create({
     ...font('sans', '400'),
     fontSize: 12,
     color: Palette.obsidianTextSubtle,
-    marginTop: 3,
-    fontStyle: 'italic'
+    fontStyle: 'italic',
+    marginTop: 4
   },
   slipDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: Palette.destructiveText
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#EB8A5A'
   },
   emptyNote: {
     ...font('sans', '400'),
     fontSize: 13,
     color: Palette.obsidianTextSubtle,
-    fontStyle: 'italic'
+    fontStyle: 'italic',
+    paddingVertical: 8
   },
   triggerBreakdownCard: {
     backgroundColor: Palette.obsidianSurface,
     borderRadius: 12,
+    padding: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
-    padding: 12
+    borderColor: 'rgba(255, 255, 255, 0.05)'
   },
   triggerCardTop: {
     flexDirection: 'row',
@@ -640,28 +605,29 @@ const styles = StyleSheet.create({
     alignItems: 'center'
   },
   triggerBadge: {
-    ...font('sans', '500'),
+    ...font('sans', '600'),
     fontSize: 12.5,
     color: Palette.warmApricot
   },
   triggerDate: {
     ...font('sans', '400'),
-    fontSize: 11.5,
-    color: Palette.obsidianTextSubtle
+    fontSize: 11,
+    color: Palette.obsidianTextMuted
   },
   triggerNoteText: {
     ...font('sans', '400'),
-    fontSize: 12,
+    fontSize: 12.5,
     color: Palette.obsidianTextMuted,
+    fontStyle: 'italic',
     marginTop: 6
   },
   fieldLabel: {
-    ...font('sans', '500'),
+    ...font('sans', '600'),
     fontSize: 11,
-    color: Palette.obsidianTextMuted,
+    color: Palette.obsidianTextSubtle,
     letterSpacing: 0.5,
-    marginBottom: 8,
-    marginTop: 12
+    marginBottom: 6,
+    marginTop: 8
   },
   inputField: {
     ...font('sans', '400'),
@@ -670,35 +636,39 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.08)',
     borderRadius: 12,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 10,
     fontSize: 14,
-    color: Palette.obsidianText
+    color: Palette.obsidianText,
+    marginBottom: 8
   },
   saveChangesBtn: {
     height: 46,
     borderRadius: 23,
-    backgroundColor: Palette.obsidianText,
+    backgroundColor: Palette.ctaBg,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 18
+    marginTop: 12
   },
   saveChangesBtnText: {
     ...font('sans', '600'),
     fontSize: 14,
-    color: Palette.obsidianBg
+    color: Palette.ctaText
   },
   endGoalBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
     gap: 8,
-    marginTop: 8
+    paddingVertical: 14,
+    marginTop: 12,
+    borderRadius: 14,
+    backgroundColor: 'rgba(239, 68, 68, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.2)'
   },
   endGoalText: {
-    ...font('sans', '500'),
+    ...font('sans', '600'),
     fontSize: 14,
     color: Palette.destructiveText
   }
 });
-

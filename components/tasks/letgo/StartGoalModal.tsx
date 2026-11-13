@@ -5,16 +5,12 @@ import {
   Text,
   TextInput,
   Pressable,
-  Modal,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform
+  ScrollView
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronLeft } from 'lucide-react-native';
 
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
+import { PullableBottomSheet } from '@/components/PullableBottomSheet';
 
 interface StartGoalModalProps {
   visible: boolean;
@@ -22,195 +18,199 @@ interface StartGoalModalProps {
   onStart: (behavior: string, targetDays: number, whyIStarted: string) => void;
 }
 
+const SUGGESTIONS = [
+  'Doomscrolling',
+  'Overthinking',
+  'Procrastination',
+  'Late Night Snacking',
+  'Negative Self-Talk',
+  'Compulsive Checking'
+];
+
 export function StartGoalModal({ visible, onClose, onStart }: StartGoalModalProps) {
-  const insets = useSafeAreaInsets();
   const [behavior, setBehavior] = useState('');
   const [selectedDuration, setSelectedDuration] = useState<number | 'custom'>(30);
   const [customDays, setCustomDays] = useState('60');
   const [whyIStarted, setWhyIStarted] = useState('');
 
+  const parsedCustomDays = parseInt(customDays, 10);
+  const isCustomValid =
+    selectedDuration !== 'custom' ||
+    (!isNaN(parsedCustomDays) && parsedCustomDays >= 1 && parsedCustomDays <= 365);
+
   const targetDaysNumber =
     selectedDuration === 'custom'
-      ? Math.max(1, parseInt(customDays, 10) || 30)
+      ? (isCustomValid ? parsedCustomDays : 0)
       : selectedDuration;
 
+  const canSubmit = behavior.trim().length > 0 && isCustomValid;
+
   const handleStart = () => {
-    if (!behavior.trim()) return;
+    if (!canSubmit) return;
     onStart(behavior.trim(), targetDaysNumber, whyIStarted.trim());
     setBehavior('');
     setWhyIStarted('');
     setSelectedDuration(30);
+    setCustomDays('60');
     onClose();
   };
 
   return (
-    <Modal
+    <PullableBottomSheet
       visible={visible}
-      animationType="slide"
-      transparent={false}
-      onRequestClose={onClose}
+      onClose={onClose}
+      avoidKeyboard
     >
-      <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <View style={styles.navBar}>
-          <Pressable
-            style={styles.backButton}
-            onPress={onClose}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            accessibilityLabel="Back"
-          >
-            <ChevronLeft size={22} color={Palette.obsidianText} />
-          </Pressable>
-          <Text style={styles.navTitle}>Start a Goal</Text>
-          <View style={styles.navPlaceholder} />
+      <ScrollView
+        style={styles.scrollArea}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={styles.sheetTitle}>Start a Goal</Text>
+        <Text style={styles.mainHeading}>What do you want to let go of?</Text>
+
+        <TextInput
+          style={styles.inputBox}
+          placeholder="e.g. Doomscrolling, overthinking..."
+          placeholderTextColor={Palette.obsidianTextSubtle}
+          value={behavior}
+          onChangeText={setBehavior}
+        />
+
+        <View style={styles.suggestionsWrapper}>
+          <View style={styles.suggestionsRow}>
+            {SUGGESTIONS.map((item) => {
+              const isSelected = behavior === item;
+              return (
+                <Pressable
+                  key={item}
+                  style={[
+                    styles.suggestionChip,
+                    isSelected && styles.suggestionChipActive
+                  ]}
+                  onPress={() => setBehavior(isSelected ? '' : item)}
+                >
+                  <Text
+                    style={[
+                      styles.suggestionChipText,
+                      isSelected && styles.suggestionChipTextActive
+                    ]}
+                  >
+                    {item}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
 
-        <KeyboardAvoidingView
-          style={styles.keyboardContainer}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <ScrollView
-            style={styles.scrollArea}
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            <Text style={styles.mainHeading}>What do you want to let go of?</Text>
-
-            <TextInput
-              style={styles.inputBox}
-              placeholder="e.g. Doomscrolling, overthinking..."
-              placeholderTextColor={Palette.obsidianTextSubtle}
-              value={behavior}
-              onChangeText={setBehavior}
-              autoFocus
-            />
-
-            <Text style={styles.sectionLabel}>How long is your target?</Text>
-            <View style={styles.durationPillsRow}>
-              {([7, 14, 30] as const).map((days) => {
-                const isSelected = selectedDuration === days;
-                return (
-                  <Pressable
-                    key={days}
-                    style={[styles.durationPill, isSelected && styles.durationPillActive]}
-                    onPress={() => setSelectedDuration(days)}
-                  >
-                    <Text style={[styles.durationPillNumber, isSelected && styles.durationPillNumberActive]}>
-                      {days}
-                    </Text>
-                    <Text style={[styles.durationPillUnit, isSelected && styles.durationPillUnitActive]}>
-                      days
-                    </Text>
-                  </Pressable>
-                );
-              })}
-
+        <Text style={styles.sectionLabel}>How long is your target?</Text>
+        <View style={styles.durationPillsRow}>
+          {([7, 14, 30] as const).map((days) => {
+            const isSelected = selectedDuration === days;
+            return (
               <Pressable
-                style={[
-                  styles.durationPill,
-                  selectedDuration === 'custom' && styles.durationPillActive
-                ]}
-                onPress={() => setSelectedDuration('custom')}
+                key={days}
+                style={[styles.durationPill, isSelected && styles.durationPillActive]}
+                onPress={() => setSelectedDuration(days)}
               >
-                <Text
-                  style={[
-                    styles.durationPillNumber,
-                    { fontSize: 13, marginTop: 4 },
-                    selectedDuration === 'custom' && styles.durationPillNumberActive
-                  ]}
-                >
-                  Custom
+                <Text style={[styles.durationPillNumber, isSelected && styles.durationPillNumberActive]}>
+                  {days}
+                </Text>
+                <Text style={[styles.durationPillUnit, isSelected && styles.durationPillUnitActive]}>
+                  days
                 </Text>
               </Pressable>
-            </View>
+            );
+          })}
 
-            {selectedDuration === 'custom' && (
-              <View style={styles.customDaysWrapper}>
-                <Text style={styles.customDaysLabel}>Number of days:</Text>
-                <TextInput
-                  style={styles.customDaysInput}
-                  keyboardType="numeric"
-                  value={customDays}
-                  onChangeText={setCustomDays}
-                  placeholder="30"
-                  placeholderTextColor={Palette.obsidianTextSubtle}
-                />
-              </View>
-            )}
-
-            <Text style={styles.sectionLabel}>Why are you doing this?</Text>
-            <TextInput
-              style={styles.multilineInput}
-              placeholder="Your reason..."
-              placeholderTextColor={Palette.obsidianTextSubtle}
-              value={whyIStarted}
-              onChangeText={setWhyIStarted}
-              multiline
-            />
-          </ScrollView>
-
-          <View style={styles.footerAction}>
-            <Pressable
+          <Pressable
+            style={[
+              styles.durationPill,
+              selectedDuration === 'custom' && styles.durationPillActive
+            ]}
+            onPress={() => setSelectedDuration('custom')}
+          >
+            <Text
               style={[
-                styles.primaryCtaBtn,
-                !behavior.trim() && styles.primaryCtaBtnDisabled
+                styles.durationPillNumber,
+                { fontSize: 13, marginTop: 4 },
+                selectedDuration === 'custom' && styles.durationPillNumberActive
               ]}
-              onPress={handleStart}
-              disabled={!behavior.trim()}
-              accessibilityLabel="Start Goal"
             >
-              <Text style={styles.primaryCtaBtnText}>Start Goal →</Text>
-            </Pressable>
+              Custom
+            </Text>
+          </Pressable>
+        </View>
+
+        {selectedDuration === 'custom' && (
+          <View>
+            <View style={styles.customDaysWrapper}>
+              <Text style={styles.customDaysLabel}>Number of days:</Text>
+              <TextInput
+                style={styles.customDaysInput}
+                keyboardType="numeric"
+                value={customDays}
+                onChangeText={setCustomDays}
+                placeholder="30"
+                placeholderTextColor={Palette.obsidianTextSubtle}
+              />
+            </View>
+            {!isCustomValid && (
+              <Text style={styles.customDaysError}>
+                Please enter a number between 1 and 365 days.
+              </Text>
+            )}
           </View>
-        </KeyboardAvoidingView>
-      </View>
-    </Modal>
+        )}
+
+        <Text style={styles.sectionLabel}>Why are you doing this?</Text>
+        <TextInput
+          style={styles.multilineInput}
+          placeholder="Your reason..."
+          placeholderTextColor={Palette.obsidianTextSubtle}
+          value={whyIStarted}
+          onChangeText={setWhyIStarted}
+          multiline
+        />
+
+        <Pressable
+          style={[
+            styles.primaryCtaBtn,
+            !canSubmit && styles.primaryCtaBtnDisabled
+          ]}
+          onPress={handleStart}
+          disabled={!canSubmit}
+          accessibilityLabel="Start Goal"
+        >
+          <Text style={styles.primaryCtaBtnText}>Start Goal →</Text>
+        </Pressable>
+      </ScrollView>
+    </PullableBottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: Palette.obsidianBg
-  },
-  navBar: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'flex-start'
-  },
-  navTitle: {
-    ...font('serif', '500'),
-    fontSize: 16,
-    color: Palette.obsidianText
-  },
-  navPlaceholder: {
-    width: 40
-  },
-  keyboardContainer: {
-    flex: 1
-  },
   scrollArea: {
-    flex: 1
+    maxHeight: 560
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 32
+    paddingTop: 4,
+    paddingBottom: 16
+  },
+  sheetTitle: {
+    ...font('serif', '500'),
+    fontSize: 16,
+    color: Palette.obsidianTextMuted,
+    marginBottom: 12
   },
   mainHeading: {
     ...font('serif', '500'),
-    fontSize: 25,
+    fontSize: 22,
     color: Palette.obsidianText,
-    lineHeight: 33,
-    marginBottom: 20
+    lineHeight: 29,
+    marginBottom: 14
   },
   inputBox: {
     ...font('sans', '400'),
@@ -219,17 +219,47 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.08)',
     borderRadius: 14,
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 12,
     fontSize: 15,
     color: Palette.obsidianText,
     marginBottom: 10
+  },
+  suggestionsWrapper: {
+    marginBottom: 6
+  },
+  suggestionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingTop: 2
+  },
+  suggestionChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)'
+  },
+  suggestionChipActive: {
+    backgroundColor: 'rgba(212, 163, 115, 0.16)',
+    borderColor: Palette.warmApricot
+  },
+  suggestionChipText: {
+    ...font('sans', '400'),
+    fontSize: 12,
+    color: Palette.obsidianTextMuted
+  },
+  suggestionChipTextActive: {
+    ...font('sans', '600'),
+    color: Palette.warmApricot
   },
   sectionLabel: {
     ...font('sans', '500'),
     fontSize: 13,
     color: Palette.obsidianTextMuted,
-    marginTop: 24,
-    marginBottom: 12
+    marginTop: 18,
+    marginBottom: 10
   },
   durationPillsRow: {
     flexDirection: 'row',
@@ -238,14 +268,14 @@ const styles = StyleSheet.create({
   },
   durationPill: {
     flex: 1,
-    height: 64,
+    height: 58,
     backgroundColor: Palette.obsidianSurface,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: 6
+    paddingVertical: 4
   },
   durationPillActive: {
     borderColor: Palette.warmApricot,
@@ -253,7 +283,7 @@ const styles = StyleSheet.create({
   },
   durationPillNumber: {
     ...font('serif', '600'),
-    fontSize: 17,
+    fontSize: 16,
     color: Palette.obsidianText
   },
   durationPillNumberActive: {
@@ -270,7 +300,7 @@ const styles = StyleSheet.create({
   customDaysWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 14,
+    marginTop: 12,
     backgroundColor: Palette.obsidianSurface,
     borderRadius: 12,
     borderWidth: 1,
@@ -290,6 +320,12 @@ const styles = StyleSheet.create({
     color: Palette.obsidianText,
     minWidth: 60
   },
+  customDaysError: {
+    ...font('sans', '400'),
+    fontSize: 12,
+    color: '#E06D53',
+    marginTop: 6
+  },
   multilineInput: {
     ...font('sans', '400'),
     backgroundColor: Palette.obsidianSurface,
@@ -297,32 +333,27 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.08)',
     borderRadius: 14,
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 12,
     fontSize: 14,
     color: Palette.obsidianText,
-    minHeight: 110,
-    textAlignVertical: 'top'
-  },
-  footerAction: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 20,
-    backgroundColor: Palette.obsidianBg
+    minHeight: 80,
+    textAlignVertical: 'top',
+    marginBottom: 20
   },
   primaryCtaBtn: {
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: Palette.obsidianText,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: Palette.ctaBg,
     justifyContent: 'center',
-    alignItems: 'center'
+    alignItems: 'center',
+    marginTop: 4
   },
   primaryCtaBtnDisabled: {
-    opacity: 0.4
+    opacity: 0.35
   },
   primaryCtaBtnText: {
     ...font('sans', '600'),
     fontSize: 15,
-    color: Palette.obsidianBg
+    color: Palette.ctaText
   }
 });
-
