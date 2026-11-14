@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+<defs>
+ <radialGradient id="halo"><stop stop-color="#ffe7a1" stop-opacity=".75"/><stop offset=".35" stop-color="#f4c56e" stop-opacity=".24"/><stop offset="1" stop-color="#f4c56e" stop-opacity="0"/></radialGradient>
+ <linearGradient id="wing" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0c4" stop-opacity=".9"/><stop offset="1" stop-color="#d7a45f" stop-opacity=".35"/></linearGradient>
+</defs>
+<circle cx="80" cy="80" r="75" fill="url(#halo)"/>
+<g fill="url(#wing)" stroke="#f5d9a3" stroke-opacity=".8" stroke-width="2">
+ <ellipse cx="61" cy="65" rx="17" ry="30" transform="rotate(-35 61 65)"/>
+ <ellipse cx="98" cy="65" rx="17" ry="30" transform="rotate(35 98 65)"/>
+ <ellipse cx="65" cy="95" rx="13" ry="22" transform="rotate(35 65 95)"/>
+ <ellipse cx="95" cy="95" rx="13" ry="22" transform="rotate(-35 95 95)"/>
+</g>
+<ellipse cx="80" cy="82" rx="8" ry="19" fill="#6c4a28"/>
+<circle cx="80" cy="104" r="9" fill="#fff1a8"/>
+<circle cx="80" cy="104" r="5" fill="#fffbe0"/>
+</svg>
