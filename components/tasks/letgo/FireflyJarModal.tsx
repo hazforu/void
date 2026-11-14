@@ -8,7 +8,8 @@ import {
   Animated,
   Dimensions,
   Image,
-  AccessibilityInfo
+  AccessibilityInfo,
+  Easing
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, Sparkles, X } from 'lucide-react-native';
@@ -17,10 +18,11 @@ import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 import { FireflyMemory } from '@/constants/TasksStore';
 import {
-  FireflySvg,
+  FireflyWingsSvg,
+  FireflyBodySvg,
   FireflyGlowSvg,
-  GoldSparklesSvg,
-  GoldParticlesSvg,
+  GoldParticleSvg,
+  GoldSparkleSvg,
   JarAmbientHaloSvg
 } from './FireflyAssets';
 
@@ -42,90 +44,132 @@ const INNER_TOP = 112;
 const INNER_WIDTH = 172;
 const INNER_HEIGHT = 220;
 
+const CORK_WIDTH = 108;
+const CORK_HEIGHT = 36;
+const CORK_LEFT = 76;
+const CORK_TOP = 17;
+
+const NECK_OPENING_X = 86;
+const NECK_OPENING_Y = -76;
+
 const INSIDE_SLOTS = [
-  { x: 86, y: 110 },
-  { x: 52, y: 75 },
-  { x: 120, y: 145 },
-  { x: 122, y: 70 },
-  { x: 50, y: 150 },
-  { x: 86, y: 55 },
-  { x: 86, y: 165 },
-  { x: 54, y: 112 },
-  { x: 118, y: 108 }
+  { x: 86, y: 110, rx: 8, ry: 10, dur: 4200 },
+  { x: 52, y: 75, rx: 7, ry: 9, dur: 3800 },
+  { x: 120, y: 145, rx: 9, ry: 11, dur: 4600 },
+  { x: 122, y: 70, rx: 8, ry: 9, dur: 4100 },
+  { x: 50, y: 150, rx: 7, ry: 10, dur: 4400 },
+  { x: 86, y: 55, rx: 8, ry: 8, dur: 3700 },
+  { x: 86, y: 165, rx: 9, ry: 11, dur: 4800 },
+  { x: 54, y: 112, rx: 7, ry: 9, dur: 4000 },
+  { x: 118, y: 108, rx: 8, ry: 10, dur: 4300 }
 ];
 
 const OUTSIDE_SLOTS = [
-  { left: -14, top: 40, driftRange: 8, dur: 4600 },
-  { left: 248, top: 85, driftRange: 10, dur: 5200 },
-  { left: 8, top: 310, driftRange: 7, dur: 4300 }
+  { left: -14, top: 40, rx: 7, ry: 9, dur: 4600 },
+  { left: 248, top: 85, rx: 8, ry: 10, dur: 5200 },
+  { left: 8, top: 310, rx: 6, ry: 8, dur: 4300 }
+];
+
+const AMBIENT_PARTICLE_SLOTS = [
+  { left: -22, top: 65, size: 18, dur: 3400, driftRange: 4 },
+  { left: 252, top: 115, size: 22, dur: 4100, driftRange: 5 },
+  { left: 12, top: 215, size: 16, dur: 3100, driftRange: 3 },
+  { left: 240, top: 265, size: 20, dur: 3800, driftRange: 4 },
+  { left: -10, top: 328, size: 18, dur: 4500, driftRange: 5 }
+];
+
+const AMBIENT_SPARKLE_SLOTS = [
+  { left: 232, top: 48, size: 15, dur: 3600 },
+  { left: 22, top: 175, size: 13, dur: 4300 }
+];
+
+const NECK_PARTICLE_SLOTS = [
+  { x: 116, y: 22, dx: -14, dy: -24, size: 14 },
+  { x: 138, y: 18, dx: 16, dy: -28, size: 16 },
+  { x: 104, y: 32, dx: -22, dy: -18, size: 12 },
+  { x: 148, y: 30, dx: 24, dy: -20, size: 15 },
+  { x: 126, y: 14, dx: 4, dy: -34, size: 18 }
 ];
 
 function AmbientOutsideFirefly({ slotIndex }: { slotIndex: number }) {
   const slot = OUTSIDE_SLOTS[slotIndex % OUTSIDE_SLOTS.length];
-  const driftX = useRef(new Animated.Value(0)).current;
-  const driftY = useRef(new Animated.Value(0)).current;
+  const flight = useRef(new Animated.Value(0)).current;
   const pulse = useRef(new Animated.Value(0)).current;
+  const flutter = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    const animX = Animated.loop(
-      Animated.sequence([
-        Animated.timing(driftX, {
-          toValue: slot.driftRange,
-          duration: slot.dur,
-          useNativeDriver: true
-        }),
-        Animated.timing(driftX, {
-          toValue: -slot.driftRange,
-          duration: slot.dur,
-          useNativeDriver: true
-        })
-      ])
+    const flightAnim = Animated.loop(
+      Animated.timing(flight, {
+        toValue: 1,
+        duration: slot.dur,
+        easing: Easing.linear,
+        useNativeDriver: true
+      })
     );
 
-    const animY = Animated.loop(
-      Animated.sequence([
-        Animated.timing(driftY, {
-          toValue: -slot.driftRange * 0.9,
-          duration: slot.dur * 0.85,
-          useNativeDriver: true
-        }),
-        Animated.timing(driftY, {
-          toValue: slot.driftRange * 0.9,
-          duration: slot.dur * 0.85,
-          useNativeDriver: true
-        })
-      ])
-    );
-
-    const animPulse = Animated.loop(
+    const pulseAnim = Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, {
           toValue: 1,
           duration: 2400 + slotIndex * 400,
+          easing: Easing.inOut(Easing.sin),
           useNativeDriver: true
         }),
         Animated.timing(pulse, {
           toValue: 0,
           duration: 2400 + slotIndex * 400,
+          easing: Easing.inOut(Easing.sin),
           useNativeDriver: true
         })
       ])
     );
 
-    animX.start();
-    animY.start();
-    animPulse.start();
+    const flutterAnim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(flutter, {
+          toValue: 1,
+          duration: 200,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true
+        }),
+        Animated.timing(flutter, {
+          toValue: 0,
+          duration: 200,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true
+        })
+      ])
+    );
+
+    flightAnim.start();
+    pulseAnim.start();
+    flutterAnim.start();
 
     return () => {
-      animX.stop();
-      animY.stop();
-      animPulse.stop();
+      flightAnim.stop();
+      pulseAnim.stop();
+      flutterAnim.stop();
     };
   }, [slotIndex]);
+
+  const driftX = flight.interpolate({
+    inputRange: [0, 0.25, 0.5, 0.75, 1],
+    outputRange: [0, slot.rx, 0, -slot.rx, 0]
+  });
+
+  const driftY = flight.interpolate({
+    inputRange: [0, 0.25, 0.5, 0.75, 1],
+    outputRange: [-slot.ry, 0, slot.ry, 0, -slot.ry]
+  });
 
   const glowOpacity = pulse.interpolate({
     inputRange: [0, 1],
     outputRange: [0.45, 0.85]
+  });
+
+  const wingScale = flutter.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 0.72]
   });
 
   return (
@@ -143,7 +187,195 @@ function AmbientOutsideFirefly({ slotIndex }: { slotIndex: number }) {
       <Animated.View style={[styles.fireflyGlowWrap, { opacity: glowOpacity }]}>
         <FireflyGlowSvg size={38} idPrefix={`out_glow_${slotIndex}`} />
       </Animated.View>
-      <FireflySvg size={24} idPrefix={`out_ff_${slotIndex}`} />
+
+      <View style={styles.fireflyCompositeWrap}>
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            { transform: [{ scaleX: wingScale }] }
+          ]}
+        >
+          <FireflyWingsSvg size={24} idPrefix={`out_w_${slotIndex}`} />
+        </Animated.View>
+        <View style={StyleSheet.absoluteFill}>
+          <FireflyBodySvg size={24} idPrefix={`out_b_${slotIndex}`} />
+        </View>
+      </View>
+    </Animated.View>
+  );
+}
+
+function AmbientParticleItem({ slotIndex }: { slotIndex: number }) {
+  const slot = AMBIENT_PARTICLE_SLOTS[slotIndex % AMBIENT_PARTICLE_SLOTS.length];
+  const pulse = useRef(new Animated.Value(0)).current;
+  const drift = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const pulseAnim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: slot.dur,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true
+        }),
+        Animated.timing(pulse, {
+          toValue: 0,
+          duration: slot.dur,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true
+        })
+      ])
+    );
+
+    const driftAnim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(drift, {
+          toValue: slot.driftRange,
+          duration: slot.dur * 1.2,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true
+        }),
+        Animated.timing(drift, {
+          toValue: -slot.driftRange,
+          duration: slot.dur * 1.2,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true
+        })
+      ])
+    );
+
+    pulseAnim.start();
+    driftAnim.start();
+
+    return () => {
+      pulseAnim.stop();
+      driftAnim.stop();
+    };
+  }, [slotIndex]);
+
+  const opacity = pulse.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.35, 0.85]
+  });
+
+  const scale = pulse.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.92, 1.1]
+  });
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.ambientParticlePos,
+        {
+          left: slot.left,
+          top: slot.top,
+          opacity,
+          transform: [{ translateY: drift }, { scale }]
+        }
+      ]}
+    >
+      <GoldParticleSvg size={slot.size} idPrefix={`pt_${slotIndex}`} />
+    </Animated.View>
+  );
+}
+
+function AmbientSparkleItem({ slotIndex }: { slotIndex: number }) {
+  const slot = AMBIENT_SPARKLE_SLOTS[slotIndex % AMBIENT_SPARKLE_SLOTS.length];
+  const pulse = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const anim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: slot.dur,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true
+        }),
+        Animated.timing(pulse, {
+          toValue: 0,
+          duration: slot.dur,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true
+        })
+      ])
+    );
+    anim.start();
+    return () => anim.stop();
+  }, [slotIndex]);
+
+  const opacity = pulse.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.2, 0.72]
+  });
+
+  const scale = pulse.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.85, 1.05]
+  });
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.ambientSparklePos,
+        {
+          left: slot.left,
+          top: slot.top,
+          opacity,
+          transform: [{ scale }]
+        }
+      ]}
+    >
+      <GoldSparkleSvg size={slot.size} idPrefix={`spk_${slotIndex}`} />
+    </Animated.View>
+  );
+}
+
+function NeckReleaseParticleItem({
+  slot,
+  progress
+}: {
+  slot: typeof NECK_PARTICLE_SLOTS[0];
+  progress: Animated.Value;
+}) {
+  const translateX = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, slot.dx]
+  });
+
+  const translateY = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, slot.dy]
+  });
+
+  const opacity = progress.interpolate({
+    inputRange: [0, 0.25, 0.7, 1],
+    outputRange: [0, 0.85, 0.6, 0]
+  });
+
+  const scale = progress.interpolate({
+    inputRange: [0, 0.35, 1],
+    outputRange: [0.6, 1.15, 0.8]
+  });
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.neckParticleItem,
+        {
+          left: slot.x - slot.size / 2,
+          top: slot.y - slot.size / 2,
+          opacity,
+          transform: [{ translateX }, { translateY }, { scale }]
+        }
+      ]}
+    >
+      <GoldParticleSvg size={slot.size} idPrefix={`np_${slot.x}`} />
     </Animated.View>
   );
 }
@@ -153,104 +385,98 @@ function CollectedFireflyItem({
   index,
   isSelected,
   onSelect,
-  releaseY,
-  releaseOpacity,
+  releaseAnim,
+  isReleasing,
   isReducedMotion
 }: {
   firefly: FireflyMemory;
   index: number;
   isSelected: boolean;
   onSelect: (firefly: FireflyMemory) => void;
-  releaseY: Animated.Value;
-  releaseOpacity: Animated.Value;
+  releaseAnim: Animated.Value;
+  isReleasing: boolean;
   isReducedMotion: boolean;
 }) {
   const slot = INSIDE_SLOTS[index % INSIDE_SLOTS.length];
-  const driftX = useRef(new Animated.Value(0)).current;
-  const driftY = useRef(new Animated.Value(0)).current;
+  const flight = useRef(new Animated.Value(0)).current;
   const pulse = useRef(new Animated.Value(0)).current;
   const flutter = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    if (isReducedMotion) return;
+    if (isReducedMotion || isReleasing) return;
 
-    const durX = 3400 + ((index * 680) % 2000);
-    const durY = 3100 + ((index * 890) % 2200);
+    const durFlight = slot.dur + ((index * 260) % 800);
     const durPulse = 1900 + ((index * 520) % 1300);
-    const durFlutter = 220 + ((index * 24) % 60);
+    const durFlutter = 190 + ((index * 18) % 50);
 
-    const animX = Animated.loop(
-      Animated.sequence([
-        Animated.timing(driftX, {
-          toValue: 9,
-          duration: durX,
-          useNativeDriver: true
-        }),
-        Animated.timing(driftX, {
-          toValue: -9,
-          duration: durX,
-          useNativeDriver: true
-        })
-      ])
+    const flightAnim = Animated.loop(
+      Animated.timing(flight, {
+        toValue: 1,
+        duration: durFlight,
+        easing: Easing.linear,
+        useNativeDriver: true
+      })
     );
 
-    const animY = Animated.loop(
-      Animated.sequence([
-        Animated.timing(driftY, {
-          toValue: -11,
-          duration: durY,
-          useNativeDriver: true
-        }),
-        Animated.timing(driftY, {
-          toValue: 11,
-          duration: durY,
-          useNativeDriver: true
-        })
-      ])
-    );
-
-    const animPulse = Animated.loop(
+    const pulseAnim = Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, {
           toValue: 1,
           duration: durPulse,
+          easing: Easing.inOut(Easing.sin),
           useNativeDriver: true
         }),
         Animated.timing(pulse, {
           toValue: 0,
           duration: durPulse,
+          easing: Easing.inOut(Easing.sin),
           useNativeDriver: true
         })
       ])
     );
 
-    const animFlutter = Animated.loop(
+    const flutterAnim = Animated.loop(
       Animated.sequence([
         Animated.timing(flutter, {
           toValue: 1,
           duration: durFlutter,
+          easing: Easing.inOut(Easing.sin),
           useNativeDriver: true
         }),
         Animated.timing(flutter, {
           toValue: 0,
           duration: durFlutter,
+          easing: Easing.inOut(Easing.sin),
           useNativeDriver: true
         })
       ])
     );
 
-    animX.start();
-    animY.start();
-    animPulse.start();
-    animFlutter.start();
+    flightAnim.start();
+    pulseAnim.start();
+    flutterAnim.start();
 
     return () => {
-      animX.stop();
-      animY.stop();
-      animPulse.stop();
-      animFlutter.stop();
+      flightAnim.stop();
+      pulseAnim.stop();
+      flutterAnim.stop();
     };
-  }, [index, isReducedMotion]);
+  }, [index, isReducedMotion, isReleasing]);
+
+  const driftX = flight.interpolate({
+    inputRange: [0, 0.25, 0.5, 0.75, 1],
+    outputRange: [0, slot.rx, 0, -slot.rx, 0]
+  });
+
+  const driftY = flight.interpolate({
+    inputRange: [0, 0.25, 0.5, 0.75, 1],
+    outputRange: [-slot.ry, 0, slot.ry, 0, -slot.ry]
+  });
+
+  const wingFlapScale = flutter.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 0.68]
+  });
 
   const glowScale = pulse.interpolate({
     inputRange: [0, 1],
@@ -262,12 +488,40 @@ function CollectedFireflyItem({
     outputRange: [0.55, 0.95]
   });
 
-  const wingRotate = flutter.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['-5deg', '5deg']
+  const baseScale = 0.94 + ((index * 7) % 15) * 0.01;
+
+  const spreadOffset = -60 + ((index * 37) % 120);
+  const destX = NECK_OPENING_X + spreadOffset * 1.5;
+  const destY = NECK_OPENING_Y - 180 - ((index * 32) % 90);
+
+  const releaseFlightX = releaseAnim.interpolate({
+    inputRange: [0, 0.38, 1],
+    outputRange: [0, NECK_OPENING_X - slot.x, destX - slot.x]
   });
 
-  const baseScale = 0.94 + ((index * 7) % 15) * 0.01;
+  const releaseFlightY = releaseAnim.interpolate({
+    inputRange: [0, 0.38, 1],
+    outputRange: [0, NECK_OPENING_Y - slot.y, destY - slot.y]
+  });
+
+  const releaseScale = releaseAnim.interpolate({
+    inputRange: [0, 0.38, 0.7, 1],
+    outputRange: [baseScale, 1.15, 0.9, 0.62]
+  });
+
+  const releaseOpacity = releaseAnim.interpolate({
+    inputRange: [0, 0.38, 0.75, 1],
+    outputRange: [1, 1, 0.75, 0]
+  });
+
+  const releaseRotate = releaseAnim.interpolate({
+    inputRange: [0, 0.38, 1],
+    outputRange: [
+      '0deg',
+      spreadOffset >= 0 ? '12deg' : '-12deg',
+      spreadOffset >= 0 ? '22deg' : '-22deg'
+    ]
+  });
 
   return (
     <Animated.View
@@ -277,40 +531,53 @@ function CollectedFireflyItem({
           left: slot.x - 17,
           top: slot.y - 17,
           transform: [
-            { translateX: driftX },
-            { translateY: Animated.add(driftY, releaseY) },
-            { scale: baseScale }
+            { translateX: isReleasing ? releaseFlightX : driftX },
+            { translateY: isReleasing ? releaseFlightY : driftY },
+            { scale: isReleasing ? releaseScale : baseScale },
+            { rotate: isReleasing ? releaseRotate : '0deg' }
           ],
-          opacity: releaseOpacity
+          opacity: isReleasing ? releaseOpacity : 1
         }
       ]}
+      pointerEvents={isReleasing ? 'none' : 'auto'}
     >
       <Pressable
         onPress={() => onSelect(firefly)}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
         style={[
           styles.fireflyTouchWrap,
           isSelected && styles.fireflyTouchWrapSelected
         ]}
         accessibilityLabel={firefly.title}
         accessibilityRole="button"
+        disabled={isReleasing}
       >
         <Animated.View
           style={[
             styles.fireflyGlowWrap,
             {
               transform: [{ scale: glowScale }],
-              opacity: glowOpacity
+              opacity: isSelected ? 1 : glowOpacity
             }
           ]}
           pointerEvents="none"
         >
-          <FireflyGlowSvg size={44} idPrefix={`in_glow_${index}`} />
+          <FireflyGlowSvg size={40} idPrefix={`in_glow_${index}`} />
         </Animated.View>
 
-        <Animated.View style={{ transform: [{ rotate: wingRotate }] }}>
-          <FireflySvg size={28} idPrefix={`in_ff_${index}`} />
-        </Animated.View>
+        <View style={styles.fireflyCompositeWrap}>
+          <Animated.View
+            style={[
+              StyleSheet.absoluteFill,
+              { transform: [{ scaleX: wingFlapScale }] }
+            ]}
+          >
+            <FireflyWingsSvg size={28} idPrefix={`in_w_${index}`} />
+          </Animated.View>
+          <View style={StyleSheet.absoluteFill}>
+            <FireflyBodySvg size={28} idPrefix={`in_b_${index}`} />
+          </View>
+        </View>
       </Pressable>
     </Animated.View>
   );
@@ -329,11 +596,23 @@ export function FireflyJarModal({
   const [releasedMessage, setReleasedMessage] = useState(false);
   const [isReducedMotion, setIsReducedMotion] = useState(false);
 
-  const releaseY = useRef(new Animated.Value(0)).current;
-  const releaseOpacity = useRef(new Animated.Value(1)).current;
   const jarShake = useRef(new Animated.Value(0)).current;
   const jarBloom = useRef(new Animated.Value(0)).current;
-  const decorPulse = useRef(new Animated.Value(0)).current;
+  const corkLiftY = useRef(new Animated.Value(0)).current;
+  const corkDriftX = useRef(new Animated.Value(0)).current;
+  const corkRotate = useRef(new Animated.Value(0)).current;
+  const corkOpacity = useRef(new Animated.Value(1)).current;
+  const neckGlow = useRef(new Animated.Value(0)).current;
+  const neckParticlesAnim = useRef(new Animated.Value(0)).current;
+
+  const fireflyReleaseAnims = useRef<Animated.Value[]>([]).current;
+
+  if (fireflyReleaseAnims.length !== fireflies.length) {
+    fireflyReleaseAnims.length = 0;
+    for (let i = 0; i < fireflies.length; i++) {
+      fireflyReleaseAnims.push(new Animated.Value(0));
+    }
+  }
 
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then(setIsReducedMotion);
@@ -346,42 +625,35 @@ export function FireflyJarModal({
     };
   }, []);
 
+  const resetAllAnimations = () => {
+    setSelectedFirefly(null);
+    setIsReleasing(false);
+    jarShake.setValue(0);
+    jarBloom.setValue(0);
+    corkLiftY.setValue(0);
+    corkDriftX.setValue(0);
+    corkRotate.setValue(0);
+    corkOpacity.setValue(1);
+    neckGlow.setValue(0);
+    neckParticlesAnim.setValue(0);
+    fireflyReleaseAnims.forEach((val) => val.setValue(0));
+  };
+
   useEffect(() => {
     if (!visible) {
-      setSelectedFirefly(null);
-      setIsReleasing(false);
+      resetAllAnimations();
       setReleasedMessage(false);
-      releaseY.setValue(0);
-      releaseOpacity.setValue(1);
-      jarShake.setValue(0);
-      jarBloom.setValue(0);
       return;
     }
-
-    const decorAnim = Animated.loop(
-      Animated.sequence([
-        Animated.timing(decorPulse, {
-          toValue: 1,
-          duration: 3200,
-          useNativeDriver: true
-        }),
-        Animated.timing(decorPulse, {
-          toValue: 0,
-          duration: 3200,
-          useNativeDriver: true
-        })
-      ])
-    );
-    decorAnim.start();
 
     if (newFireflyId) {
       Animated.sequence([
         Animated.parallel([
           Animated.sequence([
-            Animated.timing(jarShake, { toValue: -3, duration: 60, useNativeDriver: true }),
-            Animated.timing(jarShake, { toValue: 3, duration: 60, useNativeDriver: true }),
-            Animated.timing(jarShake, { toValue: -2, duration: 60, useNativeDriver: true }),
-            Animated.timing(jarShake, { toValue: 2, duration: 60, useNativeDriver: true }),
+            Animated.timing(jarShake, { toValue: -2.5, duration: 60, useNativeDriver: true }),
+            Animated.timing(jarShake, { toValue: 2.5, duration: 60, useNativeDriver: true }),
+            Animated.timing(jarShake, { toValue: -1.5, duration: 60, useNativeDriver: true }),
+            Animated.timing(jarShake, { toValue: 1.5, duration: 60, useNativeDriver: true }),
             Animated.timing(jarShake, { toValue: 0, duration: 60, useNativeDriver: true })
           ]),
           Animated.sequence([
@@ -391,46 +663,121 @@ export function FireflyJarModal({
         ])
       ]).start();
     }
-
-    return () => {
-      decorAnim.stop();
-    };
   }, [visible, newFireflyId]);
 
   const handleRelease = () => {
     if (fireflies.length === 0 || isReleasing) return;
     setIsReleasing(true);
+    setSelectedFirefly(null);
 
-    Animated.parallel([
-      Animated.timing(releaseY, {
-        toValue: -340,
-        duration: 1800,
+    if (isReducedMotion) {
+      onReleaseAll();
+      setIsReleasing(false);
+      setReleasedMessage(true);
+      return;
+    }
+
+    const shakeSequence = Animated.sequence([
+      Animated.timing(jarShake, { toValue: -2, duration: 70, useNativeDriver: true }),
+      Animated.timing(jarShake, { toValue: 2, duration: 70, useNativeDriver: true }),
+      Animated.timing(jarShake, { toValue: -1.5, duration: 70, useNativeDriver: true }),
+      Animated.timing(jarShake, { toValue: 1, duration: 70, useNativeDriver: true }),
+      Animated.timing(jarShake, { toValue: 0, duration: 70, useNativeDriver: true })
+    ]);
+
+    const corkLiftSequence = Animated.parallel([
+      Animated.timing(corkLiftY, {
+        toValue: -46,
+        duration: 720,
+        easing: Easing.out(Easing.back(1.15)),
         useNativeDriver: true
       }),
-      Animated.timing(releaseOpacity, {
-        toValue: 0,
+      Animated.timing(corkDriftX, {
+        toValue: -14,
+        duration: 720,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true
+      }),
+      Animated.timing(corkRotate, {
+        toValue: 1,
+        duration: 720,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true
+      }),
+      Animated.sequence([
+        Animated.timing(neckGlow, {
+          toValue: 1,
+          duration: 350,
+          useNativeDriver: true
+        }),
+        Animated.timing(neckGlow, {
+          toValue: 0.4,
+          duration: 1200,
+          useNativeDriver: true
+        }),
+        Animated.timing(neckGlow, {
+          toValue: 0,
+          duration: 600,
+          useNativeDriver: true
+        })
+      ]),
+      Animated.timing(neckParticlesAnim, {
+        toValue: 1,
         duration: 1800,
+        easing: Easing.out(Easing.quad),
         useNativeDriver: true
       })
+    ]);
+
+    const fireflyEscapes = fireflyReleaseAnims.map((val, idx) =>
+      Animated.sequence([
+        Animated.delay(200 + idx * 140),
+        Animated.timing(val, {
+          toValue: 1,
+          duration: 1600,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true
+        })
+      ])
+    );
+
+    const corkFadeSequence = Animated.sequence([
+      Animated.delay(1800),
+      Animated.timing(corkOpacity, {
+        toValue: 0,
+        duration: 600,
+        useNativeDriver: true
+      })
+    ]);
+
+    Animated.sequence([
+      shakeSequence,
+      Animated.parallel([
+        corkLiftSequence,
+        Animated.parallel(fireflyEscapes),
+        corkFadeSequence
+      ])
     ]).start(() => {
       onReleaseAll();
       setIsReleasing(false);
       setReleasedMessage(true);
-      setSelectedFirefly(null);
+      corkLiftY.setValue(0);
+      corkDriftX.setValue(0);
+      corkRotate.setValue(0);
+      corkOpacity.setValue(1);
+      neckGlow.setValue(0);
+      neckParticlesAnim.setValue(0);
+      fireflyReleaseAnims.forEach((val) => val.setValue(0));
     });
   };
 
+  const corkRotateStr = corkRotate.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '-16deg']
+  });
+  const corkTranslateX = Animated.add(corkDriftX, jarShake);
+
   const unreleasedCount = fireflies.filter((f) => !f.released).length;
-
-  const sparklesOpacity = decorPulse.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.35, 0.8]
-  });
-
-  const particlesOpacity = decorPulse.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.25, 0.7]
-  });
 
   return (
     <Modal
@@ -448,24 +795,23 @@ export function FireflyJarModal({
           />
         </View>
 
-        <View
-          style={[
-            styles.contentContainer,
-            { paddingTop: insets.top, paddingBottom: insets.bottom }
-          ]}
-        >
-          <View style={styles.navBar}>
+        <View style={[styles.contentContainer, { paddingTop: insets.top, paddingBottom: insets.bottom + 16 }]}>
+          <View style={styles.headerRow}>
             <Pressable
-              style={styles.backButton}
               onPress={onClose}
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              accessibilityLabel="Back"
+              style={styles.backButton}
+              accessibilityLabel="Back to Let Go"
             >
               <ChevronLeft size={22} color={Palette.obsidianText} />
             </Pressable>
-            <View style={styles.navTitleCenter}>
-              <Text style={styles.navTitle}>Firefly Jar</Text>
-              <Text style={styles.navSubtitle}>Memories of moments you chose peace.</Text>
+            <View style={styles.headerTitleWrap}>
+              <Text style={styles.headerTitle}>Milestone Fireflies</Text>
+              <Text style={styles.headerSubtitle}>
+                {fireflies.length > 0
+                  ? `${fireflies.length} ${fireflies.length === 1 ? 'memory' : 'memories'} collected`
+                  : 'A quiet vessel of light'}
+              </Text>
             </View>
             <View style={styles.navPlaceholder} />
           </View>
@@ -481,17 +827,13 @@ export function FireflyJarModal({
                 <AmbientOutsideFirefly slotIndex={1} />
                 <AmbientOutsideFirefly slotIndex={2} />
 
-                <Animated.View
-                  style={[styles.sparklesPos, { opacity: sparklesOpacity }]}
-                >
-                  <GoldSparklesSvg width={140} height={140} />
-                </Animated.View>
+                {AMBIENT_PARTICLE_SLOTS.map((_, idx) => (
+                  <AmbientParticleItem key={`amb_pt_${idx}`} slotIndex={idx} />
+                ))}
 
-                <Animated.View
-                  style={[styles.particlesPos, { opacity: particlesOpacity }]}
-                >
-                  <GoldParticlesSvg width={160} height={160} />
-                </Animated.View>
+                {AMBIENT_SPARKLE_SLOTS.map((_, idx) => (
+                  <AmbientSparkleItem key={`amb_spk_${idx}`} slotIndex={idx} />
+                ))}
               </View>
 
               <Animated.View
@@ -512,7 +854,13 @@ export function FireflyJarModal({
                 />
               </Animated.View>
 
-              <View style={styles.innerGlassArea} pointerEvents="box-none">
+              <View
+                style={[
+                  styles.innerGlassArea,
+                  isReleasing && styles.innerGlassAreaReleasing
+                ]}
+                pointerEvents="box-none"
+              >
                 {fireflies.map((firefly, index) => (
                   <CollectedFireflyItem
                     key={firefly.id}
@@ -520,9 +868,47 @@ export function FireflyJarModal({
                     index={index}
                     isSelected={selectedFirefly?.id === firefly.id}
                     onSelect={setSelectedFirefly}
-                    releaseY={releaseY}
-                    releaseOpacity={releaseOpacity}
+                    releaseAnim={fireflyReleaseAnims[index] ?? new Animated.Value(0)}
+                    isReleasing={isReleasing}
                     isReducedMotion={isReducedMotion}
+                  />
+                ))}
+              </View>
+
+              <Animated.View
+                style={[styles.neckGlowWrap, { opacity: neckGlow }]}
+                pointerEvents="none"
+              >
+                <FireflyGlowSvg size={110} idPrefix="neck_glow" />
+              </Animated.View>
+
+              <Animated.View
+                style={[
+                  styles.corkWrap,
+                  {
+                    transform: [
+                      { translateY: corkLiftY },
+                      { translateX: corkTranslateX },
+                      { rotate: corkRotateStr }
+                    ],
+                    opacity: corkOpacity
+                  }
+                ]}
+                pointerEvents="none"
+              >
+                <Image
+                  source={require('@/assets/illustration/cork.png')}
+                  style={styles.corkImage}
+                  resizeMode="contain"
+                />
+              </Animated.View>
+
+              <View style={styles.neckParticlesLayer} pointerEvents="none">
+                {NECK_PARTICLE_SLOTS.map((slot, idx) => (
+                  <NeckReleaseParticleItem
+                    key={`np_${idx}`}
+                    slot={slot}
+                    progress={neckParticlesAnim}
                   />
                 ))}
               </View>
@@ -552,27 +938,43 @@ export function FireflyJarModal({
                   {releasedMessage
                     ? 'Your fireflies now light up the garden.'
                     : fireflies.length > 0
-                    ? 'Tap a firefly inside the jar to revisit its memory.'
-                    : 'Reach milestones to gather glowing memories in your jar.'}
+                      ? 'Tap a firefly inside the jar to revisit its memory.'
+                      : 'Reach milestones to gather glowing memories in your jar.'}
                 </Text>
               </View>
             )}
           </View>
 
-          <View style={styles.footerAction}>
+          <View style={styles.bottomBar}>
             <Pressable
-              style={[
-                styles.primaryCtaBtn,
-                (unreleasedCount === 0 || isReleasing) && styles.primaryCtaBtnDisabled
-              ]}
               onPress={handleRelease}
-              disabled={unreleasedCount === 0 || isReleasing}
-              accessibilityLabel="Release to Garden"
+              disabled={fireflies.length === 0 || isReleasing}
+              style={[
+                styles.releaseButton,
+                (fireflies.length === 0 || isReleasing) && styles.releaseButtonDisabled
+              ]}
+              accessibilityLabel="Release fireflies to garden"
+              accessibilityRole="button"
             >
-              <Text style={styles.primaryCtaBtnText}>
-                {unreleasedCount === 0
-                  ? 'All Fireflies in Garden'
-                  : 'Release to Garden →'}
+              <Sparkles
+                size={18}
+                color={
+                  fireflies.length === 0 || isReleasing
+                    ? Palette.obsidianTextSubtle
+                    : '#1C1612'
+                }
+              />
+              <Text
+                style={[
+                  styles.releaseButtonText,
+                  (fireflies.length === 0 || isReleasing) && styles.releaseButtonTextDisabled
+                ]}
+              >
+                {isReleasing
+                  ? 'Releasing to Garden...'
+                  : unreleasedCount > 0
+                    ? `Release ${unreleasedCount} to Garden`
+                    : 'Empty the Jar'}
               </Text>
             </Pressable>
           </View>
@@ -592,8 +994,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     top: 0,
-    bottom: 0,
-    overflow: 'hidden'
+    bottom: 0
   },
   backgroundImage: {
     width: '100%',
@@ -601,33 +1002,37 @@ const styles = StyleSheet.create({
   },
   contentContainer: {
     flex: 1,
-    justifyContent: 'space-between',
-    backgroundColor: 'transparent'
+    justifyContent: 'space-between'
   },
-  navBar: {
-    height: 56,
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16
+    paddingHorizontal: 20,
+    paddingVertical: 12
   },
   backButton: {
     width: 40,
     height: 40,
-    justifyContent: 'center',
-    alignItems: 'flex-start'
+    borderRadius: 20,
+    backgroundColor: 'rgba(28, 22, 18, 0.65)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.22)',
+    alignItems: 'center',
+    justifyContent: 'center'
   },
-  navTitleCenter: {
+  headerTitleWrap: {
     alignItems: 'center'
   },
-  navTitle: {
-    ...font('serif', '500'),
-    fontSize: 17,
-    color: Palette.obsidianText
+  headerTitle: {
+    ...font('serif', '600'),
+    fontSize: 20,
+    color: Palette.obsidianText,
+    letterSpacing: 0.3
   },
-  navSubtitle: {
+  headerSubtitle: {
     ...font('sans', '400'),
-    fontSize: 11.5,
+    fontSize: 12,
     color: Palette.obsidianTextMuted,
     marginTop: 2
   },
@@ -636,9 +1041,9 @@ const styles = StyleSheet.create({
   },
   stageArea: {
     flex: 1,
-    justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 20
+    justifyContent: 'center',
+    paddingVertical: 8
   },
   jarCenterWrapper: {
     width: JAR_WIDTH,
@@ -670,15 +1075,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  sparklesPos: {
-    position: 'absolute',
-    top: 15,
-    right: -30
+  ambientParticlePos: {
+    position: 'absolute'
   },
-  particlesPos: {
-    position: 'absolute',
-    bottom: 40,
-    left: -40
+  ambientSparklePos: {
+    position: 'absolute'
   },
   jarImageWrap: {
     width: JAR_WIDTH,
@@ -708,6 +1109,9 @@ const styles = StyleSheet.create({
     borderRadius: 36,
     overflow: 'hidden'
   },
+  innerGlassAreaReleasing: {
+    overflow: 'visible'
+  },
   insideFireflyAnchor: {
     position: 'absolute',
     width: 34,
@@ -719,47 +1123,67 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 17
+    justifyContent: 'center'
   },
   fireflyTouchWrapSelected: {
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 230, 130, 0.85)',
-    backgroundColor: 'rgba(246, 201, 142, 0.16)'
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: 'rgba(246, 201, 142, 0.65)',
+    backgroundColor: 'rgba(246, 201, 142, 0.12)'
   },
   fireflyGlowWrap: {
     position: 'absolute',
     alignItems: 'center',
     justifyContent: 'center'
   },
-  hintCard: {
-    flexDirection: 'row',
+  fireflyCompositeWrap: {
+    width: 28,
+    height: 23,
     alignItems: 'center',
-    backgroundColor: 'rgba(26, 20, 16, 0.72)',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 10,
-    marginTop: 18,
-    maxWidth: SCREEN_WIDTH - 48
+    justifyContent: 'center'
   },
-  hintCardText: {
-    ...font('sans', '400'),
-    fontSize: 13,
-    color: Palette.obsidianTextMuted,
-    lineHeight: 18
+  corkWrap: {
+    position: 'absolute',
+    left: CORK_LEFT,
+    top: CORK_TOP,
+    width: CORK_WIDTH,
+    height: CORK_HEIGHT,
+    zIndex: 15
+  },
+  corkImage: {
+    width: CORK_WIDTH,
+    height: CORK_HEIGHT
+  },
+  neckGlowWrap: {
+    position: 'absolute',
+    left: 75,
+    top: -20,
+    width: 110,
+    height: 110,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 8
+  },
+  neckParticlesLayer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    zIndex: 20
+  },
+  neckParticleItem: {
+    position: 'absolute'
   },
   memoryCard: {
-    backgroundColor: 'rgba(26, 20, 16, 0.85)',
-    borderRadius: 16,
+    width: SCREEN_WIDTH - 48,
+    backgroundColor: 'rgba(24, 18, 14, 0.94)',
     borderWidth: 1,
-    borderColor: 'rgba(212, 163, 115, 0.35)',
-    padding: 16,
-    marginTop: 14,
-    width: '100%',
-    maxWidth: SCREEN_WIDTH - 48
+    borderColor: 'rgba(212, 163, 115, 0.28)',
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginTop: 14
   },
   memoryCardTop: {
     flexDirection: 'row',
@@ -767,43 +1191,73 @@ const styles = StyleSheet.create({
     alignItems: 'center'
   },
   memoryCardTitle: {
-    ...font('serif', '500'),
+    ...font('serif', '600'),
     fontSize: 15,
     color: Palette.obsidianText
   },
   memoryCardDate: {
     ...font('sans', '400'),
-    fontSize: 11.5,
+    fontSize: 11,
     color: Palette.obsidianTextMuted,
-    marginTop: 3,
-    marginBottom: 8
+    marginTop: 2
   },
   memoryCardBody: {
     ...font('serif', '400'),
     fontSize: 13,
     color: Palette.obsidianText,
-    lineHeight: 18,
-    fontStyle: 'italic'
+    fontStyle: 'italic',
+    marginTop: 6,
+    lineHeight: 18
   },
-  footerAction: {
+  hintCard: {
+    width: SCREEN_WIDTH - 48,
+    backgroundColor: 'rgba(24, 18, 14, 0.65)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.15)',
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 14
+  },
+  hintCardText: {
+    ...font('sans', '400'),
+    fontSize: 12,
+    color: Palette.obsidianTextMuted,
+    flex: 1,
+    lineHeight: 16
+  },
+  bottomBar: {
     paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 20,
-    backgroundColor: 'transparent'
+    paddingTop: 8
   },
-  primaryCtaBtn: {
+  releaseButton: {
     height: 52,
     borderRadius: 26,
     backgroundColor: Palette.ctaBg,
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center'
+    gap: 8,
+    shadowColor: '#F6C98E',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 4
   },
-  primaryCtaBtnDisabled: {
-    opacity: 0.4
+  releaseButtonDisabled: {
+    backgroundColor: 'rgba(40, 30, 24, 0.6)',
+    shadowOpacity: 0,
+    elevation: 0
   },
-  primaryCtaBtnText: {
+  releaseButtonText: {
     ...font('sans', '600'),
     fontSize: 15,
     color: Palette.ctaText
+  },
+  releaseButtonTextDisabled: {
+    color: Palette.obsidianTextSubtle
   }
 });

@@ -1,4 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
-<defs><radialGradient id="g"><stop stop-color="#fff0a8" stop-opacity=".95"/><stop offset=".18" stop-color="#f6c66f" stop-opacity=".45"/><stop offset=".55" stop-color="#e9ad5b" stop-opacity=".12"/><stop offset="1" stop-color="#e9ad5b" stop-opacity="0"/></radialGradient></defs>
-<circle cx="120" cy="120" r="120" fill="url(#g)"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180">
+  <defs>
+    <radialGradient id="halo">
+      <stop offset="0" stop-color="#fff6c6" stop-opacity=".8"/>
+      <stop offset=".2" stop-color="#ffe08a" stop-opacity=".48"/>
+      <stop offset=".55" stop-color="#f6b84f" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#f6b84f" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="5"/></filter>
+  </defs>
+  <circle cx="90" cy="90" r="88" fill="url(#halo)"/>
+  <circle cx="90" cy="90" r="24" fill="#ffe9a0" opacity=".18" filter="url(#soft)"/>
 </svg>

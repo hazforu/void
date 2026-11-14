@@ -2,13 +2,149 @@ import React from 'react';
 import Svg, {
   Circle,
   Ellipse,
-  G,
   Defs,
   RadialGradient,
   LinearGradient,
   Stop,
   Path
 } from 'react-native-svg';
+
+export function FireflyWingsSvg({
+  size = 32,
+  idPrefix = 'ffw'
+}: {
+  size?: number;
+  idPrefix?: string;
+}) {
+  const wingGradId = `${idPrefix}_wing_grad`;
+  const height = Math.round((200 / 240) * size);
+
+  return (
+    <Svg width={size} height={height} viewBox="0 0 240 200">
+      <Defs>
+        <LinearGradient id={wingGradId} x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0%" stopColor="#fff8d9" stopOpacity={0.82} />
+          <Stop offset="55%" stopColor="#f6d99a" stopOpacity={0.38} />
+          <Stop offset="100%" stopColor="#dca85a" stopOpacity={0.16} />
+        </LinearGradient>
+      </Defs>
+
+      <Path
+        d="M103 89 C75 49 40 28 25 43 C12 58 31 91 75 112 C88 118 99 111 108 101Z"
+        fill={`url(#${wingGradId})`}
+        stroke="#f8dfaa"
+        strokeWidth={2.2}
+      />
+      <Path
+        d="M103 91 C80 70 54 53 31 48 M93 99 C72 91 52 79 37 62 M80 106 C65 100 52 90 44 78"
+        fill="none"
+        stroke="#f6dca7"
+        strokeWidth={1.25}
+        opacity={0.8}
+      />
+      <Path
+        d="M130 88 C151 48 186 30 201 45 C215 60 194 92 151 112 C139 118 130 109 124 99Z"
+        fill={`url(#${wingGradId})`}
+        stroke="#f8dfaa"
+        strokeWidth={2.2}
+      />
+      <Path
+        d="M132 91 C155 70 180 54 196 49 M140 100 C160 89 180 77 192 63 M151 108 C166 100 180 90 187 78"
+        fill="none"
+        stroke="#f6dca7"
+        strokeWidth={1.25}
+        opacity={0.8}
+      />
+      <Path
+        d="M100 99 C78 111 68 135 77 147 C87 159 108 144 119 124Z"
+        fill={`url(#${wingGradId})`}
+        stroke="#e9c98e"
+        strokeWidth={1.8}
+        opacity={0.72}
+      />
+      <Path
+        d="M137 99 C160 111 171 133 161 146 C151 158 131 143 119 124Z"
+        fill={`url(#${wingGradId})`}
+        stroke="#e9c98e"
+        strokeWidth={1.8}
+        opacity={0.72}
+      />
+    </Svg>
+  );
+}
+
+export function FireflyBodySvg({
+  size = 32,
+  idPrefix = 'ffb'
+}: {
+  size?: number;
+  idPrefix?: string;
+}) {
+  const abdomenGradId = `${idPrefix}_abd_glow`;
+  const bodyGradId = `${idPrefix}_body_grad`;
+  const height = Math.round((200 / 240) * size);
+
+  return (
+    <Svg width={size} height={height} viewBox="0 0 240 200">
+      <Defs>
+        <RadialGradient id={abdomenGradId} cx="50%" cy="50%" r="50%">
+          <Stop offset="0%" stopColor="#fffde0" stopOpacity={1} />
+          <Stop offset="22%" stopColor="#fff4a8" stopOpacity={0.95} />
+          <Stop offset="52%" stopColor="#ffc84d" stopOpacity={0.42} />
+          <Stop offset="100%" stopColor="#ffb52e" stopOpacity={0} />
+        </RadialGradient>
+        <LinearGradient id={bodyGradId} x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0%" stopColor="#805022" />
+          <Stop offset="55%" stopColor="#382414" />
+          <Stop offset="100%" stopColor="#1e160f" />
+        </LinearGradient>
+      </Defs>
+
+      <Ellipse cx="119" cy="127" rx="40" ry="38" fill={`url(#${abdomenGradId})`} opacity={0.95} />
+      <Path
+        d="M105 103 C116 98 132 109 137 126 C140 140 131 155 118 159 C105 155 96 140 98 124 C99 115 101 108 105 103Z"
+        fill="#ffd75b"
+        opacity={0.42}
+      />
+      <Path
+        d="M108 103 C119 99 132 110 135 126 C138 139 130 152 118 157 C106 153 99 140 100 126 C101 115 103 108 108 103Z"
+        fill="#ffe36d"
+        stroke="#ffcf53"
+        strokeWidth={2}
+      />
+      <Path
+        d="M111 109 C120 108 128 117 130 128 C132 138 126 147 118 150 C109 145 105 136 106 126 C107 118 108 113 111 109Z"
+        fill="#fff9c9"
+        opacity={0.9}
+      />
+      <Ellipse cx="118" cy="130" rx="16" ry="23" fill="#fff7b0" opacity={0.45} />
+
+      <Path
+        d="M102 91 Q91 78 81 76 M105 89 Q103 73 110 65"
+        fill="none"
+        stroke="#8c5b2b"
+        strokeWidth={3}
+        strokeLinecap="round"
+      />
+      <Ellipse cx="113" cy="96" rx="17" ry="16" fill={`url(#${bodyGradId})`} stroke="#b17a3c" strokeWidth={1.5} />
+      <Ellipse cx="108" cy="91" rx={4.2} ry={3.2} fill="#f9d58a" opacity={0.72} />
+      <Path
+        d="M124 99 Q132 106 129 116"
+        fill="none"
+        stroke="#6b431f"
+        strokeWidth={5}
+        strokeLinecap="round"
+      />
+      <Path
+        d="M126 106 Q135 112 140 119"
+        fill="none"
+        stroke="#8b5b2b"
+        strokeWidth={2}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
 
 export function FireflySvg({
   size = 32,
@@ -17,32 +153,12 @@ export function FireflySvg({
   size?: number;
   idPrefix?: string;
 }) {
-  const haloId = `${idPrefix}_halo`;
-  const wingId = `${idPrefix}_wing`;
+  const height = Math.round((200 / 240) * size);
 
   return (
-    <Svg width={size} height={size} viewBox="0 0 160 160">
-      <Defs>
-        <RadialGradient id={haloId} cx="50%" cy="50%" r="50%">
-          <Stop offset="0%" stopColor="#ffe7a1" stopOpacity={0.75} />
-          <Stop offset="35%" stopColor="#f4c56e" stopOpacity={0.24} />
-          <Stop offset="100%" stopColor="#f4c56e" stopOpacity={0} />
-        </RadialGradient>
-        <LinearGradient id={wingId} x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0%" stopColor="#fff0c4" stopOpacity={0.9} />
-          <Stop offset="100%" stopColor="#d7a45f" stopOpacity={0.35} />
-        </LinearGradient>
-      </Defs>
-      <Circle cx="80" cy="80" r="75" fill={`url(#${haloId})`} />
-      <G fill={`url(#${wingId})`} stroke="#f5d9a3" strokeOpacity={0.8} strokeWidth="2">
-        <Ellipse cx="61" cy="65" rx="17" ry="30" transform="rotate(-35 61 65)" />
-        <Ellipse cx="98" cy="65" rx="17" ry="30" transform="rotate(35 98 65)" />
-        <Ellipse cx="65" cy="95" rx="13" ry="22" transform="rotate(35 65 95)" />
-        <Ellipse cx="95" cy="95" rx="13" ry="22" transform="rotate(-35 95 95)" />
-      </G>
-      <Ellipse cx="80" cy="82" rx="8" ry="19" fill="#6c4a28" />
-      <Circle cx="80" cy="104" r="9" fill="#fff1a8" />
-      <Circle cx="80" cy="104" r="5" fill="#fffbe0" />
+    <Svg width={size} height={height} viewBox="0 0 240 200">
+      <FireflyWingsSvg size={size} idPrefix={`${idPrefix}_w`} />
+      <FireflyBodySvg size={size} idPrefix={`${idPrefix}_b`} />
     </Svg>
   );
 }
@@ -54,73 +170,76 @@ export function FireflyGlowSvg({
   size?: number;
   idPrefix?: string;
 }) {
-  const gradId = `${idPrefix}_grad`;
+  const haloId = `${idPrefix}_halo`;
 
   return (
-    <Svg width={size} height={size} viewBox="0 0 240 240">
+    <Svg width={size} height={size} viewBox="0 0 180 180">
       <Defs>
-        <RadialGradient id={gradId} cx="50%" cy="50%" r="50%">
-          <Stop offset="0%" stopColor="#fff0a8" stopOpacity={0.95} />
-          <Stop offset="18%" stopColor="#f6c66f" stopOpacity={0.45} />
-          <Stop offset="55%" stopColor="#e9ad5b" stopOpacity={0.12} />
-          <Stop offset="100%" stopColor="#e9ad5b" stopOpacity={0} />
+        <RadialGradient id={haloId} cx="50%" cy="50%" r="50%">
+          <Stop offset="0%" stopColor="#fff6c6" stopOpacity={0.8} />
+          <Stop offset="20%" stopColor="#ffe08a" stopOpacity={0.48} />
+          <Stop offset="55%" stopColor="#f6b84f" stopOpacity={0.18} />
+          <Stop offset="100%" stopColor="#f6b84f" stopOpacity={0} />
         </RadialGradient>
       </Defs>
-      <Circle cx="120" cy="120" r="120" fill={`url(#${gradId})`} />
+      <Circle cx="90" cy="90" r="88" fill={`url(#${haloId})`} />
+      <Circle cx="90" cy="90" r="24" fill="#ffe9a0" opacity={0.25} />
     </Svg>
   );
 }
 
-export function GoldSparklesSvg({
-  width = 160,
-  height = 160
+export function GoldParticleSvg({
+  size = 24,
+  idPrefix = 'pt'
 }: {
-  width?: number;
-  height?: number;
-}) {
-  return (
-    <Svg width={width} height={height} viewBox="0 0 240 240">
-      <G fill="#e8b777">
-        <Path d="M55 12 Q61 48 96 55 Q61 62 55 98 Q49 62 14 55 Q49 48 55 12Z" />
-        <Path
-          d="M174 115 Q179 144 208 149 Q179 154 174 183 Q169 154 140 149 Q169 144 174 115Z"
-          opacity={0.75}
-        />
-        <Circle cx="118" cy="35" r="4" />
-        <Circle cx="35" cy="166" r="3" />
-        <Circle cx="210" cy="54" r="3" />
-      </G>
-    </Svg>
-  );
-}
-
-export function GoldParticlesSvg({
-  width = 180,
-  height = 180,
-  idPrefix = 'part'
-}: {
-  width?: number;
-  height?: number;
+  size?: number;
   idPrefix?: string;
 }) {
-  const gradId = `${idPrefix}_grad`;
+  const dotId = `${idPrefix}_dot`;
 
   return (
-    <Svg width={width} height={height} viewBox="0 0 300 300">
+    <Svg width={size} height={size} viewBox="0 0 96 96">
       <Defs>
-        <RadialGradient id={gradId} cx="50%" cy="50%" r="50%">
-          <Stop offset="0%" stopColor="#fff0b2" />
-          <Stop offset="35%" stopColor="#e8b777" stopOpacity={0.7} />
-          <Stop offset="100%" stopColor="#e8b777" stopOpacity={0} />
+        <RadialGradient id={dotId} cx="50%" cy="50%" r="50%">
+          <Stop offset="0%" stopColor="#fff8cf" stopOpacity={1} />
+          <Stop offset="12%" stopColor="#ffe9a0" stopOpacity={0.96} />
+          <Stop offset="32%" stopColor="#f6c56b" stopOpacity={0.56} />
+          <Stop offset="66%" stopColor="#d99a42" stopOpacity={0.16} />
+          <Stop offset="100%" stopColor="#d99a42" stopOpacity={0} />
         </RadialGradient>
       </Defs>
-      <G fill={`url(#${gradId})`}>
-        <Circle cx="45" cy="70" r="13" />
-        <Circle cx="180" cy="42" r="9" />
-        <Circle cx="245" cy="180" r="15" />
-        <Circle cx="95" cy="245" r="10" />
-        <Circle cx="160" cy="150" r="6" />
-      </G>
+      <Circle cx="48" cy="48" r="46" fill={`url(#${dotId})`} />
+      <Circle cx="48" cy="48" r="4.2" fill="#fff5c4" opacity={0.85} />
+      <Circle cx="48" cy="48" r="2.1" fill="#fff8d8" />
+    </Svg>
+  );
+}
+
+export function GoldSparkleSvg({
+  size = 20,
+  idPrefix = 'sp'
+}: {
+  size?: number;
+  idPrefix?: string;
+}) {
+  const shineId = `${idPrefix}_shine`;
+
+  return (
+    <Svg width={size} height={size} viewBox="0 0 64 64">
+      <Defs>
+        <RadialGradient id={shineId} cx="50%" cy="50%" r="50%">
+          <Stop offset="0%" stopColor="#fff9dc" />
+          <Stop offset="45%" stopColor="#ffdf91" />
+          <Stop offset="100%" stopColor="#e9a94e" stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Circle cx="32" cy="32" r="28" fill={`url(#${shineId})`} opacity={0.28} />
+      <Path
+        d="M32 3 C35 23 41 29 61 32 C41 35 35 41 32 61 C29 41 23 35 3 32 C23 29 29 23 32 3Z"
+        fill="#f5d18c"
+        opacity={0.9}
+      />
+      <Circle cx="32" cy="32" r="3" fill="#fff8dc" />
     </Svg>
   );
 }
@@ -147,4 +266,3 @@ export function JarAmbientHaloSvg({
     </Svg>
   );
 }
-
