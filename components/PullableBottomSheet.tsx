@@ -24,6 +24,7 @@ interface PullableBottomSheetProps {
 
 const COLLAPSED_RATIO = 0.62;
 const EXPANDED_RATIO = 0.92;
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 export function PullableBottomSheet({
   visible,
@@ -82,12 +83,12 @@ export function PullableBottomSheet({
           damping: 24,
           mass: 0.85,
           stiffness: 220,
-          useNativeDriver: true
+          useNativeDriver: USE_NATIVE_DRIVER
         }),
         Animated.timing(backdropOpacity, {
           toValue: 1,
           duration: 200,
-          useNativeDriver: true
+          useNativeDriver: USE_NATIVE_DRIVER
         })
       ]).start();
     } else if (mounted) {
@@ -95,12 +96,12 @@ export function PullableBottomSheet({
         Animated.timing(translateY, {
           toValue: windowHeightRef.current,
           duration: 180,
-          useNativeDriver: true
+          useNativeDriver: USE_NATIVE_DRIVER
         }),
         Animated.timing(backdropOpacity, {
           toValue: 0,
           duration: 180,
-          useNativeDriver: true
+          useNativeDriver: USE_NATIVE_DRIVER
         })
       ]).start(() => {
         setMounted(false);
@@ -113,7 +114,7 @@ export function PullableBottomSheet({
       toValue: 0,
       damping: 20,
       stiffness: 240,
-      useNativeDriver: true
+      useNativeDriver: USE_NATIVE_DRIVER
     }).start();
   };
 
@@ -131,12 +132,12 @@ export function PullableBottomSheet({
       Animated.timing(translateY, {
         toValue: windowHeightRef.current,
         duration: 180,
-        useNativeDriver: true
+        useNativeDriver: USE_NATIVE_DRIVER
       }),
       Animated.timing(backdropOpacity, {
         toValue: 0,
         duration: 180,
-        useNativeDriver: true
+        useNativeDriver: USE_NATIVE_DRIVER
       })
     ]).start(() => {
       onCloseRef.current();

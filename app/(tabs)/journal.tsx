@@ -57,40 +57,9 @@ import {
   CreateFolderModal,
   renderNoteFolderIcon
 } from '@/components/FolderCard';
+import { useJournalStore, JournalEntry, DreamEntry } from '@/constants/JournalStore';
 
 type JournalSegment = 'daily' | 'dream' | 'notes';
-
-interface JournalEntry {
-  id: string;
-  title: string;
-  preview: string;
-  time: string;
-  dateTag: string;
-  moodColor?: string;
-  photos?: (number | string)[];
-  fontFamily?: 'serif' | 'sans' | 'mono';
-  dumpSnippets?: string[];
-  highlightSnippets?: string[];
-  boldSnippets?: string[];
-  italicSnippets?: string[];
-  formats?: FormatRange[];
-}
-
-interface DreamEntry {
-  id: string;
-  title: string;
-  preview: string;
-  dateTag: string;
-  theme: 'lucid' | 'happy' | 'nightmare' | 'recurring' | 'memories' | 'surreal';
-  moodColor?: string;
-  photos?: (number | string)[];
-  fontFamily?: 'serif' | 'sans' | 'mono';
-  dumpSnippets?: string[];
-  highlightSnippets?: string[];
-  boldSnippets?: string[];
-  italicSnippets?: string[];
-  formats?: FormatRange[];
-}
 
 interface NoteItem {
   id: string;
@@ -391,61 +360,7 @@ export default function JournalScreen() {
     setEditorModalVisible(true);
   };
 
-  const [journalEntries, setJournalEntries] = useState<JournalEntry[]>([
-    {
-      id: '1',
-      title: 'The quiet of early morning',
-      preview: 'Woke up before the alarm today. The house was completely silent, just the sound of wind against the glass. Made coffee and sat by the window...',
-      time: '11:42 PM',
-      dateTag: 'YESTERDAY, NOV 8',
-      moodColor: Palette.moodJoyful
-    },
-    {
-      id: '2',
-      title: 'Walking through the autumn park',
-      preview: 'Crisp air, amber leaves covering the path. Reminded myself that things change, and letting go doesn\'t always have to feel like a loss.',
-      time: '9:15 PM',
-      dateTag: 'YESTERDAY, NOV 8',
-      moodColor: Palette.moodCalm
-    },
-    {
-      id: '3',
-      title: 'Finding room to breathe',
-      preview: 'Too many tabs open in my mind this afternoon. Stepped away from screens for thirty minutes and just focused on breathing.',
-      time: '4:30 PM',
-      dateTag: 'YESTERDAY, NOV 8',
-      moodColor: Palette.moodGrateful,
-      dumpSnippets: ['Too many tabs open in my mind this afternoon.']
-    }
-  ]);
-
-  const [dreamEntries, setDreamEntries] = useState<DreamEntry[]>([
-    {
-      id: 'd1',
-      title: 'The Endless Library',
-      preview: 'Towering shelves of dark polished wood reaching into mist. Every book I opened had blank pages that slowly filled with calligraphy.',
-      dateTag: 'SEP 15 · 2:20 AM',
-      theme: 'surreal',
-      moodColor: Palette.moodHeavy,
-      dumpSnippets: ['Every book I opened had blank pages that slowly filled with calligraphy.']
-    },
-    {
-      id: 'd2',
-      title: 'Floating above the old coastline',
-      preview: 'Warm breeze beneath my arms. I looked down and saw turquoise water and houses with clay roofs from childhood summers.',
-      dateTag: 'SEP 10 · 6:45 AM',
-      theme: 'happy',
-      moodColor: Palette.moodJoyful
-    },
-    {
-      id: 'd3',
-      title: 'Running through a city of doors',
-      preview: 'Every doorway led to another corridor filled with clocks ticking at slightly different rhythms. Kept searching for the exit.',
-      dateTag: 'SEP 4 · 4:10 AM',
-      theme: 'nightmare',
-      moodColor: Palette.moodAngry
-    }
-  ]);
+  const { journalEntries, dreamEntries, setJournalEntries, setDreamEntries } = useJournalStore();
 
   const [notes, setNotes] = useState<NoteItem[]>([
     {

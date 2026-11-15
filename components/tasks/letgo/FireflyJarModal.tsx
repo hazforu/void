@@ -9,7 +9,8 @@ import {
   Dimensions,
   Image,
   AccessibilityInfo,
-  Easing
+  Easing,
+  Platform
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, Sparkles, X } from 'lucide-react-native';
@@ -48,6 +49,8 @@ const CORK_WIDTH = 108;
 const CORK_HEIGHT = 36;
 const CORK_LEFT = 76;
 const CORK_TOP = 17;
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 const NECK_OPENING_X = 86;
 const NECK_OPENING_Y = -76;
@@ -103,7 +106,7 @@ function AmbientOutsideFirefly({ slotIndex }: { slotIndex: number }) {
         toValue: 1,
         duration: slot.dur,
         easing: Easing.linear,
-        useNativeDriver: true
+        useNativeDriver: USE_NATIVE_DRIVER
       })
     );
 
@@ -113,13 +116,13 @@ function AmbientOutsideFirefly({ slotIndex }: { slotIndex: number }) {
           toValue: 1,
           duration: 2400 + slotIndex * 400,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true
+          useNativeDriver: USE_NATIVE_DRIVER
         }),
         Animated.timing(pulse, {
           toValue: 0,
           duration: 2400 + slotIndex * 400,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true
+          useNativeDriver: USE_NATIVE_DRIVER
         })
       ])
     );
@@ -130,13 +133,13 @@ function AmbientOutsideFirefly({ slotIndex }: { slotIndex: number }) {
           toValue: 1,
           duration: 200,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true
+          useNativeDriver: USE_NATIVE_DRIVER
         }),
         Animated.timing(flutter, {
           toValue: 0,
           duration: 200,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true
+          useNativeDriver: USE_NATIVE_DRIVER
         })
       ])
     );
@@ -217,13 +220,13 @@ function AmbientParticleItem({ slotIndex }: { slotIndex: number }) {
           toValue: 1,
           duration: slot.dur,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true
+          useNativeDriver: USE_NATIVE_DRIVER
         }),
         Animated.timing(pulse, {
           toValue: 0,
           duration: slot.dur,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true
+          useNativeDriver: USE_NATIVE_DRIVER
         })
       ])
     );
@@ -234,13 +237,13 @@ function AmbientParticleItem({ slotIndex }: { slotIndex: number }) {
           toValue: slot.driftRange,
           duration: slot.dur * 1.2,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true
+          useNativeDriver: USE_NATIVE_DRIVER
         }),
         Animated.timing(drift, {
           toValue: -slot.driftRange,
           duration: slot.dur * 1.2,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true
+          useNativeDriver: USE_NATIVE_DRIVER
         })
       ])
     );
@@ -293,13 +296,13 @@ function AmbientSparkleItem({ slotIndex }: { slotIndex: number }) {
           toValue: 1,
           duration: slot.dur,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true
+          useNativeDriver: USE_NATIVE_DRIVER
         }),
         Animated.timing(pulse, {
           toValue: 0,
           duration: slot.dur,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true
+          useNativeDriver: USE_NATIVE_DRIVER
         })
       ])
     );
@@ -414,7 +417,7 @@ function CollectedFireflyItem({
         toValue: 1,
         duration: durFlight,
         easing: Easing.linear,
-        useNativeDriver: true
+        useNativeDriver: USE_NATIVE_DRIVER
       })
     );
 
@@ -424,13 +427,13 @@ function CollectedFireflyItem({
           toValue: 1,
           duration: durPulse,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true
+          useNativeDriver: USE_NATIVE_DRIVER
         }),
         Animated.timing(pulse, {
           toValue: 0,
           duration: durPulse,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true
+          useNativeDriver: USE_NATIVE_DRIVER
         })
       ])
     );
@@ -441,13 +444,13 @@ function CollectedFireflyItem({
           toValue: 1,
           duration: durFlutter,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true
+          useNativeDriver: USE_NATIVE_DRIVER
         }),
         Animated.timing(flutter, {
           toValue: 0,
           duration: durFlutter,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true
+          useNativeDriver: USE_NATIVE_DRIVER
         })
       ])
     );
@@ -650,15 +653,15 @@ export function FireflyJarModal({
       Animated.sequence([
         Animated.parallel([
           Animated.sequence([
-            Animated.timing(jarShake, { toValue: -2.5, duration: 60, useNativeDriver: true }),
-            Animated.timing(jarShake, { toValue: 2.5, duration: 60, useNativeDriver: true }),
-            Animated.timing(jarShake, { toValue: -1.5, duration: 60, useNativeDriver: true }),
-            Animated.timing(jarShake, { toValue: 1.5, duration: 60, useNativeDriver: true }),
-            Animated.timing(jarShake, { toValue: 0, duration: 60, useNativeDriver: true })
+            Animated.timing(jarShake, { toValue: -2.5, duration: 60, useNativeDriver: USE_NATIVE_DRIVER }),
+            Animated.timing(jarShake, { toValue: 2.5, duration: 60, useNativeDriver: USE_NATIVE_DRIVER }),
+            Animated.timing(jarShake, { toValue: -1.5, duration: 60, useNativeDriver: USE_NATIVE_DRIVER }),
+            Animated.timing(jarShake, { toValue: 1.5, duration: 60, useNativeDriver: USE_NATIVE_DRIVER }),
+            Animated.timing(jarShake, { toValue: 0, duration: 60, useNativeDriver: USE_NATIVE_DRIVER })
           ]),
           Animated.sequence([
-            Animated.timing(jarBloom, { toValue: 1, duration: 250, useNativeDriver: true }),
-            Animated.timing(jarBloom, { toValue: 0, duration: 500, useNativeDriver: true })
+            Animated.timing(jarBloom, { toValue: 1, duration: 250, useNativeDriver: USE_NATIVE_DRIVER }),
+            Animated.timing(jarBloom, { toValue: 0, duration: 500, useNativeDriver: USE_NATIVE_DRIVER })
           ])
         ])
       ]).start();
@@ -678,11 +681,11 @@ export function FireflyJarModal({
     }
 
     const shakeSequence = Animated.sequence([
-      Animated.timing(jarShake, { toValue: -2, duration: 70, useNativeDriver: true }),
-      Animated.timing(jarShake, { toValue: 2, duration: 70, useNativeDriver: true }),
-      Animated.timing(jarShake, { toValue: -1.5, duration: 70, useNativeDriver: true }),
-      Animated.timing(jarShake, { toValue: 1, duration: 70, useNativeDriver: true }),
-      Animated.timing(jarShake, { toValue: 0, duration: 70, useNativeDriver: true })
+      Animated.timing(jarShake, { toValue: -2, duration: 70, useNativeDriver: USE_NATIVE_DRIVER }),
+      Animated.timing(jarShake, { toValue: 2, duration: 70, useNativeDriver: USE_NATIVE_DRIVER }),
+      Animated.timing(jarShake, { toValue: -1.5, duration: 70, useNativeDriver: USE_NATIVE_DRIVER }),
+      Animated.timing(jarShake, { toValue: 1, duration: 70, useNativeDriver: USE_NATIVE_DRIVER }),
+      Animated.timing(jarShake, { toValue: 0, duration: 70, useNativeDriver: USE_NATIVE_DRIVER })
     ]);
 
     const corkLiftSequence = Animated.parallel([
@@ -690,42 +693,42 @@ export function FireflyJarModal({
         toValue: -46,
         duration: 720,
         easing: Easing.out(Easing.back(1.15)),
-        useNativeDriver: true
+        useNativeDriver: USE_NATIVE_DRIVER
       }),
       Animated.timing(corkDriftX, {
         toValue: -14,
         duration: 720,
         easing: Easing.out(Easing.cubic),
-        useNativeDriver: true
+        useNativeDriver: USE_NATIVE_DRIVER
       }),
       Animated.timing(corkRotate, {
         toValue: 1,
         duration: 720,
         easing: Easing.out(Easing.cubic),
-        useNativeDriver: true
+        useNativeDriver: USE_NATIVE_DRIVER
       }),
       Animated.sequence([
         Animated.timing(neckGlow, {
           toValue: 1,
           duration: 350,
-          useNativeDriver: true
+          useNativeDriver: USE_NATIVE_DRIVER
         }),
         Animated.timing(neckGlow, {
           toValue: 0.4,
           duration: 1200,
-          useNativeDriver: true
+          useNativeDriver: USE_NATIVE_DRIVER
         }),
         Animated.timing(neckGlow, {
           toValue: 0,
           duration: 600,
-          useNativeDriver: true
+          useNativeDriver: USE_NATIVE_DRIVER
         })
       ]),
       Animated.timing(neckParticlesAnim, {
         toValue: 1,
         duration: 1800,
         easing: Easing.out(Easing.quad),
-        useNativeDriver: true
+        useNativeDriver: USE_NATIVE_DRIVER
       })
     ]);
 
@@ -736,7 +739,7 @@ export function FireflyJarModal({
           toValue: 1,
           duration: 1600,
           easing: Easing.inOut(Easing.quad),
-          useNativeDriver: true
+          useNativeDriver: USE_NATIVE_DRIVER
         })
       ])
     );
@@ -746,7 +749,7 @@ export function FireflyJarModal({
       Animated.timing(corkOpacity, {
         toValue: 0,
         duration: 600,
-        useNativeDriver: true
+        useNativeDriver: USE_NATIVE_DRIVER
       })
     ]);
 

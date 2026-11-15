@@ -6,7 +6,8 @@ import {
   Pressable,
   Modal,
   Animated,
-  ScrollView
+  ScrollView,
+  Platform
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -77,7 +78,7 @@ export function ThePauseModal({
       Animated.timing(breathAnim, {
         toValue: 1.18,
         duration: 4000,
-        useNativeDriver: true
+        useNativeDriver: Platform.OS !== 'web'
       }).start(() => {
         if (!mounted) return;
         setBreathPhase('Hold gently');
@@ -87,7 +88,7 @@ export function ThePauseModal({
           Animated.timing(breathAnim, {
             toValue: 0.92,
             duration: 4000,
-            useNativeDriver: true
+            useNativeDriver: Platform.OS !== 'web'
           }).start(() => {
             if (!mounted) return;
             setBreathPhase('Rest gently');
