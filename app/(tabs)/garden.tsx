@@ -83,6 +83,8 @@ export default function GardenScreen() {
               <GardenScene
                 atmosphere={atmosphere}
                 unlockedDiscoveries={derived.unlockedDiscoveries}
+                stageIndex={derived.stageIndex}
+                habitFlowers={derived.habitFlowers}
                 onSelectElement={handleSelectElement}
                 cardHeight={calculatedHeroHeight}
               />
