@@ -179,7 +179,9 @@ export function SaplingHero({
             <View style={styles.navPillTextCol}>
               <Text style={styles.navPillTitle}>Personal Growth</Text>
               <Text style={styles.navPillSubtitle}>
-                November · {currentMonthActiveDays} days
+                {currentMonthActiveDays === 0
+                  ? 'Your first page is waiting'
+                  : `November · ${currentMonthActiveDays} ${currentMonthActiveDays === 1 ? 'day' : 'days'}`}
               </Text>
             </View>
             <ChevronRight size={18} color="#9E928A" />
@@ -197,7 +199,9 @@ export function SaplingHero({
             <View style={styles.navPillTextCol}>
               <Text style={styles.navPillTitle}>Garden Diary</Text>
               <Text style={styles.navPillSubtitle}>
-                {diaryPagesCount} pages · last Nov 12
+                {diaryPagesCount === 0
+                  ? 'Your first page is waiting'
+                  : `${diaryPagesCount} ${diaryPagesCount === 1 ? 'page' : 'pages'}`}
               </Text>
             </View>
             <ChevronRight size={18} color="#9E928A" />

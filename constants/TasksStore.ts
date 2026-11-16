@@ -18,6 +18,7 @@ export interface TaskItem {
   completed: boolean;
   subtasks: SubTask[];
   createdAt: number;
+  completedAt?: string;
 }
 
 export interface HabitItem {
@@ -589,7 +590,13 @@ export function toggleTaskCompletion(id: string) {
   currentState = {
     ...currentState,
     tasks: currentState.tasks.map((task) =>
-      task.id === id ? { ...task, completed: !task.completed } : task
+      task.id === id
+        ? {
+            ...task,
+            completed: !task.completed,
+            completedAt: !task.completed ? new Date().toISOString() : undefined
+          }
+        : task
     )
   };
   notify();

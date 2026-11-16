@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import {
   TREE_STAGES,
   getTreeStageForDays,
@@ -7,8 +8,8 @@ import {
   WATER_STAGES
 } from './growthRules';
 import { extractActivitySummary, ActivitySummary, DayActivity } from './activityAdapter';
-import { getTasksState } from '@/constants/TasksStore';
-import { getJournalEntries, JournalEntry } from '@/constants/JournalStore';
+import { getTasksState, formatLocalDate } from '@/constants/TasksStore';
+import { getJournalEntries, JournalEntry, getFirstLaunchDate } from '@/constants/JournalStore';
 
 export interface GardenDiscoveryItem {
   id: string;
@@ -40,6 +41,21 @@ export interface GardenDiaryMoment {
   snapshotType: 'stream' | 'pond' | 'sprout' | 'bridge' | 'bloom';
 }
 
+export interface DiaryDayItem {
+  type: 'task' | 'habit' | 'journal' | 'urge';
+  label: string;
+}
+
+export interface DiaryDay {
+  dateKey: string;
+  dateLabel: string;
+  dayNumber: number;
+  plantStage: ReturnType<typeof getTreeStageForDays>;
+  isStageStart: boolean;
+  items: DiaryDayItem[];
+  unlockedToday: string | null;
+}
+
 export interface DerivedGardenState {
   daysGrown: number;
   stageName: string;
@@ -56,13 +72,38 @@ export interface DerivedGardenState {
   pathDays: DayActivity[];
   latestDayNumber: number;
   diaryMoments: GardenDiaryMoment[];
+  diaryDays: DiaryDay[];
   summary: ActivitySummary;
+}
+
+const STORAGE_KEY_UNLOCKED_AT = '@void_garden_unlocked_at_v1';
+let unlockedAtMap: Record<string, string> = {};
+
+function loadUnlockedAtMap() {
+  try {
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(STORAGE_KEY_UNLOCKED_AT);
+      if (raw) {
+        unlockedAtMap = JSON.parse(raw);
+      }
+    }
+  } catch { }
+}
+loadUnlockedAtMap();
+
+function persistUnlockedAtMap() {
+  try {
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(STORAGE_KEY_UNLOCKED_AT, JSON.stringify(unlockedAtMap));
+    }
+  } catch { }
 }
 
 export function deriveGarden(): DerivedGardenState {
   const summary = extractActivitySummary();
   const tasksState = getTasksState();
   const journalEntries = getJournalEntries();
+  const fallbackLaunch = getFirstLaunchDate();
 
   const daysGrown = summary.totalActiveDays;
   const stageInfo = getTreeStageForDays(daysGrown);
@@ -77,17 +118,26 @@ export function deriveGarden(): DerivedGardenState {
     activeDaysCount: daysGrown
   };
 
+  let unlockMapChanged = false;
+
   const unlockedDiscoveries: GardenDiscoveryItem[] = [];
   const lockedDiscoveries: GardenDiscoveryItem[] = [];
 
   DISCOVERY_RULES.forEach((rule) => {
     const isUnlocked = rule.condition(context);
+    const itemKey = `discovery_${rule.id}`;
+    if (isUnlocked && !unlockedAtMap[itemKey]) {
+      const activeLast = summary.activeDays[summary.activeDays.length - 1];
+      unlockedAtMap[itemKey] = activeLast ? activeLast.dateKey : formatLocalDate(new Date());
+      unlockMapChanged = true;
+    }
+
     const item: GardenDiscoveryItem = {
       id: rule.id,
       title: rule.title,
       category: rule.category,
       isUnlocked,
-      unlockedAt: isUnlocked ? 'Unlocked' : rule.unlockRequirement,
+      unlockedAt: isUnlocked ? (unlockedAtMap[itemKey] || 'Unlocked') : rule.unlockRequirement,
       story: rule.story,
       unlockRequirement: rule.unlockRequirement,
       iconName: rule.id
@@ -100,7 +150,7 @@ export function deriveGarden(): DerivedGardenState {
   });
 
   const habitFlowers: GardenHabitFlower[] = tasksState.habits.map((h, idx) => {
-    const checkIns = (h.completedDates || []).length || 5;
+    const checkIns = (h.completedDates || []).length;
     let stage: 'seed' | 'sprout' | 'bud' | 'bloom' = 'seed';
     if (checkIns >= 21) stage = 'bloom';
     else if (checkIns >= 7) stage = 'bud';
@@ -126,67 +176,128 @@ export function deriveGarden(): DerivedGardenState {
     }
   }
 
-  const diaryMoments: GardenDiaryMoment[] = [];
-  const totalDiaryPages = Math.max(12, journalEntries.length + 3);
+  const diaryDays: DiaryDay[] = summary.activeDays.map((day, idx) => {
+    const plantStage = getTreeStageForDays(day.dayNumber);
+    const prevPlantStage = idx > 0 ? getTreeStageForDays(summary.activeDays[idx - 1].dayNumber) : null;
+    const isStageStart = idx === 0 || (prevPlantStage !== null && plantStage.currentStage.id !== prevPlantStage.currentStage.id);
 
-  const seedMoments = [
-    {
-      dateLabel: 'Nov 12',
-      momentTitle: 'A fresh stream began in my garden.',
-      reflectionQuote: 'A quiet day finding calm in simple rhythms.',
-      snapshotType: 'stream' as const
-    },
-    {
-      dateLabel: 'Nov 10',
-      momentTitle: 'A white flower opened by the fence.',
-      reflectionQuote: 'You chose peace today.',
-      snapshotType: 'bloom' as const
-    },
-    {
-      dateLabel: 'Nov 8',
-      momentTitle: 'Golden wings found the sanctuary.',
-      reflectionQuote: 'Roots grow in quiet consistency.',
-      snapshotType: 'bridge' as const
-    },
-    {
-      dateLabel: 'Nov 4',
-      momentTitle: 'The arched wooden bridge crossed the water.',
-      reflectionQuote: 'Letting go made room for new light.',
-      snapshotType: 'bridge' as const
-    },
-    {
-      dateLabel: 'Oct 28',
-      momentTitle: 'A tender sapling rose above the earth.',
-      reflectionQuote: 'Patience blossoms in natural time.',
-      snapshotType: 'sprout' as const
+    const stageKey = `stage_${plantStage.currentStage.id}`;
+    if (isStageStart && !unlockedAtMap[stageKey]) {
+      unlockedAtMap[stageKey] = day.dateKey;
+      unlockMapChanged = true;
     }
-  ];
 
-  journalEntries.forEach((entry, idx) => {
-    diaryMoments.push({
-      id: `diary_${entry.id}`,
-      pageNumber: idx + 1,
-      totalPages: totalDiaryPages,
-      dateLabel: entry.dateTag || 'Nov 12',
-      momentTitle: entry.title || 'A gentle reflection.',
-      reflectionQuote: entry.preview ? `"${entry.preview.slice(0, 110)}..."` : '"A quiet day finding calm in simple rhythms."',
-      journalEntryId: entry.id,
-      snapshotType: idx % 2 === 0 ? 'stream' : 'bloom'
+    let unlockedToday: string | null = null;
+    if (isStageStart && unlockedAtMap[stageKey] === day.dateKey) {
+      unlockedToday = plantStage.currentStage.name;
+    } else {
+      for (const disc of unlockedDiscoveries) {
+        if (unlockedAtMap[`discovery_${disc.id}`] === day.dateKey) {
+          unlockedToday = disc.title;
+          break;
+        }
+      }
+    }
+
+    const items: DiaryDayItem[] = [];
+
+    const tasksOnDay = tasksState.tasks.filter((t) => {
+      if (!t.completed) return false;
+      const d = t.completedAt ? new Date(t.completedAt) : t.createdAt ? new Date(t.createdAt) : null;
+      return d ? formatLocalDate(d) === day.dateKey : false;
     });
-  });
 
-  seedMoments.forEach((sm, idx) => {
-    if (diaryMoments.length < totalDiaryPages) {
-      diaryMoments.push({
-        id: `diary_seed_${idx}`,
-        pageNumber: diaryMoments.length + 1,
-        totalPages: totalDiaryPages,
-        dateLabel: sm.dateLabel,
-        momentTitle: sm.momentTitle,
-        reflectionQuote: sm.reflectionQuote,
-        snapshotType: sm.snapshotType
+    if (tasksOnDay.length > 0) {
+      tasksOnDay.forEach((t) => {
+        items.push({ type: 'task', label: t.title });
+      });
+    } else if (day.tasksDone > 0) {
+      items.push({
+        type: 'task',
+        label: `Finished ${day.tasksDone} ${day.tasksDone === 1 ? 'task' : 'tasks'}`
       });
     }
+
+    const habitsOnDay = tasksState.habits.filter((h) =>
+      (h.completedDates || []).includes(day.dateKey)
+    );
+    if (habitsOnDay.length > 0) {
+      habitsOnDay.forEach((h) => {
+        items.push({ type: 'habit', label: h.name });
+      });
+    } else if (day.habitsChecked > 0) {
+      items.push({
+        type: 'habit',
+        label: `Completed ${day.habitsChecked} ${day.habitsChecked === 1 ? 'habit' : 'habits'}`
+      });
+    }
+
+    const journalsOnDay = journalEntries.filter((j) => {
+      const d = new Date(j.createdAt || fallbackLaunch);
+      return formatLocalDate(d) === day.dateKey;
+    });
+    if (journalsOnDay.length > 0) {
+      journalsOnDay.forEach((j) => {
+        items.push({ type: 'journal', label: j.title || 'Journal entry' });
+      });
+    } else if (day.journalWritten) {
+      items.push({ type: 'journal', label: 'Wrote in journal' });
+    }
+
+    const urgesOnDay = (tasksState.reset?.urgesResisted || []).filter((u) => {
+      const d = u.timestamp ? new Date(u.timestamp) : null;
+      const k = u.date || (d ? formatLocalDate(d) : null);
+      return k === day.dateKey;
+    });
+    if (urgesOnDay.length > 0) {
+      items.push({
+        type: 'urge',
+        label: `Resisted ${urgesOnDay.length} ${urgesOnDay.length === 1 ? 'urge' : 'urges'}`
+      });
+    } else if (day.urgesResisted > 0) {
+      items.push({
+        type: 'urge',
+        label: `Resisted ${day.urgesResisted} ${day.urgesResisted === 1 ? 'urge' : 'urges'}`
+      });
+    }
+
+    return {
+      dateKey: day.dateKey,
+      dateLabel: day.dateLabel,
+      dayNumber: day.dayNumber,
+      plantStage,
+      isStageStart,
+      items,
+      unlockedToday
+    };
+  });
+
+  if (unlockMapChanged) {
+    persistUnlockedAtMap();
+  }
+
+  const diaryMoments: GardenDiaryMoment[] = diaryDays.map((dd, idx) => {
+    const primaryItem = dd.items[0]?.label || dd.plantStage.currentStage.name;
+    const snapType: GardenDiaryMoment['snapshotType'] =
+      dd.items.some((it) => it.type === 'journal')
+        ? 'bloom'
+        : dd.items.some((it) => it.type === 'habit')
+          ? 'sprout'
+          : dd.items.some((it) => it.type === 'task')
+            ? 'bridge'
+            : 'stream';
+
+    return {
+      id: `diary_day_${dd.dayNumber}`,
+      pageNumber: idx + 1,
+      totalPages: diaryDays.length || 1,
+      dateLabel: dd.dateLabel,
+      momentTitle: dd.unlockedToday ? `Unlocked ${dd.unlockedToday}` : primaryItem,
+      reflectionQuote: dd.isStageStart
+        ? `A new season begins: ${dd.plantStage.currentStage.subtitle}`
+        : 'Every little step becomes part of your story.',
+      snapshotType: snapType
+    };
   });
 
   return {
@@ -205,7 +316,7 @@ export function deriveGarden(): DerivedGardenState {
     pathDays: summary.activeDays,
     latestDayNumber: daysGrown,
     diaryMoments,
+    diaryDays,
     summary
   };
 }
-

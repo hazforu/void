@@ -36,7 +36,9 @@ export function GardenComparison({
   const insets = useSafeAreaInsets();
   const [sliderIndex, setSliderIndex] = useState(3);
 
-  const sliderSteps = [1, 7, 14, totalDays];
+  const sliderSteps = totalDays > 0
+    ? [1, Math.min(7, totalDays), Math.min(14, totalDays), totalDays]
+    : [0, 0, 0, 0];
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
@@ -110,34 +112,40 @@ export function GardenComparison({
         <View style={styles.monthlySection}>
           <Text style={styles.monthHeader}>{currentMonthName}</Text>
 
-          <View style={styles.metricsList}>
-            <View style={styles.metricRow}>
-              <View style={styles.metricCheckWrap}>
-                <Check size={14} color={Palette.warmApricot} strokeWidth={2.5} />
-              </View>
-              <Text style={styles.metricText}>
-                {activeDaysCount} days you showed up
-              </Text>
+          {activeDaysCount === 0 ? (
+            <View style={styles.waitingCard}>
+              <Text style={styles.waitingText}>Your first page is waiting</Text>
             </View>
+          ) : (
+            <View style={styles.metricsList}>
+              <View style={styles.metricRow}>
+                <View style={styles.metricCheckWrap}>
+                  <Check size={14} color={Palette.warmApricot} strokeWidth={2.5} />
+                </View>
+                <Text style={styles.metricText}>
+                  {activeDaysCount} {activeDaysCount === 1 ? 'day' : 'days'} you showed up
+                </Text>
+              </View>
 
-            <View style={styles.metricRow}>
-              <View style={styles.metricCheckWrap}>
-                <Check size={14} color={Palette.warmApricot} strokeWidth={2.5} />
+              <View style={styles.metricRow}>
+                <View style={styles.metricCheckWrap}>
+                  <Check size={14} color={Palette.warmApricot} strokeWidth={2.5} />
+                </View>
+                <Text style={styles.metricText}>
+                  {tasksFinishedCount} {tasksFinishedCount === 1 ? 'task' : 'tasks'} finished
+                </Text>
               </View>
-              <Text style={styles.metricText}>
-                {tasksFinishedCount} tasks finished
-              </Text>
-            </View>
 
-            <View style={styles.metricRow}>
-              <View style={styles.metricCheckWrap}>
-                <BookOpen size={14} color={Palette.warmApricot} strokeWidth={2} />
+              <View style={styles.metricRow}>
+                <View style={styles.metricCheckWrap}>
+                  <BookOpen size={14} color={Palette.warmApricot} strokeWidth={2} />
+                </View>
+                <Text style={styles.metricText}>
+                  {diaryPagesWrittenCount} {diaryPagesWrittenCount === 1 ? 'diary page' : 'diary pages'} written
+                </Text>
               </View>
-              <Text style={styles.metricText}>
-                {diaryPagesWrittenCount} diary pages written
-              </Text>
             </View>
-          </View>
+          )}
         </View>
 
         {showYouCameBackCard && (
@@ -366,6 +374,18 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     color: Palette.obsidianTextMuted,
     marginTop: 2
+  },
+  waitingCard: {
+    paddingVertical: 18,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  waitingText: {
+    ...font('serif', '400'),
+    fontSize: 15,
+    fontStyle: 'italic',
+    color: '#A89E96',
+    textAlign: 'center'
   }
 });
 

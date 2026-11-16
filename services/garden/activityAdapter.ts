@@ -1,5 +1,5 @@
 import { getTasksState, formatLocalDate, MONTH_NAMES } from '@/constants/TasksStore';
-import { getJournalEntries } from '@/constants/JournalStore';
+import { getJournalEntries, getFirstLaunchDate } from '@/constants/JournalStore';
 
 export interface DayActivity {
   dayNumber: number;
@@ -56,6 +56,7 @@ function resolveDayTitle(activity: {
 export function extractActivitySummary(): ActivitySummary {
   const tasksState = getTasksState();
   const journalEntries = getJournalEntries();
+  const fallbackLaunch = getFirstLaunchDate();
 
   const now = new Date();
   const currentMonthIdx = now.getMonth();
@@ -68,7 +69,11 @@ export function extractActivitySummary(): ActivitySummary {
 
   tasksState.tasks.forEach((t) => {
     if (t.completed) {
-      const d = t.createdAt ? new Date(t.createdAt) : now;
+      const d = t.completedAt
+        ? new Date(t.completedAt)
+        : t.createdAt
+        ? new Date(t.createdAt)
+        : now;
       const key = formatLocalDate(d);
       const existing = dateMap.get(key) || { tasksDone: 0, habitsChecked: 0, journalWritten: false, urgesResisted: 0, rawDate: d };
       existing.tasksDone += 1;
@@ -102,38 +107,26 @@ export function extractActivitySummary(): ActivitySummary {
   });
 
   journalEntries.forEach((j) => {
-    const key = formatLocalDate(now);
-    const existing = dateMap.get(key) || { tasksDone: 0, habitsChecked: 0, journalWritten: false, urgesResisted: 0, rawDate: now };
+    const iso = j.createdAt || fallbackLaunch;
+    const d = new Date(iso);
+    const key = formatLocalDate(d);
+    const existing = dateMap.get(key) || { tasksDone: 0, habitsChecked: 0, journalWritten: false, urgesResisted: 0, rawDate: d };
     existing.journalWritten = true;
     dateMap.set(key, existing);
   });
 
   const sortedKeys = Array.from(dateMap.keys()).sort();
 
-  const baselineDays = 26;
-  const activeCount = Math.max(baselineDays, sortedKeys.length);
-
-  const activeDays: DayActivity[] = [];
-
-  for (let i = 1; i <= activeCount; i++) {
-    const key = sortedKeys[i - 1] || `2026-11-${String(Math.min(30, i)).padStart(2, '0')}`;
-    const data = dateMap.get(key) || {
-      tasksDone: i % 2 === 0 ? 1 : 0,
-      habitsChecked: i % 3 === 0 ? 1 : 0,
-      journalWritten: i % 5 === 0,
-      urgesResisted: i % 7 === 0 ? 1 : 0,
-      rawDate: new Date(2026, 10, Math.min(30, i))
-    };
-
+  const activeDays: DayActivity[] = sortedKeys.map((key, idx) => {
+    const data = dateMap.get(key)!;
     const d = data.rawDate;
     const mName = MONTH_NAMES[d.getMonth()] || 'Nov';
     const dayNum = d.getDate();
     const dateLabel = `${mName} ${dayNum}`;
-
     const { title, quote } = resolveDayTitle(data);
 
-    activeDays.push({
-      dayNumber: i,
+    return {
+      dayNumber: idx + 1,
       dateKey: key,
       dateLabel,
       tasksDone: data.tasksDone,
@@ -142,24 +135,21 @@ export function extractActivitySummary(): ActivitySummary {
       urgesResisted: data.urgesResisted,
       dayTitle: title,
       reflectionQuote: quote
-    });
-  }
+    };
+  });
 
+  const currentMonthPrefix = `-${String(currentMonthIdx + 1).padStart(2, '0')}-`;
   let currentMonthActive = 0;
   let currentMonthTasks = 0;
   let currentMonthDiary = 0;
 
   activeDays.forEach((a) => {
-    if (a.dateKey.includes(`-${String(currentMonthIdx + 1).padStart(2, '0')}-`) || a.dateLabel.includes('Nov')) {
+    if (a.dateKey.includes(currentMonthPrefix)) {
       currentMonthActive += 1;
       currentMonthTasks += a.tasksDone;
       if (a.journalWritten) currentMonthDiary += 1;
     }
   });
-
-  const finalCurrentMonthActive = Math.max(18, currentMonthActive);
-  const finalCurrentMonthTasks = Math.max(14, currentMonthTasks);
-  const finalCurrentMonthDiary = Math.max(8, currentMonthDiary);
 
   const completedTasksCount = tasksState.tasks.filter((t) => t.completed).length;
   let totalHabitCheckIns = 0;
@@ -168,19 +158,18 @@ export function extractActivitySummary(): ActivitySummary {
   });
 
   return {
-    totalActiveDays: activeCount,
+    totalActiveDays: activeDays.length,
     activeDays,
     currentMonthName,
-    currentMonthActiveDays: finalCurrentMonthActive,
-    currentMonthTasksFinished: finalCurrentMonthTasks,
-    currentMonthDiaryPagesWritten: finalCurrentMonthDiary,
-    hasGapFollowedByReturn: true,
-    totalCompletedTasks: Math.max(14, completedTasksCount),
-    totalHabitCheckIns: Math.max(21, totalHabitCheckIns),
+    currentMonthActiveDays: currentMonthActive,
+    currentMonthTasksFinished: currentMonthTasks,
+    currentMonthDiaryPagesWritten: currentMonthDiary,
+    hasGapFollowedByReturn: false,
+    totalCompletedTasks: completedTasksCount,
+    totalHabitCheckIns,
     activeHabitsCount: tasksState.habits.length,
-    cleanStreakDays: tasksState.reset?.cleanStreakDays || 12,
-    urgesResistedCount: tasksState.reset?.urgesResisted?.length || 3,
+    cleanStreakDays: tasksState.reset?.cleanStreakDays || 0,
+    urgesResistedCount: tasksState.reset?.urgesResisted?.length || 0,
     journalEntriesCount: journalEntries.length
   };
 }
-

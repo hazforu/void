@@ -13,6 +13,7 @@ interface SaplingPillProps {
 }
 
 export function SaplingPill({ stageName, daysGrown, subtitle, onPress }: SaplingPillProps) {
+  const hasNoDays = daysGrown === 0;
   return (
     <Pressable
       style={styles.pillContainer}
@@ -27,9 +28,11 @@ export function SaplingPill({ stageName, daysGrown, subtitle, onPress }: Sapling
 
       <View style={styles.textColumn}>
         <Text style={styles.titleText}>
-          {stageName} · {daysGrown} days
+          {hasNoDays ? 'Seed' : `${stageName} · ${daysGrown} ${daysGrown === 1 ? 'day' : 'days'}`}
         </Text>
-        <Text style={styles.subtitleText}>{subtitle}</Text>
+        <Text style={styles.subtitleText}>
+          {hasNoDays ? 'Your first page is waiting' : subtitle}
+        </Text>
       </View>
 
       <ChevronRight size={18} color="#9E928A" strokeWidth={1.8} />
