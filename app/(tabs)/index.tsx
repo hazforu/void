@@ -19,7 +19,7 @@ import {
   X,
   CheckCircle2,
   Wind,
-  BookHeart,
+  Feather,
   User
 } from 'lucide-react-native';
 
@@ -29,6 +29,7 @@ import { useColorScheme } from '@/components/useColorScheme';
 import { useScale } from '@/constants/Responsive';
 import { useTasksStore } from '@/constants/TasksStore';
 import { useMoodStore, formatDateKey, MoodType } from '@/constants/MoodStore';
+import { ThePauseModal } from '@/components/tasks/letgo/ThePauseModal';
 
 interface MoodConfigItem {
   name: MoodType;
@@ -287,17 +288,18 @@ export default function HomeScreen() {
   const [selectedMood, setSelectedMood] = useState<MoodType | null>(() => todayMood);
   const [selectedDay, setSelectedDay] = useState<number>(() => new Date().getDate());
   const [calendarVisible, setCalendarVisible] = useState(false);
+  const [showPauseModal, setShowPauseModal] = useState(false);
   const [modalSelectedRecord, setModalSelectedRecord] = useState<DayBloom | null>(null);
 
   useEffect(() => {
     setSelectedMood(todayMood);
   }, [todayMood]);
 
-  const { tasks: allTasks, toggleTask } = useTasksStore();
+  const { tasks: allTasks, toggleTask, recordUrgeResisted } = useTasksStore();
   const tasks = useMemo(() => {
     const todayStr = formatDateKey(new Date());
     const todayList = allTasks.filter(
-      (t) => t.dueDate === 'Today' || t.dueDate === todayStr
+      (t) => t.dueDate === 'Today' || t.dueDate <= todayStr
     );
     return (todayList.length > 0 ? todayList : allTasks.filter((t) => !t.completed)).slice(0, 4);
   }, [allTasks]);
@@ -595,31 +597,70 @@ export default function HomeScreen() {
 
       <View style={[styles.sanctuaryGrid, { gap: sc(12), marginBottom: sc(28) }]}>
         <Pressable
-          style={[styles.sanctuaryCard, { borderRadius: sc(18), padding: sc(14) }]}
-          onPress={() => router.push('/tasks' as any)}
+          style={({ pressed }) => [
+            styles.sanctuaryCard,
+            pressed && styles.sanctuaryCardPressed,
+            { borderRadius: sc(20), padding: sc(15) }
+          ]}
+          onPress={() => setShowPauseModal(true)}
+          accessibilityLabel="The Pause - 1-minute calm breath"
         >
-          <View style={[styles.sanctuaryIconBox, { width: sc(34), height: sc(34), borderRadius: sc(10), backgroundColor: 'rgba(216, 180, 212, 0.12)' }]}>
-            <Wind size={sc(17)} color="#D8B4D4" />
+          <View style={styles.sanctuaryCardTopRow}>
+            <View style={[styles.sanctuaryIconBox, styles.sanctuaryIconBoxPause, { width: sc(36), height: sc(36), borderRadius: sc(12) }]}>
+              <Wind size={sc(18)} color={Palette.warmApricot} strokeWidth={1.9} />
+            </View>
+            <View style={[styles.sanctuaryPillTag, styles.sanctuaryPillTagPause]}>
+              <Text style={[styles.sanctuaryPillTagText, { color: Palette.warmApricot, fontSize: fs(9.5) }]}>
+                BREATHE
+              </Text>
+            </View>
           </View>
-          <Text style={[styles.sanctuaryCardTitle, { fontSize: fs(13.5) }]}>The Pause</Text>
-          <Text style={[styles.sanctuaryCardDesc, { fontSize: fs(11), lineHeight: fs(15) }]}>
-            1-minute calm breath when urges arise
-          </Text>
+
+          <View style={styles.sanctuaryCardBottomBlock}>
+            <Text style={[styles.sanctuaryCardTitle, { fontSize: fs(15) }]}>The Pause</Text>
+            <Text style={[styles.sanctuaryCardDesc, { fontSize: fs(11.5), lineHeight: fs(16) }]}>
+              1-min calm breath when urges arise
+            </Text>
+          </View>
         </Pressable>
 
         <Pressable
-          style={[styles.sanctuaryCard, { borderRadius: sc(18), padding: sc(14) }]}
+          style={({ pressed }) => [
+            styles.sanctuaryCard,
+            pressed && styles.sanctuaryCardPressed,
+            { borderRadius: sc(20), padding: sc(15) }
+          ]}
           onPress={() => router.push('/notes/thought-dump' as any)}
+          accessibilityLabel="Thought Dump - Empty your mind"
         >
-          <View style={[styles.sanctuaryIconBox, { width: sc(34), height: sc(34), borderRadius: sc(10), backgroundColor: 'rgba(244, 114, 182, 0.12)' }]}>
-            <BookHeart size={sc(17)} color="#F472B6" />
+          <View style={styles.sanctuaryCardTopRow}>
+            <View style={[styles.sanctuaryIconBox, styles.sanctuaryIconBoxDump, { width: sc(36), height: sc(36), borderRadius: sc(12) }]}>
+              <Feather size={sc(18)} color={Palette.flowerSage} strokeWidth={1.9} />
+            </View>
+            <View style={[styles.sanctuaryPillTag, styles.sanctuaryPillTagDump]}>
+              <Text style={[styles.sanctuaryPillTagText, { color: Palette.flowerSage, fontSize: fs(9.5) }]}>
+                WRITE
+              </Text>
+            </View>
           </View>
-          <Text style={[styles.sanctuaryCardTitle, { fontSize: fs(13.5) }]}>Thought Dump</Text>
-          <Text style={[styles.sanctuaryCardDesc, { fontSize: fs(11), lineHeight: fs(15) }]}>
-            Empty your heavy mind without judgment
-          </Text>
+
+          <View style={styles.sanctuaryCardBottomBlock}>
+            <Text style={[styles.sanctuaryCardTitle, { fontSize: fs(15) }]}>Thought Dump</Text>
+            <Text style={[styles.sanctuaryCardDesc, { fontSize: fs(11.5), lineHeight: fs(16) }]}>
+              Unburden your mind without judgment
+            </Text>
+          </View>
         </Pressable>
       </View>
+
+      <ThePauseModal
+        visible={showPauseModal}
+        onClose={() => setShowPauseModal(false)}
+        onUrgeResisted={() => {
+          recordUrgeResisted();
+          setShowPauseModal(false);
+        }}
+      />
 
       <Modal
         visible={calendarVisible}
@@ -987,11 +1028,52 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Palette.obsidianBorder,
     backgroundColor: Palette.obsidianSurface,
+    justifyContent: 'space-between',
+    minHeight: 136,
+  },
+  sanctuaryCardPressed: {
+    opacity: 0.88,
+    transform: [{ scale: 0.985 }],
+  },
+  sanctuaryCardTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   sanctuaryIconBox: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: Spacing.sm,
+  },
+  sanctuaryIconBoxPause: {
+    backgroundColor: 'rgba(212, 163, 115, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.24)',
+  },
+  sanctuaryIconBoxDump: {
+    backgroundColor: 'rgba(143, 162, 135, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(143, 162, 135, 0.24)',
+  },
+  sanctuaryPillTag: {
+    paddingHorizontal: 7,
+    paddingVertical: 3.5,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+  },
+  sanctuaryPillTagPause: {
+    backgroundColor: 'rgba(212, 163, 115, 0.08)',
+    borderColor: 'rgba(212, 163, 115, 0.22)',
+  },
+  sanctuaryPillTagDump: {
+    backgroundColor: 'rgba(143, 162, 135, 0.08)',
+    borderColor: 'rgba(143, 162, 135, 0.22)',
+  },
+  sanctuaryPillTagText: {
+    ...font('mono', '600'),
+    letterSpacing: 0.8,
+  },
+  sanctuaryCardBottomBlock: {
+    marginTop: 18,
   },
   sanctuaryCardTitle: {
     ...font('serif', '600'),

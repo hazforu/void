@@ -96,11 +96,22 @@ function loadUnlockedAtMap() {
 }
 loadUnlockedAtMap();
 
+let unlockMapPersistTimeout: any = null;
+
 function persistUnlockedAtMap() {
-  try {
-    storage.setItem(STORAGE_KEY_UNLOCKED_AT, JSON.stringify(unlockedAtMap));
-    storage.setItem(STORAGE_KEY_STICKY_DISCOVERIES, JSON.stringify(stickyUnlockedIds));
-  } catch {}
+  if (unlockMapPersistTimeout) {
+    clearTimeout(unlockMapPersistTimeout);
+  }
+  unlockMapPersistTimeout = setTimeout(() => {
+    try {
+      storage.setItem(STORAGE_KEY_UNLOCKED_AT, JSON.stringify(unlockedAtMap));
+      storage.setItem(STORAGE_KEY_STICKY_DISCOVERIES, JSON.stringify(stickyUnlockedIds));
+    } catch (err) {
+      if (__DEV__) {
+        console.warn('Failed to persist unlock map:', err);
+      }
+    }
+  }, 300);
 }
 
 function hashHabitId(id: string): number {

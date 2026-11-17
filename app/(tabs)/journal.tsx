@@ -273,10 +273,19 @@ export default function JournalScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [activeSegment, setActiveSegment] = useState<JournalSegment>('daily');
-  const { folders, addFolder } = useFolders();
-  const defaultFolders = ['Ideas', 'Poems', 'Stories']
-    .map((name) => folders.find((f) => f.name === name))
-    .filter((f): f is NonNullable<typeof f> => Boolean(f));
+  const {
+    folders,
+    notes,
+    dumpItems,
+    addFolder,
+    setNotes,
+    setDumpItems,
+    addDumpItem,
+    deleteDumpItem
+  } = useFolders();
+
+  const [selectedFolderFilter, setSelectedFolderFilter] = useState<string | null>(null);
+  const displayFolders = folders.slice(0, 5);
 
   const [dumpModalVisible, setDumpModalVisible] = useState(false);
   const [searchModalVisible, setSearchModalVisible] = useState(false);
@@ -362,72 +371,11 @@ export default function JournalScreen() {
 
   const { journalEntries, dreamEntries, setJournalEntries, setDreamEntries } = useJournalStore();
 
-  const [notes, setNotes] = useState<NoteItem[]>([
-    {
-      id: 'n1',
-      folder: 'IDEAS',
-      title: 'Minimalist desk setup with natural light',
-      preview: 'A solid walnut surface, single mechanical keyboard, warm brass lamp, and a small ceramic pot with jade plant.',
-      dateTag: 'NOV 8',
-      categoryColor: Palette.moodJoyful
-    },
-    {
-      id: 'n2',
-      folder: 'POEMS',
-      title: 'Autumn dusk through rain',
-      preview: 'The street lamps flicker on one by one,\ncasting amber rings across wet slate.\nWe walk slower now that winter is near.',
-      dateTag: 'NOV 6',
-      categoryColor: Palette.moodLoved,
-      isWritingType: true
-    },
-    {
-      id: 'n3',
-      folder: '',
-      title: 'Evening wind against the terrace',
-      preview: 'Sitting outside with warm tea while the city settles down into night.',
-      dateTag: 'NOV 5',
-      categoryColor: Palette.moodCalm
-    },
-    {
-      id: 'n4',
-      folder: 'PLANS',
-      title: 'Weekend garden overhaul',
-      preview: 'Pruning overgrown sage bushes, replenishing potting soil in the terracotta containers, and setting up winter frost covers.',
-      dateTag: 'NOV 4',
-      categoryColor: Palette.moodCalm
-    },
-    {
-      id: 'n5',
-      folder: 'FAVOURITE LINES',
-      title: 'On solitude and patience',
-      preview: '"Do not hurry: how could you ever be anywhere else than here?"',
-      dateTag: 'OCT 29',
-      categoryColor: Palette.moodTired,
-      isWritingType: true,
-      dumpSnippets: ['"Do not hurry: how could you ever be anywhere else than here?"']
-    }
-  ]);
-
-  const [dumpItems, setDumpItems] = useState<DumpItem[]>([
-    {
-      id: 'dump1',
-      text: 'Too many tabs open in my mind this afternoon. Stepped away from screens for thirty minutes.',
-      time: '4:30 PM',
-      dayTag: 'YESTERDAY'
-    },
-    {
-      id: 'dump2',
-      text: 'Every book I opened had blank pages that slowly filled with calligraphy as I read them.',
-      time: '2:20 AM',
-      dayTag: 'SEP 15'
-    },
-    {
-      id: 'dump3',
-      text: '"Do not hurry: how could you ever be anywhere else than here?"',
-      time: '11:45 PM',
-      dayTag: 'OCT 29'
-    }
-  ]);
+  const displayedNotes = useMemo(() => {
+    if (!selectedFolderFilter) return notes;
+    const target = selectedFolderFilter.trim().toLowerCase();
+    return notes.filter((n) => (n.folder || '').trim().toLowerCase() === target);
+  }, [notes, selectedFolderFilter]);
 
   const hasSelection = selection.start !== selection.end;
   const selStart = Math.min(selection.start, selection.end);
@@ -461,14 +409,7 @@ export default function JournalScreen() {
       showToast('Select text first to send to Dump');
       return;
     }
-    const newItem: DumpItem = {
-      id: `dump_${Date.now()}`,
-      text: textToDump,
-      time: 'Just now',
-      dayTag: 'TODAY'
-    };
-    setDumpItems((prev) => [newItem, ...prev]);
-
+    addDumpItem(textToDump);
     if (!editorDumpSnippets.includes(textToDump)) {
       setEditorDumpSnippets((prev) => [...prev, textToDump]);
     }
@@ -531,18 +472,12 @@ export default function JournalScreen() {
 
   const handleAddDump = () => {
     if (!dumpInput.trim()) return;
-    const newItem: DumpItem = {
-      id: Date.now().toString(),
-      text: dumpInput.trim(),
-      time: 'Just now',
-      dayTag: 'TODAY'
-    };
-    setDumpItems([newItem, ...dumpItems]);
+    addDumpItem(dumpInput.trim());
     setDumpInput('');
   };
 
   const handleDeleteDump = (id: string) => {
-    setDumpItems(dumpItems.filter((item) => item.id !== id));
+    deleteDumpItem(id);
   };
 
   const handleDeleteCurrent = () => {
@@ -971,102 +906,136 @@ export default function JournalScreen() {
                 onPress={() => router.push('/notes/folders')}
                 accessibilityLabel="See all folders"
               >
-                <Text style={styles.seeAllText}>See all</Text>
+                <Text style={styles.seeAllText}>See all ({folders.length})</Text>
               </Pressable>
             </View>
 
             <View style={styles.folderGrid}>
-              {defaultFolders.map((folder) => (
-                <FolderCard
-                  key={folder.id}
-                  folder={folder}
-                  onPress={() => { }}
-                />
-              ))}
+              {displayFolders.map((folder) => {
+                const isSel =
+                  selectedFolderFilter?.trim().toLowerCase() ===
+                  folder.name.trim().toLowerCase();
+                return (
+                  <FolderCard
+                    key={folder.id}
+                    folder={folder}
+                    isSelected={isSel}
+                    onPress={() => {
+                      const norm = folder.name.trim().toLowerCase();
+                      setSelectedFolderFilter((cur) =>
+                        cur?.trim().toLowerCase() === norm ? null : folder.name
+                      );
+                    }}
+                  />
+                );
+              })}
               <NewFolderTile onPress={() => setNewFolderModalVisible(true)} />
             </View>
 
             <View style={styles.sectionHeaderRowSimple}>
-              <Text style={styles.sectionHeadingSerif}>Recent Notes</Text>
+              <Text style={styles.sectionHeadingSerif}>
+                {selectedFolderFilter ? `${selectedFolderFilter} Notes` : 'Recent Notes'}
+              </Text>
+              {selectedFolderFilter && (
+                <Pressable
+                  onPress={() => setSelectedFolderFilter(null)}
+                  style={styles.clearFilterChip}
+                  accessibilityLabel="Clear folder filter"
+                >
+                  <X size={12} color="#A89E96" />
+                  <Text style={styles.clearFilterChipText}>Show all</Text>
+                </Pressable>
+              )}
             </View>
 
             <View style={styles.cardsStack}>
-              {notes.map((note) => (
-                <Pressable
-                  key={note.id}
-                  style={[
-                    styles.journalCardSurface,
-                    { borderLeftWidth: 3.5, borderLeftColor: note.categoryColor }
-                  ]}
-                  onPress={() => {
-                    setEditingId(note.id);
-                    setEditorType('note');
-                    setEditorTitle(note.title);
-                    setEditorBody(note.preview);
-                    setEditorFolder(note.folder || 'IDEAS');
-                    setEditorIsWritingType(Boolean(note.isWritingType));
-                    setEditorThemeColor(note.categoryColor || Palette.moodCalm);
-                    setEditorFont(note.fontFamily || (note.isWritingType ? 'serif' : 'sans'));
-                    setEditorPhotos(note.photos || []);
-                    setEditorDumpSnippets(note.dumpSnippets || []);
-                    setEditorFormats(
-                      note.formats ??
-                      legacySnippetsToRanges(note.preview, note.highlightSnippets, note.boldSnippets, note.italicSnippets)
-                    );
-                    resetEditorSelection();
-                    setEditorPreviewMode(false);
-                    setEditorModalVisible(true);
-                  }}
-                >
-                  <View style={styles.cardContentRow}>
-                    <View style={styles.cardTextCol}>
-                      <View style={styles.noteCardTitleRow}>
-                        <Text style={[styles.cardTitleSerif, { flex: 1 }]} numberOfLines={1}>
-                          {note.title}
-                        </Text>
-                        {Boolean(note.folder) && (
-                          <View style={styles.noteFolderIconSlot}>
-                            {renderNoteFolderIcon(note.folder)}
-                          </View>
-                        )}
-                      </View>
-                      <View style={styles.cardPreviewRow}>
-                        <Text
-                          style={note.isWritingType ? styles.cardBodyPreviewSerif : styles.cardBodyPreview}
-                          numberOfLines={1}
-                          ellipsizeMode="tail"
-                        >
-                          {note.preview}
-                        </Text>
-                        {Boolean(note.dumpSnippets && note.dumpSnippets.length > 0) && (
-                          <Pressable
-                            style={styles.cardDumpMarkerBadge}
-                            onPress={(e) => {
-                              e.stopPropagation?.();
-                              setDumpModalVisible(true);
-                            }}
-                            hitSlop={8}
-                            accessibilityLabel="View in Thought Dump"
+              {displayedNotes.length === 0 ? (
+                <View style={styles.emptyNotesBox}>
+                  <Text style={styles.emptyNotesTitle}>
+                    No notes in {selectedFolderFilter || 'this section'} yet
+                  </Text>
+                  <Text style={styles.emptyNotesSubtitle}>
+                    Tap the plus button below to write a note.
+                  </Text>
+                </View>
+              ) : (
+                displayedNotes.map((note) => (
+                  <Pressable
+                    key={note.id}
+                    style={[
+                      styles.journalCardSurface,
+                      { borderLeftWidth: 3.5, borderLeftColor: note.categoryColor }
+                    ]}
+                    onPress={() => {
+                      setEditingId(note.id);
+                      setEditorType('note');
+                      setEditorTitle(note.title);
+                      setEditorBody(note.preview);
+                      setEditorFolder(note.folder || 'IDEAS');
+                      setEditorIsWritingType(Boolean(note.isWritingType));
+                      setEditorThemeColor(note.categoryColor || Palette.moodCalm);
+                      setEditorFont(note.fontFamily || (note.isWritingType ? 'serif' : 'sans'));
+                      setEditorPhotos(note.photos || []);
+                      setEditorDumpSnippets(note.dumpSnippets || []);
+                      setEditorFormats(
+                        note.formats ??
+                        legacySnippetsToRanges(note.preview, note.highlightSnippets, note.boldSnippets, note.italicSnippets)
+                      );
+                      resetEditorSelection();
+                      setEditorPreviewMode(false);
+                      setEditorModalVisible(true);
+                    }}
+                  >
+                    <View style={styles.cardContentRow}>
+                      <View style={styles.cardTextCol}>
+                        <View style={styles.noteCardTitleRow}>
+                          <Text style={[styles.cardTitleSerif, { flex: 1 }]} numberOfLines={1}>
+                            {note.title}
+                          </Text>
+                          {Boolean(note.folder) && (
+                            <View style={styles.noteFolderIconSlot}>
+                              {renderNoteFolderIcon(note.folder)}
+                            </View>
+                          )}
+                        </View>
+                        <View style={styles.cardPreviewRow}>
+                          <Text
+                            style={note.isWritingType ? styles.cardBodyPreviewSerif : styles.cardBodyPreview}
+                            numberOfLines={1}
+                            ellipsizeMode="tail"
                           >
-                            <ThoughtDumpIcon size={13} color={Palette.warmApricot} />
-                          </Pressable>
-                        )}
+                            {note.preview}
+                          </Text>
+                          {Boolean(note.dumpSnippets && note.dumpSnippets.length > 0) && (
+                            <Pressable
+                              style={styles.cardDumpMarkerBadge}
+                              onPress={(e) => {
+                                e.stopPropagation?.();
+                                setDumpModalVisible(true);
+                              }}
+                              hitSlop={8}
+                              accessibilityLabel="View in Thought Dump"
+                            >
+                              <ThoughtDumpIcon size={13} color={Palette.warmApricot} />
+                            </Pressable>
+                          )}
+                        </View>
+                        <Text style={styles.cardTimestampMono}>
+                          {note.folder ? `${note.folder} · ${note.dateTag}` : note.dateTag}
+                        </Text>
                       </View>
-                      <Text style={styles.cardTimestampMono}>
-                        {note.folder ? `${note.folder} · ${note.dateTag}` : note.dateTag}
-                      </Text>
+                      {Boolean(note.photos?.length) && (
+                        <Image
+                          source={note.photos![0]}
+                          style={styles.cardPhotoThumbnail}
+                          contentFit="cover"
+                          transition={150}
+                        />
+                      )}
                     </View>
-                    {Boolean(note.photos?.length) && (
-                      <Image
-                        source={note.photos![0]}
-                        style={styles.cardPhotoThumbnail}
-                        contentFit="cover"
-                        transition={150}
-                      />
-                    )}
-                  </View>
-                </Pressable>
-              ))}
+                  </Pressable>
+                ))
+              )}
             </View>
           </View>
         )}
@@ -1597,7 +1566,10 @@ export default function JournalScreen() {
       <CreateFolderModal
         visible={newFolderModalVisible}
         onClose={() => setNewFolderModalVisible(false)}
-        onCreate={addFolder}
+        onCreate={(name) => {
+          const created = addFolder(name);
+          if (created) setSelectedFolderFilter(created.name);
+        }}
       />
 
       <Modal
@@ -1670,6 +1642,45 @@ const styles = StyleSheet.create({
   mainScreenWrapper: {
     flex: 1,
     position: 'relative',
+  },
+  clearFilterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Palette.obsidianBorder
+  },
+  clearFilterChipText: {
+    fontFamily: font('sans', '500').fontFamily,
+    fontSize: 11,
+    color: '#FAF5EE'
+  },
+  emptyNotesBox: {
+    paddingVertical: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Palette.obsidianSurface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Palette.obsidianBorder,
+    paddingHorizontal: 16
+  },
+  emptyNotesTitle: {
+    fontFamily: font('serif', '600').fontFamily,
+    fontSize: 15,
+    color: '#FAF5EE',
+    marginBottom: 4,
+    textAlign: 'center'
+  },
+  emptyNotesSubtitle: {
+    fontFamily: font('sans', '400').fontFamily,
+    fontSize: 12,
+    color: '#A89E96',
+    textAlign: 'center'
   },
   container: {
     flex: 1,

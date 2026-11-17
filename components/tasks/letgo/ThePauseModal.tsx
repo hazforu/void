@@ -25,8 +25,8 @@ import { font } from '@/constants/Theme';
 interface ThePauseModalProps {
   visible: boolean;
   onClose: () => void;
-  onUrgeResisted: () => void;
-  onLogSlip: () => void;
+  onUrgeResisted?: () => void;
+  onLogSlip?: () => void;
 }
 
 export function ThePauseModal({
@@ -119,7 +119,7 @@ export function ThePauseModal({
   };
 
   const handleFinishRodeItOut = () => {
-    onUrgeResisted();
+    if (onUrgeResisted) onUrgeResisted();
     onClose();
   };
 
@@ -265,18 +265,20 @@ export function ThePauseModal({
             </Text>
           </Pressable>
 
-          <Pressable
-            style={styles.slipFromPauseLink}
-            onPress={() => {
-              onClose();
-              onLogSlip();
-            }}
-            accessibilityLabel="Urge still overwhelming? Log a slip"
-          >
-            <Text style={styles.slipFromPauseText}>
-              Urge still overwhelming? Log a slip
-            </Text>
-          </Pressable>
+          {onLogSlip && (
+            <Pressable
+              style={styles.slipFromPauseLink}
+              onPress={() => {
+                onClose();
+                onLogSlip();
+              }}
+              accessibilityLabel="Urge still overwhelming? Log a slip"
+            >
+              <Text style={styles.slipFromPauseText}>
+                Urge still overwhelming? Log a slip
+              </Text>
+            </Pressable>
+          )}
         </View>
       </View>
     </Modal>

@@ -5,30 +5,45 @@ export interface StorageDriver {
 }
 
 class WebStorage implements StorageDriver {
+  private memoryFallback: Map<string, string> = new Map();
+
   getItem(key: string): string | null {
     if (typeof window !== 'undefined' && window.localStorage) {
       try {
         return window.localStorage.getItem(key);
-      } catch {
-        return null;
+      } catch (err) {
+        if (__DEV__) {
+          console.warn('Web localStorage getItem error:', err);
+        }
+        return this.memoryFallback.get(key) ?? null;
       }
     }
-    return null;
+    return this.memoryFallback.get(key) ?? null;
   }
 
   setItem(key: string, value: string): void {
+    this.memoryFallback.set(key, value);
     if (typeof window !== 'undefined' && window.localStorage) {
       try {
         window.localStorage.setItem(key, value);
-      } catch {}
+      } catch (err) {
+        if (__DEV__) {
+          console.warn('Web localStorage setItem error:', err);
+        }
+      }
     }
   }
 
   removeItem(key: string): void {
+    this.memoryFallback.delete(key);
     if (typeof window !== 'undefined' && window.localStorage) {
       try {
         window.localStorage.removeItem(key);
-      } catch {}
+      } catch (err) {
+        if (__DEV__) {
+          console.warn('Web localStorage removeItem error:', err);
+        }
+      }
     }
   }
 }

@@ -1,33 +1,54 @@
-import React, { useEffect, useState } from 'react';
-import {
-  StyleSheet,
-  View,
-  Image,
-  ImageSourcePropType,
-  Pressable,
-  useWindowDimensions,
-  LayoutChangeEvent
-} from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { LayoutChangeEvent, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, {
-  useSharedValue,
+  Easing,
   useAnimatedStyle,
-  withRepeat,
+  useDerivedValue,
+  useSharedValue,
+  withDelay,
   withSequence,
-  withTiming,
-  cancelAnimation,
-  Easing
+  withTiming
 } from 'react-native-reanimated';
-import Svg, {
-  Defs,
-  RadialGradient,
-  LinearGradient,
-  Stop,
-  Ellipse,
-  Rect,
-  Path
-} from 'react-native-svg';
 import { AtmosphereType } from '@/constants/GardenStore';
 import { GardenDiscoveryItem, GardenHabitFlower } from '@/services/garden/deriveGarden';
+import { storage } from '@/services/storage/storageAdapter';
+import {
+  AtmosphereLayer,
+  Butterfly,
+  Cam,
+  FogDrift,
+  Firefly,
+  GrowSprite,
+  RainLayer,
+  SoilBed,
+  Tuft,
+  Water,
+  WetTint,
+  perspective,
+  useClock,
+  useWind
+} from './scene/sceneParts';
+import {
+  ATMOS,
+  BG,
+  BG_H,
+  BG_W,
+  FLOWER_CHECKINS,
+  FLOWER_FAMILY,
+  FLOWER_FRAMES,
+  GROUND,
+  MEMBERS,
+  PATCHES,
+  POND_BOX,
+  STREAM_BOX,
+  TREE_DAYS,
+  TREE_FRAMES,
+  TREE_POS,
+  TREE_TUFTS,
+  TUFTS,
+  WATER_LEVELS,
+  WATER_TASKS
+} from './scene/sceneConfig';
 
 interface GardenSceneProps {
   atmosphere?: AtmosphereType;
@@ -36,428 +57,73 @@ interface GardenSceneProps {
   habitFlowers: GardenHabitFlower[];
   onSelectElement: (elementId: string) => void;
   cardHeight?: number;
+
+  daysGrown?: number;
+
+  totalTasks?: number;
+  totalCompletedTasks?: number;
 }
 
-const BG_W = 848;
-const BG_H = 1264;
-const TREE_X = 424;
-const TREE_Y = 870;
-const TREE_BOX_W = 440;
-const TREE_BOX_H = 480;
+function stagePos(v: number, keys: number[]) {
+  if (v <= keys[0]) return 0;
+  for (let i = 1; i < keys.length; i++) {
+    if (v <= keys[i]) return i - 1 + (v - keys[i - 1]) / (keys[i] - keys[i - 1]);
+  }
+  return keys.length - 1;
+}
 
-const BACKGROUND = require('@/assets/grow/garden/background.webp');
+function waterLevel(tasks: number) {
+  if (tasks <= 0) return 0;
+  for (let i = 1; i < WATER_TASKS.length; i++) {
+    if (tasks <= WATER_TASKS[i]) {
+      const t = (tasks - WATER_TASKS[i - 1]) / (WATER_TASKS[i] - WATER_TASKS[i - 1]);
+      return WATER_LEVELS[i - 1] + (WATER_LEVELS[i] - WATER_LEVELS[i - 1]) * t;
+    }
+  }
+  return 1;
+}
 
-const TREE_IMAGES: ImageSourcePropType[] = [
-  require('@/assets/grow/diary/plant_seed.webp'),
-  require('@/assets/grow/diary/plant_sprout.webp'),
-  require('@/assets/grow/diary/plant_sapling.webp'),
-  require('@/assets/grow/diary/plant_young.webp'),
-  require('@/assets/grow/diary/plant_mature.webp'),
-  require('@/assets/grow/diary/plant_flourishing.webp')
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+const SEEN_KEY = '@void_grow_scene_seen_v2';
+const SLOT_KEY = '@void_grow_slots_v1';
+
+interface Seen {
+  days: number;
+  tasks: number;
+  flowers: Record<string, number>;
+}
+
+function readJSON<T>(key: string): T | null {
+  try {
+    const raw = storage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+function writeJSON(key: string, value: unknown) {
+  try {
+    storage.setItem(key, JSON.stringify(value));
+  } catch {}
+}
+
+const FIREFLY_SPOTS: [number, number][] = [
+  [300, 700],
+  [560, 760],
+  [150, 780],
+  [700, 720],
+  [420, 950],
+  [90, 680],
+  [820, 860],
+  [240, 900]
 ];
+const FIREFLY_MS = [4500, 5400, 4900, 5100, 4200, 5800, 4700, 5300];
 
-type Asset = { source: ImageSourcePropType; w: number; h: number };
-
-const ASSETS = {
-  stream: { source: require('@/assets/grow/garden/water_stream.webp'), w: 592, h: 493 },
-  pond: { source: require('@/assets/grow/garden/water_pond.webp'), w: 669, h: 352 },
-  bridge: { source: require('@/assets/grow/garden/bridge_b.webp'), w: 315, h: 151 },
-  lantern: { source: require('@/assets/grow/garden/lantern_b.webp'), w: 148, h: 326 },
-  grass: { source: require('@/assets/grow/garden/grass_b.webp'), w: 256, h: 346 }
-} satisfies Record<string, Asset>;
-
-type FlowerType = GardenHabitFlower['flowerType'];
-
-const FLOWER_BLOOM: Record<FlowerType, Asset> = {
-  white: { source: require('@/assets/grow/garden/flower_white.webp'), w: 341, h: 542 },
-  lavender: { source: require('@/assets/grow/garden/flower_lavender.webp'), w: 263, h: 592 },
-  daisy: { source: require('@/assets/grow/garden/flower_daisy.webp'), w: 304, h: 533 },
-  chamomile: { source: require('@/assets/grow/garden/flower_chamomile.webp'), w: 268, h: 508 }
-};
-
-const FLOWER_BUD: Record<FlowerType, Asset> = {
-  white: { source: require('@/assets/grow/garden/bud_white.webp'), w: 285, h: 447 },
-  lavender: { source: require('@/assets/grow/garden/bud_lavender.webp'), w: 232, h: 471 },
-  daisy: { source: require('@/assets/grow/garden/bud_daisy.webp'), w: 237, h: 465 },
-  chamomile: { source: require('@/assets/grow/garden/bud_chamomile.webp'), w: 231, h: 460 }
-};
-
-const FLOWER_SLOTS = [
-  { x: 250, y: 925 },
-  { x: 190, y: 835 },
-  { x: 300, y: 790 },
-  { x: 440, y: 1085 },
-  { x: 545, y: 1165 },
-  { x: 625, y: 1105 },
-  { x: 705, y: 1165 },
-  { x: 480, y: 1040 }
-];
-
-const FLOWER_HEIGHT: Record<GardenHabitFlower['stage'], number> = {
-  bloom: 135,
-  bud: 105,
-  sprout: 72,
-  seed: 48
-};
-
-const GRASS_TUFTS = [
-  { x: 55, y: 1258, w: 150 },
-  { x: 800, y: 1260, w: 160 },
-  { x: 470, y: 1264, w: 130 }
-];
-
-function perspective(y: number) {
-  const t = Math.max(0, Math.min(1, (y - 820) / 380));
-  return 0.75 + 0.45 * t;
-}
-
-interface Frame {
-  s: number;
-  ox: number;
-  oy: number;
-}
-
-function Piece({
-  asset,
-  x,
-  y,
-  w,
-  h,
-  frame,
-  flip,
-  opacity
-}: {
-  asset: Asset | { source: ImageSourcePropType };
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  frame: Frame;
-  flip?: boolean;
-  opacity?: number;
-}) {
-  return (
-    <Image
-      source={asset.source}
-      resizeMode="contain"
-      pointerEvents="none"
-      style={{
-        position: 'absolute',
-        left: frame.ox + (x - w / 2) * frame.s,
-        top: frame.oy + (y - h) * frame.s,
-        width: w * frame.s,
-        height: h * frame.s,
-        opacity: opacity ?? 1,
-        transform: flip ? [{ scaleX: -1 }] : undefined
-      }}
-    />
-  );
-}
-
-function SoftShadow({
-  x,
-  y,
-  w,
-  h,
-  opacity = 0.55,
-  frame,
-  idSuffix
-}: {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  opacity?: number;
-  frame: Frame;
-  idSuffix: string;
-}) {
-  const sw = Math.max(1, w * frame.s);
-  const sh = Math.max(1, h * frame.s);
-  const gradId = `shad_${idSuffix}`;
-
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        position: 'absolute',
-        left: frame.ox + (x - w / 2) * frame.s,
-        top: frame.oy + (y - h / 2) * frame.s,
-        width: sw,
-        height: sh,
-        alignItems: 'center',
-        justifyContent: 'center'
-      }}
-    >
-      <Svg width={sw} height={sh} viewBox={`0 0 ${sw} ${sh}`}>
-        <Defs>
-          <RadialGradient id={gradId} cx="50%" cy="50%" rx="50%" ry="50%">
-            <Stop offset="0%" stopColor="#0B0806" stopOpacity={opacity} />
-            <Stop offset="42%" stopColor="#0B0806" stopOpacity={opacity * 0.65} />
-            <Stop offset="78%" stopColor="#0B0806" stopOpacity={opacity * 0.22} />
-            <Stop offset="100%" stopColor="#0B0806" stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Ellipse
-          cx={sw / 2}
-          cy={sh / 2}
-          rx={sw / 2}
-          ry={sh / 2}
-          fill={`url(#${gradId})`}
-        />
-      </Svg>
-    </View>
-  );
-}
-
-function LanternGlow({
-  x,
-  y,
-  size,
-  frame
-}: {
-  x: number;
-  y: number;
-  size: number;
-  frame: Frame;
-}) {
-  const sSize = Math.max(1, size * frame.s);
-
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        position: 'absolute',
-        left: frame.ox + (x - size / 2) * frame.s,
-        top: frame.oy + (y - size / 2) * frame.s,
-        width: sSize,
-        height: sSize
-      }}
-    >
-      <Svg width={sSize} height={sSize} viewBox={`0 0 ${sSize} ${sSize}`}>
-        <Defs>
-          <RadialGradient id="lantern_cast_light" cx="50%" cy="50%" rx="50%" ry="50%">
-            <Stop offset="0%" stopColor="#FFCC70" stopOpacity={0.42} />
-            <Stop offset="30%" stopColor="#FFA642" stopOpacity={0.22} />
-            <Stop offset="65%" stopColor="#D97724" stopOpacity={0.07} />
-            <Stop offset="100%" stopColor="#000000" stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Ellipse
-          cx={sSize / 2}
-          cy={sSize / 2}
-          rx={sSize / 2}
-          ry={sSize / 2}
-          fill="url(#lantern_cast_light)"
-        />
-      </Svg>
-    </View>
-  );
-}
-
-function AtmosphereOverlay({
-  atmosphere,
-  width,
-  height
-}: {
-  atmosphere: AtmosphereType;
-  width: number;
-  height: number;
-}) {
-  return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
-        <Defs>
-          <RadialGradient id="moonlit_sky_glow" cx="60%" cy="18%" rx="75%" ry="75%">
-            <Stop offset="0%" stopColor="#D6CAFF" stopOpacity={0.16} />
-            <Stop offset="45%" stopColor="#43366E" stopOpacity={0.28} />
-            <Stop offset="100%" stopColor="#0C0A14" stopOpacity={0.55} />
-          </RadialGradient>
-
-          <RadialGradient id="sunset_sky_glow" cx="50%" cy="14%" rx="80%" ry="80%">
-            <Stop offset="0%" stopColor="#FFC875" stopOpacity={0.26} />
-            <Stop offset="45%" stopColor="#E66212" stopOpacity={0.22} />
-            <Stop offset="100%" stopColor="#2E1307" stopOpacity={0.45} />
-          </RadialGradient>
-
-          <RadialGradient id="morning_sky_glow" cx="50%" cy="18%" rx="80%" ry="80%">
-            <Stop offset="0%" stopColor="#FFF2D6" stopOpacity={0.2} />
-            <Stop offset="55%" stopColor="#E5A66E" stopOpacity={0.12} />
-            <Stop offset="100%" stopColor="#1B130E" stopOpacity={0.34} />
-          </RadialGradient>
-
-          <RadialGradient id="daylight_sky_glow" cx="50%" cy="22%" rx="85%" ry="85%">
-            <Stop offset="0%" stopColor="#FFFEE8" stopOpacity={0.1} />
-            <Stop offset="60%" stopColor="#D8BE9A" stopOpacity={0.05} />
-            <Stop offset="100%" stopColor="#18130E" stopOpacity={0.22} />
-          </RadialGradient>
-
-          <RadialGradient id="rainy_sky_glow" cx="50%" cy="10%" rx="90%" ry="90%">
-            <Stop offset="0%" stopColor="#8294A8" stopOpacity={0.35} />
-            <Stop offset="55%" stopColor="#3C4A5A" stopOpacity={0.45} />
-            <Stop offset="100%" stopColor="#0E1318" stopOpacity={0.68} />
-          </RadialGradient>
-
-          <LinearGradient id="bottom_soil_ground" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0%" stopColor="#000000" stopOpacity={0} />
-            <Stop offset="65%" stopColor="#140F0C" stopOpacity={0.28} />
-            <Stop offset="100%" stopColor="#140F0C" stopOpacity={0.88} />
-          </LinearGradient>
-        </Defs>
-
-        <Rect
-          x={0}
-          y={0}
-          width={width}
-          height={height}
-          fill={
-            atmosphere === 'sunset'
-              ? 'url(#sunset_sky_glow)'
-              : atmosphere === 'morning'
-                ? 'url(#morning_sky_glow)'
-                : atmosphere === 'daylight'
-                  ? 'url(#daylight_sky_glow)'
-                  : atmosphere === 'rainy'
-                    ? 'url(#rainy_sky_glow)'
-                    : 'url(#moonlit_sky_glow)'
-          }
-        />
-
-        <Rect
-          x={0}
-          y={0}
-          width={width}
-          height={height}
-          fill="url(#bottom_soil_ground)"
-        />
-      </Svg>
-    </View>
-  );
-}
-
-function Sway({
-  children,
-  origin,
-  angle,
-  duration
-}: {
-  children: React.ReactNode;
-  origin: string;
-  angle: number;
-  duration: number;
-}) {
-  const v = useSharedValue(-angle);
-
-  useEffect(() => {
-    v.value = withRepeat(
-      withTiming(angle, { duration, easing: Easing.inOut(Easing.sin) }),
-      -1,
-      true
-    );
-    return () => cancelAnimation(v);
-  }, [angle, duration, v]);
-
-  const style = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${v.value}deg` }]
-  }));
-
-  return (
-    <Animated.View
-      style={[StyleSheet.absoluteFill, { transformOrigin: origin }, style]}
-      pointerEvents="none"
-    >
-      {children}
-    </Animated.View>
-  );
-}
-
-function Firefly({ left, top, duration }: { left: number; top: number; duration: number }) {
-  const x = useSharedValue(0);
-  const y = useSharedValue(0);
-  const glow = useSharedValue(0.2);
-
-  useEffect(() => {
-    x.value = withRepeat(withTiming(14, { duration, easing: Easing.inOut(Easing.sin) }), -1, true);
-    y.value = withRepeat(
-      withTiming(-12, { duration: duration * 1.3, easing: Easing.inOut(Easing.sin) }),
-      -1,
-      true
-    );
-    glow.value = withRepeat(
-      withSequence(
-        withTiming(0.85, { duration: duration / 2, easing: Easing.inOut(Easing.quad) }),
-        withTiming(0.18, { duration: duration / 2, easing: Easing.inOut(Easing.quad) })
-      ),
-      -1,
-      false
-    );
-    return () => {
-      cancelAnimation(x);
-      cancelAnimation(y);
-      cancelAnimation(glow);
-    };
-  }, [duration, x, y, glow]);
-
-  const style = useAnimatedStyle(() => ({
-    opacity: glow.value,
-    transform: [{ translateX: x.value }, { translateY: y.value }]
-  }));
-
-  return (
-    <Animated.View style={[styles.firefly, { left, top }, style]} pointerEvents="none">
-      <View style={styles.fireflyGlow} />
-      <View style={styles.fireflyDot} />
-    </Animated.View>
-  );
-}
-
-function Butterfly({
-  left,
-  top,
-  color,
-  duration
-}: {
-  left: number;
-  top: number;
-  color: string;
-  duration: number;
-}) {
-  const x = useSharedValue(0);
-  const y = useSharedValue(0);
-  const flap = useSharedValue(1);
-
-  useEffect(() => {
-    x.value = withRepeat(withTiming(34, { duration, easing: Easing.inOut(Easing.sin) }), -1, true);
-    y.value = withRepeat(
-      withTiming(-22, { duration: duration * 0.7, easing: Easing.inOut(Easing.sin) }),
-      -1,
-      true
-    );
-    flap.value = withRepeat(withTiming(0.3, { duration: 220, easing: Easing.inOut(Easing.quad) }), -1, true);
-    return () => {
-      cancelAnimation(x);
-      cancelAnimation(y);
-      cancelAnimation(flap);
-    };
-  }, [duration, x, y, flap]);
-
-  const drift = useAnimatedStyle(() => ({
-    transform: [{ translateX: x.value }, { translateY: y.value }]
-  }));
-  const wings = useAnimatedStyle(() => ({
-    transform: [{ scaleX: flap.value }]
-  }));
-
-  return (
-    <Animated.View style={[styles.butterfly, { left, top }, drift]} pointerEvents="none">
-      <Animated.View style={wings}>
-        <Svg width={24} height={16} viewBox="-20 -14 40 28">
-          <Path d="M0 0 C-6 -8, -14 -12, -18 -4 C-20 4, -8 8, 0 1" fill={color} />
-          <Path d="M0 0 C6 -8, 14 -12, 18 -4 C20 4, 8 8, 0 1" fill={color} />
-          <Path d="M0 -3 L0 4" stroke="#2B1D14" strokeWidth="1.4" />
-        </Svg>
-      </Animated.View>
-    </Animated.View>
-  );
+interface Layer {
+  id: string;
+  atmos: AtmosphereType;
+  visible: boolean;
 }
 
 export function GardenScene({
@@ -466,289 +132,375 @@ export function GardenScene({
   stageIndex,
   habitFlowers,
   onSelectElement,
-  cardHeight
+  cardHeight,
+  daysGrown,
+  totalTasks,
+  totalCompletedTasks
 }: GardenSceneProps) {
   const window = useWindowDimensions();
   const [size, setSize] = useState({ w: window.width - 40, h: cardHeight ?? 400 });
-
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     if (width > 0 && height > 0) setSize({ w: width, h: height });
   };
 
   const s = Math.max(size.w / BG_W, size.h / BG_H);
-  const frame: Frame = { s, ox: (size.w - BG_W * s) / 2, oy: size.h - BG_H * s };
-  const px = (x: number) => frame.ox + x * s;
-  const py = (y: number) => frame.oy + y * s;
+  const cam: Cam = { s, ox: (size.w - BG_W * s) / 2, oy: (size.h - BG_H * s) * 0.45 };
+  const px = (x: number) => cam.ox + x * s;
+  const py = (y: number) => cam.oy + y * s;
 
   const has = (id: string) => unlockedDiscoveries.some((d) => d.id === id);
-  const hasStream = has('stone_pond');
-  const hasPond = has('lily_pad');
-  const hasBridge = has('bridge') && hasStream;
-  const hasLantern = has('lantern');
-  const hasButterflies = has('butterflies');
-  const hasFireflies = has('fireflies');
 
-  const treeStage = Math.max(0, Math.min(TREE_IMAGES.length - 1, stageIndex));
-  const flowers = habitFlowers.slice(0, FLOWER_SLOTS.length).map((f, i) => {
-    const slot = FLOWER_SLOTS[i];
-    const asset = f.stage === 'bloom' ? FLOWER_BLOOM[f.flowerType] : FLOWER_BUD[f.flowerType];
-    const h = FLOWER_HEIGHT[f.stage] * perspective(slot.y);
-    return { key: f.habitId, f, slot, asset, h, w: (h * asset.w) / asset.h };
+  const days = daysGrown ?? [1, 3, 7, 30, 90, 180][stageIndex] ?? 1;
+  const tasks = totalTasks ?? totalCompletedTasks ?? (has('lily_pad') ? 8 : has('stone_pond') ? 4 : 0);
+  const treeTo = stagePos(Math.max(1, days), TREE_DAYS);
+  const levelTo = waterLevel(tasks);
+
+  const seenRef = useRef<Seen | null | undefined>(undefined);
+  if (seenRef.current === undefined) seenRef.current = readJSON<Seen>(SEEN_KEY);
+  const seen = seenRef.current;
+  const treeFrom = seen ? stagePos(Math.max(1, seen.days), TREE_DAYS) : treeTo;
+  const levelFrom = seen ? waterLevel(seen.tasks) : levelTo;
+
+  const flowerSig = habitFlowers.map((h) => `${h.habitId}:${h.checkIns}`).join('|');
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const cur: Seen = {
+        days: Math.max(1, days),
+        tasks,
+        flowers: Object.fromEntries(habitFlowers.map((h) => [h.habitId, h.checkIns]))
+      };
+      writeJSON(SEEN_KEY, cur);
+      seenRef.current = cur;
+    }, 2500);
+    return () => clearTimeout(t);
+
+  }, [days, tasks, flowerSig]);
+
+  const slots = useMemo(() => {
+    const stored = readJSON<Record<string, number>>(SLOT_KEY) ?? {};
+    const present = new Set(habitFlowers.map((h) => h.habitId));
+    const next: Record<string, number> = {};
+    const used = new Set<number>();
+    Object.entries(stored).forEach(([id, slot]) => {
+      if (present.has(id) && slot < PATCHES.length && !used.has(slot)) {
+        next[id] = slot;
+        used.add(slot);
+      }
+    });
+    habitFlowers.forEach((h) => {
+      if (next[h.habitId] != null) return;
+      for (let i = 0; i < PATCHES.length; i++) {
+        if (!used.has(i)) {
+          next[h.habitId] = i;
+          used.add(i);
+          break;
+        }
+      }
+    });
+    return next;
+  }, [habitFlowers]);
+  useEffect(() => {
+    writeJSON(SLOT_KEY, slots);
+  }, [slots]);
+
+  const wind = useWind();
+  const flowClock = useClock(3000);
+  const slowClock = useClock(9000);
+  const rippleClock = useClock(3600);
+
+  const level = useSharedValue(levelFrom);
+  const rainEvent = useSharedValue(0);
+  const ambientRain = useSharedValue(0);
+  const rain = useDerivedValue(() => Math.max(rainEvent.value, ambientRain.value));
+
+  useEffect(() => {
+    if (levelTo > level.value + 0.01) {
+
+      rainEvent.value = withDelay(
+        500,
+        withSequence(
+          withTiming(1, { duration: 1600 }),
+          withDelay(4600, withTiming(0, { duration: 3000 }))
+        )
+      );
+      level.value = withDelay(
+        1900,
+        withTiming(levelTo, { duration: 6500, easing: Easing.inOut(Easing.quad) })
+      );
+    } else if (levelTo < level.value - 0.01) {
+      level.value = withTiming(levelTo, { duration: 2000 });
+    }
+  }, [levelTo, level, rainEvent]);
+
+  useEffect(() => {
+    ambientRain.value = withTiming(atmosphere === 'rainy' ? 0.7 : 0, { duration: 1500 });
+  }, [atmosphere, ambientRain]);
+
+  const layerCount = useRef(0);
+  const [layers, setLayers] = useState<Layer[]>([
+    { id: `atm0_${atmosphere}`, atmos: atmosphere, visible: true }
+  ]);
+  useEffect(() => {
+    setLayers((prev) => {
+      const cur = prev[prev.length - 1];
+      if (cur.atmos === atmosphere) return prev;
+      layerCount.current += 1;
+      return [
+        { ...cur, visible: false },
+        { id: `atm${layerCount.current}_${atmosphere}`, atmos: atmosphere, visible: true }
+      ];
+    });
+    const t = setTimeout(() => setLayers((prev) => prev.filter((l) => l.visible)), 1500);
+    return () => clearTimeout(t);
+  }, [atmosphere]);
+
+  const appear = useSharedValue(0);
+  useEffect(() => {
+    appear.value = withTiming(1, { duration: 700, easing: Easing.out(Easing.quad) });
+  }, [appear]);
+  const appearStyle = useAnimatedStyle(() => ({ opacity: appear.value }));
+
+  const cfg = ATMOS[atmosphere] ?? ATMOS.moonlit;
+  const items: { y: number; node: React.ReactNode }[] = [];
+
+  const treeGrass = (p: number) => clamp01(p / 3);
+  TREE_TUFTS.forEach((t, i) => {
+    const g = GROUND[t[0]];
+    const y = TREE_POS.y + t[2];
+    items.push({
+      y,
+      node: (
+        <Tuft
+          key={`tt${i}`}
+          src={g.src}
+          w={g.w}
+          h={g.h}
+          dw={t[3]}
+          flip={!!t[4]}
+          from={treeGrass(treeFrom)}
+          to={treeGrass(treeTo)}
+          wind={wind}
+          cam={cam}
+          x={TREE_POS.x + t[1]}
+          y={y}
+          scale={perspective(TREE_POS.y)}
+          phase={i * 1.3}
+        />
+      )
+    });
   });
-  const backFlowers = flowers.filter((f) => f.slot.y < TREE_Y);
-  const frontFlowers = flowers.filter((f) => f.slot.y >= TREE_Y);
+  items.push({
+    y: TREE_POS.y,
+    node: (
+      <GrowSprite
+        key="tree"
+        frames={TREE_FRAMES}
+        from={treeFrom}
+        to={treeTo}
+        wind={wind}
+        cam={cam}
+        x={TREE_POS.x}
+        y={TREE_POS.y}
+        scale={1}
+        windAmp={Math.max(0.5, 1.6 - 0.14 * treeTo)}
+        phase={0}
+        delay={900}
+        duration={5200}
+        shadowWidth={110 + treeTo * 28}
+      />
+    )
+  });
 
-  const renderFlower = (item: (typeof flowers)[number]) => (
-    <Piece
-      key={item.key}
-      asset={item.asset}
-      x={item.slot.x}
-      y={item.slot.y}
-      w={item.w}
-      h={item.h}
-      frame={frame}
-      opacity={item.f.stage === 'seed' ? 0.75 : 1}
-    />
-  );
+  const patchBoxes: { key: string; x: number; y: number; w: number; h: number; id: string }[] = [];
+  habitFlowers.forEach((h) => {
+    const slot = slots[h.habitId];
+    if (slot == null) return;
+    const P = PATCHES[slot];
+    const family = FLOWER_FAMILY[h.flowerType];
+    const frames = FLOWER_FRAMES[family];
+    const pTo = stagePos(h.checkIns, FLOWER_CHECKINS);
+    const seenCount = seen?.flowers?.[h.habitId];
+    const pFrom = seen ? (seenCount == null ? -1 : stagePos(seenCount, FLOWER_CHECKINS)) : pTo;
+    const pers = perspective(P.y);
 
-  const streamW = 400;
-  const pondW = 360;
-  const bridgeW = 210;
-  const lanternH = 215;
+    items.push({
+      y: P.y - 3,
+      node: (
+        <SoilBed
+          key={`bed_${h.habitId}`}
+          src={(slot % 2 === 0 ? GROUND.bed_a : GROUND.bed_b).src}
+          w={(slot % 2 === 0 ? GROUND.bed_a : GROUND.bed_b).w}
+          h={(slot % 2 === 0 ? GROUND.bed_a : GROUND.bed_b).h}
+          from={pFrom}
+          to={pTo}
+          cam={cam}
+          x={P.x}
+          y={P.y + 8}
+          scale={pers * 0.8}
+        />
+      )
+    });
+
+    TUFTS.forEach((t, i) => {
+      const g = GROUND[t[0]];
+      const y = P.y + t[2];
+      items.push({
+        y,
+        node: (
+          <Tuft
+            key={`tf_${h.habitId}_${i}`}
+            src={g.src}
+            w={g.w}
+            h={g.h}
+            dw={t[3]}
+            flip={!!t[4]}
+            from={clamp01(pFrom / 2)}
+            to={clamp01(pTo / 2)}
+            wind={wind}
+            cam={cam}
+            x={P.x + t[1]}
+            y={y}
+            scale={pers}
+            phase={slot * 0.9 + i * 1.7}
+          />
+        )
+      });
+    });
+
+    MEMBERS.forEach((m, mi) => {
+      const y = P.y + m[1];
+      const lag = m[3];
+      items.push({
+        y,
+        node: (
+          <GrowSprite
+            key={`pl_${h.habitId}_${mi}`}
+            frames={frames}
+            from={Math.max(-1, pFrom - lag)}
+            to={Math.max(-1, pTo - lag)}
+            wind={wind}
+            cam={cam}
+            x={P.x + m[0]}
+            y={y}
+            scale={perspective(y) * m[2]}
+            windAmp={family === 'tulip' ? 1.6 : 2.3}
+            windK={mi === 1 ? 2 : 1}
+            phase={slot * 1.7 + mi * 2.3}
+            delay={700 + mi * 350 + slot * 180}
+            duration={3600}
+          />
+        )
+      });
+    });
+
+    patchBoxes.push({
+      key: h.habitId,
+      id: `flower_${h.flowerType}`,
+      x: P.x - 100,
+      y: P.y - 200 * pers,
+      w: 200,
+      h: 225 * pers
+    });
+  });
+
+  items.sort((a, b) => a.y - b.y);
+
+  const treeH = 130 + (390 * clamp01(treeTo / 8));
+  const fireflyCount = Math.min(cfg.fireflies, 2 + (has('fireflies') ? 6 : 0));
+  const showButterflies = cfg.butterflies > 0 && has('butterflies');
 
   return (
-    <View
+    <Animated.View
       style={[
         styles.cardFrame,
-        cardHeight ? { height: cardHeight, minHeight: cardHeight } : null
+        cardHeight ? { height: cardHeight, minHeight: cardHeight } : null,
+        appearStyle
       ]}
       onLayout={onLayout}
     >
-      <Image
-        source={BACKGROUND}
-        resizeMode="cover"
-        pointerEvents="none"
-        style={{
-          position: 'absolute',
-          left: frame.ox,
-          top: frame.oy,
-          width: BG_W * s,
-          height: BG_H * s
-        }}
+      <Water
+        cam={cam}
+        level={level}
+        rain={rain}
+        flowClock={flowClock}
+        slowClock={slowClock}
+        rippleClock={rippleClock}
+        bgSources={BG}
       />
 
-      {hasStream && (
-        <Piece
-          asset={ASSETS.stream}
-          x={640}
-          y={1060}
-          w={streamW}
-          h={(streamW * ASSETS.stream.h) / ASSETS.stream.w}
-          frame={frame}
-          flip
-        />
-      )}
-      {hasPond && (
-        <>
-          <SoftShadow
-            x={215}
-            y={1170}
-            w={pondW * 0.9}
-            h={75}
-            opacity={0.48}
-            frame={frame}
-            idSuffix="pond"
-          />
-          <Piece
-            asset={ASSETS.pond}
-            x={215}
-            y={1170}
-            w={pondW}
-            h={(pondW * ASSETS.pond.h) / ASSETS.pond.w}
-            frame={frame}
-          />
-        </>
-      )}
-      {hasBridge && (
-        <>
-          <SoftShadow
-            x={640}
-            y={945}
-            w={190}
-            h={44}
-            opacity={0.52}
-            frame={frame}
-            idSuffix="bridge"
-          />
-          <Piece
-            asset={ASSETS.bridge}
-            x={640}
-            y={935}
-            w={bridgeW}
-            h={(bridgeW * ASSETS.bridge.h) / ASSETS.bridge.w}
-            frame={frame}
-          />
-        </>
-      )}
-      {hasLantern && (
-        <>
-          <LanternGlow x={115} y={830} size={240} frame={frame} />
-          <SoftShadow
-            x={115}
-            y={885}
-            w={85}
-            h={26}
-            opacity={0.58}
-            frame={frame}
-            idSuffix="lantern"
-          />
-          <Piece
-            asset={ASSETS.lantern}
-            x={115}
-            y={880}
-            w={(lanternH * ASSETS.lantern.w) / ASSETS.lantern.h}
-            h={lanternH}
-            frame={frame}
-          />
-        </>
-      )}
+      <FogDrift w={size.w} h={size.h} wind={wind} opacity={cfg.fog + 0.05} color="#DCE0EE" />
 
-      {backFlowers.map(renderFlower)}
+      {items.map((it) => it.node)}
 
-      <SoftShadow
-        x={TREE_X}
-        y={TREE_Y - 4}
-        w={treeStage === 0 ? 110 : 150 + treeStage * 24}
-        h={treeStage === 0 ? 32 : 42 + treeStage * 5}
-        opacity={0.65}
-        frame={frame}
-        idSuffix="tree"
-      />
-      <Sway
-        origin={`${px(TREE_X)}px ${py(TREE_Y)}px`}
-        angle={treeStage >= 3 ? 0.7 : 1.4}
-        duration={treeStage >= 3 ? 6400 : 4800}
-      >
-        <TreeImage source={TREE_IMAGES[treeStage]} frame={frame} />
-      </Sway>
+      <WetTint rain={rain} />
 
-      {frontFlowers.map(renderFlower)}
-
-      {GRASS_TUFTS.map((g, i) => (
-        <Piece
-          key={i}
-          asset={ASSETS.grass}
-          x={g.x}
-          y={g.y}
-          w={g.w}
-          h={(g.w * ASSETS.grass.h) / ASSETS.grass.w}
-          frame={frame}
+      {layers.map((l) => (
+        <AtmosphereLayer
+          key={l.id}
+          id={l.id}
+          cfg={ATMOS[l.atmos]}
+          visible={l.visible}
+          w={size.w}
+          h={size.h}
+          cam={cam}
+          rain={rain}
         />
       ))}
 
-      <AtmosphereOverlay atmosphere={atmosphere} width={size.w} height={size.h} />
+      <RainLayer w={size.w} h={size.h} rain={rain} />
 
-      <Firefly left={px(300)} top={py(700)} duration={4500} />
-      <Firefly left={px(560)} top={py(760)} duration={5400} />
-      {hasFireflies && (
-        <>
-          <Firefly left={px(150)} top={py(780)} duration={4900} />
-          <Firefly left={px(700)} top={py(720)} duration={5100} />
-          <Firefly left={px(420)} top={py(950)} duration={4200} />
-          <Firefly left={px(90)} top={py(680)} duration={5800} />
-        </>
-      )}
-
-      {hasButterflies && (
+      {FIREFLY_SPOTS.slice(0, fireflyCount).map(([x, y], i) => (
+        <Firefly key={`ff${i}`} left={px(x)} top={py(y)} duration={FIREFLY_MS[i]} />
+      ))}
+      {showButterflies && (
         <>
           <Butterfly left={px(330)} top={py(760)} color="#E8B868" duration={4200} />
-          <Butterfly left={px(560)} top={py(720)} color="#FFE294" duration={5200} />
+          <Butterfly left={px(640)} top={py(720)} color="#FFE294" duration={5200} />
         </>
       )}
 
       <Pressable
         style={[
           styles.hotspot,
-          {
-            left: px(TREE_X - TREE_BOX_W / 2),
-            top: py(TREE_Y - TREE_BOX_H),
-            width: TREE_BOX_W * s,
-            height: TREE_BOX_H * s
-          }
+          { left: px(TREE_POS.x - 200), top: py(TREE_POS.y - treeH), width: 400 * s, height: treeH * s }
         ]}
         onPress={() => onSelectElement('tree')}
         accessibilityRole="button"
         accessibilityLabel="Explore garden"
       />
-      {hasStream && (
+      {has('stone_pond') && (
         <Pressable
-          style={[styles.hotspot, { left: px(450), top: py(780), width: 390 * s, height: 280 * s }]}
-          onPress={() => onSelectElement('stone_pond')}
-          accessibilityRole="button"
-          accessibilityLabel="Stone pond"
-        />
-      )}
-      {hasPond && (
-        <Pressable
-          style={[styles.hotspot, { left: px(40), top: py(985), width: 350 * s, height: 185 * s }]}
-          onPress={() => onSelectElement('lily_pad')}
-          accessibilityRole="button"
-          accessibilityLabel="Water lilies"
-        />
-      )}
-      {hasBridge && (
-        <Pressable
-          style={[styles.hotspot, { left: px(540), top: py(830), width: 200 * s, height: 105 * s }]}
-          onPress={() => onSelectElement('bridge')}
-          accessibilityRole="button"
-          accessibilityLabel="Arched bridge"
-        />
-      )}
-      {hasLantern && (
-        <Pressable
-          style={[styles.hotspot, { left: px(65), top: py(665), width: 100 * s, height: 215 * s }]}
-          onPress={() => onSelectElement('lantern')}
-          accessibilityRole="button"
-          accessibilityLabel="Garden lantern"
-        />
-      )}
-      {flowers.map((item) => (
-        <Pressable
-          key={`hit_${item.key}`}
           style={[
             styles.hotspot,
-            {
-              left: px(item.slot.x - item.w / 2),
-              top: py(item.slot.y - item.h),
-              width: item.w * s,
-              height: item.h * s
-            }
+            { left: px(STREAM_BOX.x), top: py(STREAM_BOX.y), width: STREAM_BOX.w * s, height: STREAM_BOX.h * s }
           ]}
-          onPress={() => onSelectElement(`flower_${item.f.flowerType}`)}
+          onPress={() => onSelectElement('stone_pond')}
           accessibilityRole="button"
-          accessibilityLabel={item.f.habitName}
+          accessibilityLabel="Stream"
+        />
+      )}
+      {has('lily_pad') && (
+        <Pressable
+          style={[
+            styles.hotspot,
+            { left: px(POND_BOX.x), top: py(POND_BOX.y), width: POND_BOX.w * s, height: POND_BOX.h * s }
+          ]}
+          onPress={() => onSelectElement('lily_pad')}
+          accessibilityRole="button"
+          accessibilityLabel="Pond"
+        />
+      )}
+      {patchBoxes.map((b) => (
+        <Pressable
+          key={`hit_${b.key}`}
+          style={[styles.hotspot, { left: px(b.x), top: py(b.y), width: b.w * s, height: b.h * s }]}
+          onPress={() => onSelectElement(b.id)}
+          accessibilityRole="button"
+          accessibilityLabel="Habit flowers"
         />
       ))}
-    </View>
-  );
-}
-
-function TreeImage({ source, frame }: { source: ImageSourcePropType; frame: Frame }) {
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        position: 'absolute',
-        left: frame.ox + (TREE_X - TREE_BOX_W / 2) * frame.s,
-        top: frame.oy + (TREE_Y - TREE_BOX_H) * frame.s,
-        width: TREE_BOX_W * frame.s,
-        height: TREE_BOX_H * frame.s,
-        justifyContent: 'flex-end'
-      }}
-    >
-      <Image source={source} resizeMode="contain" style={{ width: '100%', height: '100%' }} />
-    </View>
+    </Animated.View>
   );
 }
 
@@ -767,30 +519,5 @@ const styles = StyleSheet.create({
   },
   hotspot: {
     position: 'absolute'
-  },
-  firefly: {
-    position: 'absolute',
-    width: 12,
-    height: 12,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  fireflyGlow: {
-    position: 'absolute',
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: 'rgba(255, 230, 130, 0.22)'
-  },
-  fireflyDot: {
-    width: 2.5,
-    height: 2.5,
-    borderRadius: 1.25,
-    backgroundColor: '#FFFBE2'
-  },
-  butterfly: {
-    position: 'absolute',
-    width: 24,
-    height: 16
   }
 });

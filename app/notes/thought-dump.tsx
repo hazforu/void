@@ -14,6 +14,7 @@ import { Check, Sparkles } from 'lucide-react-native';
 import Colors, { Palette } from '@/constants/Colors';
 import { Typography, Spacing, Radius } from '@/constants/Theme';
 import { useColorScheme } from '@/components/useColorScheme';
+import { useFolders } from '@/constants/FoldersStore';
 
 export default function ThoughtDumpScreen() {
   const router = useRouter();
@@ -21,8 +22,12 @@ export default function ThoughtDumpScreen() {
   const theme = Colors[colorScheme];
   const [content, setContent] = useState('');
   const [saved, setSaved] = useState(false);
+  const { addDumpItem } = useFolders();
 
   const handleSave = () => {
+    if (content.trim()) {
+      addDumpItem(content.trim());
+    }
     setSaved(true);
     setTimeout(() => {
       setSaved(false);

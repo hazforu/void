@@ -63,14 +63,27 @@ export function renderNoteFolderIcon(folderName?: string) {
 
 export function FolderCard({
   folder,
-  onPress
+  onPress,
+  isSelected
 }: {
   folder: FolderItem;
   onPress?: () => void;
+  isSelected?: boolean;
 }) {
   return (
-    <Pressable style={styles.folderTile} onPress={onPress}>
-      <View style={styles.folderTileIconWrapper}>
+    <Pressable
+      style={[
+        styles.folderTile,
+        isSelected && styles.folderTileSelected
+      ]}
+      onPress={onPress}
+    >
+      <View
+        style={[
+          styles.folderTileIconWrapper,
+          isSelected && styles.folderTileIconWrapperSelected
+        ]}
+      >
         <FolderIconBadge iconName={folder.icon} />
       </View>
       <View style={styles.folderTileTextColumn}>
@@ -78,7 +91,7 @@ export function FolderCard({
           {folder.name}
         </Text>
         <Text style={styles.folderTileCount}>
-          {folder.count} notes
+          {folder.count ?? 0} notes
         </Text>
       </View>
     </Pressable>
@@ -163,6 +176,10 @@ const styles = StyleSheet.create({
     gap: 10,
     minHeight: 50,
   },
+  folderTileSelected: {
+    borderColor: '#FAF5EE',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
   folderTileIconWrapper: {
     width: 30,
     height: 30,
@@ -170,6 +187,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  folderTileIconWrapperSelected: {
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
   },
   folderTileTextColumn: {
     flex: 1,

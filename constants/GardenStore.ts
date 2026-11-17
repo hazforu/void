@@ -62,17 +62,28 @@ function loadSettings() {
 
 loadSettings();
 
+let gardenPersistTimeout: any = null;
+
 function persistSettings() {
-  try {
-    storage.setItem(
-      STORAGE_KEY_SETTINGS,
-      JSON.stringify({
-        atmosphere: storedAtmosphere,
-        autoAtmosphere: storedAutoAtmosphere,
-        dismissedDiscoveryIds: storedDismissedDiscoveryIds
-      })
-    );
-  } catch {}
+  if (gardenPersistTimeout) {
+    clearTimeout(gardenPersistTimeout);
+  }
+  gardenPersistTimeout = setTimeout(() => {
+    try {
+      storage.setItem(
+        STORAGE_KEY_SETTINGS,
+        JSON.stringify({
+          atmosphere: storedAtmosphere,
+          autoAtmosphere: storedAutoAtmosphere,
+          dismissedDiscoveryIds: storedDismissedDiscoveryIds
+        })
+      );
+    } catch (err) {
+      if (__DEV__) {
+        console.warn('Failed to persist garden settings:', err);
+      }
+    }
+  }, 300);
 }
 
 let currentDerived = deriveGarden();

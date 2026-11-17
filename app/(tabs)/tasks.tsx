@@ -151,6 +151,85 @@ function getCalendarMatrix(year: number, month: number): CalendarDay[] {
   return matrix;
 }
 
+function resolveDueDateToIso(dueSelection: string, exactDate?: string): string {
+  if (exactDate && exactDate.trim()) {
+    return exactDate.trim();
+  }
+  const now = new Date();
+  if (dueSelection === 'Today') {
+    return formatLocalDate(now);
+  }
+  if (dueSelection === 'Tomorrow') {
+    const tm = new Date(now);
+    tm.setDate(tm.getDate() + 1);
+    return formatLocalDate(tm);
+  }
+  if (dueSelection === 'This Weekend') {
+    const day = now.getDay();
+    const diff = (6 - day + 7) % 7 || 7;
+    const sat = new Date(now);
+    sat.setDate(sat.getDate() + diff);
+    return formatLocalDate(sat);
+  }
+  if (dueSelection === 'Upcoming') {
+    const up = new Date(now);
+    up.setDate(up.getDate() + 7);
+    return formatLocalDate(up);
+  }
+  return dueSelection;
+}
+
+function isTaskDueToday(taskDueDate: string): boolean {
+  if (!taskDueDate) return false;
+  if (taskDueDate === 'Today') return true;
+  const todayStr = formatLocalDate(new Date());
+  return taskDueDate <= todayStr;
+}
+
+function formatTaskDueDateDisplay(dueDate: string): string {
+  if (!dueDate) return '';
+  if (dueDate === 'Today') return 'Today';
+  if (dueDate === 'Tomorrow') return 'Tomorrow';
+  const todayStr = formatLocalDate(new Date());
+  const tm = new Date();
+  tm.setDate(tm.getDate() + 1);
+  const tmStr = formatLocalDate(tm);
+  if (dueDate === todayStr) return 'Today';
+  if (dueDate === tmStr) return 'Tomorrow';
+  if (dueDate < todayStr) return 'Overdue';
+
+  const parts = dueDate.split('-');
+  if (parts.length === 3) {
+    const y = Number(parts[0]);
+    const m = Number(parts[1]);
+    const d = Number(parts[2]);
+    if (y && m && d) {
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return `${months[m - 1]} ${d}`;
+    }
+  }
+  return dueDate;
+}
+
+function getNextRescheduleDate(currentDueDate: string): string {
+  const now = new Date();
+  const todayStr = formatLocalDate(now);
+  const tm = new Date(now);
+  tm.setDate(tm.getDate() + 1);
+  const tmStr = formatLocalDate(tm);
+  const up = new Date(now);
+  up.setDate(up.getDate() + 7);
+  const upStr = formatLocalDate(up);
+
+  if (currentDueDate <= todayStr || currentDueDate === 'Today') {
+    return tmStr;
+  }
+  if (currentDueDate === tmStr || currentDueDate === 'Tomorrow') {
+    return upStr;
+  }
+  return todayStr;
+}
+
 export default function TasksScreen() {
   const insets = useSafeAreaInsets();
   const { sc, fs } = useScale();
@@ -204,6 +283,10 @@ export default function TasksScreen() {
 
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
   const [selectedHabit, setSelectedHabit] = useState<HabitItem | null>(null);
+  const activeSelectedHabit = useMemo(() => {
+    if (!selectedHabit) return null;
+    return habits.find((h) => h.id === selectedHabit.id) || selectedHabit;
+  }, [selectedHabit, habits]);
   const [showHabitHistoryModal, setShowHabitHistoryModal] = useState(false);
 
   const [showAddHabitModal, setShowAddHabitModal] = useState(false);
@@ -244,7 +327,7 @@ export default function TasksScreen() {
 
   const todayDateStr = formatLocalDate(new Date());
 
-  const todayTasks = useMemo(() => tasks.filter((t) => t.dueDate === 'Today'), [tasks]);
+  const todayTasks = useMemo(() => tasks.filter((t) => isTaskDueToday(t.dueDate)), [tasks]);
   const completedTodayCount = useMemo(() => todayTasks.filter((t) => t.completed).length, [todayTasks]);
   const totalTodayCount = todayTasks.length;
   const progressRatio = totalTodayCount > 0 ? completedTodayCount / totalTodayCount : 0;
@@ -252,9 +335,9 @@ export default function TasksScreen() {
   const filteredTasks = useMemo(() => {
     let list = tasks;
     if (activeFilter === 'today') {
-      list = tasks.filter((t) => t.dueDate === 'Today');
+      list = tasks.filter((t) => isTaskDueToday(t.dueDate));
     } else if (activeFilter === 'upcoming') {
-      list = tasks.filter((t) => t.dueDate !== 'Today' && !t.completed);
+      list = tasks.filter((t) => !isTaskDueToday(t.dueDate) && !t.completed);
     } else if (activeFilter === 'done') {
       list = tasks.filter((t) => t.completed);
     }
@@ -267,10 +350,11 @@ export default function TasksScreen() {
 
   const activeHabits = useMemo(() => habits.filter((h) => !h.paused), [habits]);
 
-  const weeklyConsistency = useMemo(() => {
+  const currentWeekDays = useMemo(() => {
     const monday = getMondayOfWeek(new Date());
-    const daysData: { label: string; dateStr: string; ratio: number; isToday: boolean; isFuture: boolean }[] = [];
-    const weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const days: { label: string; fullLabel: string; dateStr: string; isToday: boolean; isFuture: boolean; dayIndex: number }[] = [];
+    const shortLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const fullLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -281,37 +365,46 @@ export default function TasksScreen() {
       const isToday = dStr === todayDateStr;
       const isFuture = d.getTime() > today.getTime();
 
-      let ratio = 0;
-      if (!isFuture && activeHabits.length > 0) {
-        const completedOnDay = activeHabits.filter((h) => h.completedDates && h.completedDates.includes(dStr)).length;
-        ratio = completedOnDay / activeHabits.length;
-      }
-
-      daysData.push({
-        label: weekdays[i],
+      days.push({
+        label: shortLabels[i],
+        fullLabel: fullLabels[i],
         dateStr: dStr,
-        ratio,
         isToday,
-        isFuture
+        isFuture,
+        dayIndex: i
       });
     }
 
-    return daysData;
-  }, [activeHabits, todayDateStr]);
+    return days;
+  }, [todayDateStr]);
+
+  const weeklyConsistency = useMemo(() => {
+    return currentWeekDays.map((day) => {
+      let ratio = 0;
+      if (!day.isFuture && activeHabits.length > 0) {
+        const completedOnDay = activeHabits.filter((h) => h.completedDates && h.completedDates.includes(day.dateStr)).length;
+        ratio = completedOnDay / activeHabits.length;
+      }
+
+      return {
+        label: day.label,
+        dateStr: day.dateStr,
+        ratio,
+        isToday: day.isToday,
+        isFuture: day.isFuture
+      };
+    });
+  }, [currentWeekDays, activeHabits]);
 
   const pastSevenDays = useMemo(() => {
-    const dates: string[] = [];
-    for (let i = 6; i >= 0; i--) {
-      dates.push(getPastDate(i));
-    }
-    return dates;
-  }, []);
+    return currentWeekDays.map((d) => d.dateStr);
+  }, [currentWeekDays]);
 
   const habitWeekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
   const handleSaveTask = () => {
     if (!newTaskTitle.trim()) return;
-    const resolvedDueDate = newTaskExactDate ? newTaskExactDate : newTaskDueDate;
+    const resolvedDueDate = resolveDueDateToIso(newTaskDueDate, newTaskExactDate);
     const resolvedReminder = newTaskTime !== 'No Time' && newTaskReminder !== 'None'
       ? `${newTaskTime} · ${newTaskReminder}`
       : newTaskTime !== 'No Time'
@@ -549,7 +642,7 @@ export default function TasksScreen() {
                         {task.title}
                       </Text>
                       <Text style={[styles.taskMetaText, { fontSize: fs(11) }]}>
-                        {task.list.toUpperCase()} · {task.reminder !== 'None' ? task.reminder : task.dueDate}
+                        {task.list.toUpperCase()} · {task.reminder !== 'None' ? task.reminder : formatTaskDueDateDisplay(task.dueDate)}
                         {task.subtasks.length > 0
                           ? ` · ${task.subtasks.filter((s) => s.done).length}/${task.subtasks.length}`
                           : ''}
@@ -615,44 +708,58 @@ export default function TasksScreen() {
                       {renderHabitIcon(habit.icon, sc(18), habit.paused ? Palette.obsidianTextMuted : Palette.ctaBg)}
                     </View>
 
-                    <View style={{ flex: 1, marginRight: 10 }}>
-                      <Text style={[styles.habitNameText, { fontSize: fs(15.5) }]}>{habit.name}</Text>
-                      <Text style={[styles.habitFrequencyText, { fontSize: fs(12) }]}>
+                    <View style={{ flex: 1, marginRight: 8 }}>
+                      <Text style={[styles.habitNameText, { fontSize: fs(15.5) }]} numberOfLines={1} ellipsizeMode="tail">
+                        {habit.name}
+                      </Text>
+                      <Text style={[styles.habitFrequencyText, { fontSize: fs(12) }]} numberOfLines={1}>
                         {habit.paused ? 'Paused' : habit.frequency}
                       </Text>
                     </View>
 
-                    <View style={styles.habitDotsStrip}>
-                      {pastSevenDays.map((dStr, dIdx) => {
-                        const isToday = dIdx === 6;
-                        const isDone = habit.completedDates && habit.completedDates.includes(dStr);
-
-                        if (isToday) {
+                    <View style={styles.habitRightSection}>
+                      <View style={styles.habitWeekCirclesRow}>
+                        {currentWeekDays.map((day) => {
+                          const isDone = habit.completedDates && habit.completedDates.includes(day.dateStr);
                           return (
                             <Pressable
-                              key={dStr}
+                              key={day.dateStr}
+                              disabled={day.isFuture}
+                              onPress={(e) => {
+                                e.stopPropagation?.();
+                                toggleHabit(habit.id, day.dateStr);
+                              }}
+                              hitSlop={4}
                               style={[
-                                styles.habitTodayDot,
-                                todayDone ? styles.habitDotCompleted : styles.habitDotIncomplete
+                                styles.habitSmallCircle,
+                                isDone
+                                  ? styles.habitDotCompleted
+                                  : day.isToday
+                                    ? styles.habitDotTodayIncomplete
+                                    : day.isFuture
+                                      ? styles.habitDotFuture
+                                      : styles.habitDotIncomplete
                               ]}
-                              onPress={() => toggleHabit(habit.id)}
-                              accessibilityLabel="Toggle today check-in"
-                            >
-                              {todayDone && <Check size={sc(11)} color="#0C0A09" strokeWidth={3} />}
-                            </Pressable>
+                              accessibilityLabel={`${day.fullLabel} ${isDone ? 'completed' : 'incomplete'}`}
+                            />
                           );
-                        }
+                        })}
+                      </View>
 
-                        return (
-                          <View
-                            key={dStr}
-                            style={[
-                              styles.habitPastDot,
-                              isDone ? styles.habitDotCompleted : styles.habitDotIncomplete
-                            ]}
-                          />
-                        );
-                      })}
+                      <Pressable
+                        style={[
+                          styles.habitTodayCheckBtn,
+                          todayDone ? styles.habitCheckBtnCompleted : styles.habitCheckBtnIncomplete
+                        ]}
+                        onPress={(e) => {
+                          e.stopPropagation?.();
+                          toggleHabit(habit.id);
+                        }}
+                        hitSlop={6}
+                        accessibilityLabel={`Toggle today check-in for ${habit.name}`}
+                      >
+                        {todayDone && <Check size={sc(12)} color="#0C0A09" strokeWidth={3} />}
+                      </Pressable>
                     </View>
                   </Pressable>
                 );
@@ -1195,7 +1302,7 @@ export default function TasksScreen() {
           <>
             <Text style={[styles.sheetHeading, { fontSize: fs(18) }]}>{selectedTask.title}</Text>
             <Text style={[styles.sheetSubheading, { fontSize: fs(12) }]}>
-              {selectedTask.list.toUpperCase()} · {selectedTask.dueDate} · {selectedTask.priority} Priority
+              {selectedTask.list.toUpperCase()} · {formatTaskDueDateDisplay(selectedTask.dueDate)} · {selectedTask.priority} Priority
             </Text>
 
             {selectedTask.subtasks.length > 0 && (
@@ -1247,14 +1354,14 @@ export default function TasksScreen() {
               <Pressable
                 style={styles.sheetActionRow}
                 onPress={() => {
-                  const next = selectedTask.dueDate === 'Today' ? 'Tomorrow' : selectedTask.dueDate === 'Tomorrow' ? 'Upcoming' : 'Today';
-                  updateTask(selectedTask.id, { dueDate: next });
-                  setSelectedTask((prev) => prev ? { ...prev, dueDate: next } : null);
+                  const nextDate = getNextRescheduleDate(selectedTask.dueDate);
+                  updateTask(selectedTask.id, { dueDate: nextDate });
+                  setSelectedTask((prev) => prev ? { ...prev, dueDate: nextDate } : null);
                 }}
               >
                 <CalendarIcon size={sc(18)} color={Palette.obsidianTextMuted} />
                 <Text style={[styles.sheetActionText, { fontSize: fs(14) }]}>
-                  Reschedule ({selectedTask.dueDate === 'Today' ? 'Tomorrow' : selectedTask.dueDate === 'Tomorrow' ? 'Upcoming' : 'Today'})
+                  Reschedule ({formatTaskDueDateDisplay(getNextRescheduleDate(selectedTask.dueDate))})
                 </Text>
               </Pressable>
 
@@ -1295,64 +1402,65 @@ export default function TasksScreen() {
         visible={!!selectedHabit}
         onClose={() => setSelectedHabit(null)}
       >
-        {selectedHabit && (
+        {activeSelectedHabit && (
           <ScrollView
             style={{ maxHeight: 580 }}
             showsVerticalScrollIndicator={false}
           >
             <View style={styles.habitDetailsHeaderCenter}>
               <View style={styles.habitHeroIconBox}>
-                {renderHabitIcon(selectedHabit.icon, sc(44), Palette.ctaBg)}
-                {selectedHabit.icon === 'plant' && <View style={styles.sproutGroundLine} />}
+                {renderHabitIcon(activeSelectedHabit.icon, sc(44), Palette.ctaBg)}
+                {activeSelectedHabit.icon === 'plant' && <View style={styles.sproutGroundLine} />}
               </View>
-              <Text style={[styles.habitDetailTitle, { fontSize: fs(22) }]}>{selectedHabit.name}</Text>
+              <Text style={[styles.habitDetailTitle, { fontSize: fs(22) }]}>{activeSelectedHabit.name}</Text>
               <Text style={[styles.habitDetailSub, { fontSize: fs(12.5) }]}>
-                {selectedHabit.paused ? 'Paused' : selectedHabit.frequency}
+                {activeSelectedHabit.paused ? 'Paused' : activeSelectedHabit.frequency}
               </Text>
             </View>
 
             <View style={styles.habitWeekStripWithLabels}>
               <View style={styles.habitWeekdayLabelsRow}>
-                {habitWeekdays.map((lbl, idx) => (
-                  <Text key={idx} style={[styles.habitWeekdayLabelText, { fontSize: fs(11) }]}>
-                    {lbl}
+                {currentWeekDays.map((day) => (
+                  <Text
+                    key={day.dateStr}
+                    style={[
+                      styles.habitWeekdayLabelText,
+                      day.isToday && styles.habitWeekdayLabelTextToday,
+                      { fontSize: fs(11) }
+                    ]}
+                  >
+                    {day.fullLabel}
                   </Text>
                 ))}
               </View>
               <View style={styles.habitWeekdayDotsRow}>
-                {pastSevenDays.map((dStr, dIdx) => {
-                  const isToday = dIdx === 6;
-                  const isDone = selectedHabit.completedDates && selectedHabit.completedDates.includes(dStr);
+                {currentWeekDays.map((day) => {
+                  const isDone = activeSelectedHabit.completedDates && activeSelectedHabit.completedDates.includes(day.dateStr);
 
                   return (
                     <Pressable
-                      key={dStr}
+                      key={day.dateStr}
+                      disabled={day.isFuture}
                       style={styles.habitWeekdayDotItem}
                       onPress={() => {
-                        if (isToday) {
-                          toggleHabit(selectedHabit.id);
-                          setSelectedHabit((prev) =>
-                            prev
-                              ? {
-                                ...prev,
-                                completedToday: !prev.completedToday,
-                                completedDates: prev.completedToday
-                                  ? prev.completedDates.filter((d) => d !== todayDateStr)
-                                  : [...prev.completedDates, todayDateStr]
-                              }
-                              : null
-                          );
-                        }
+                        toggleHabit(activeSelectedHabit.id, day.dateStr);
                       }}
-                      accessibilityLabel={isToday ? 'Toggle today check-in' : dStr}
+                      accessibilityLabel={`${day.fullLabel} ${isDone ? 'completed' : 'incomplete'}`}
                     >
                       <View
                         style={[
                           styles.habitDetailDot,
-                          isDone ? styles.habitDotCompleted : styles.habitDotIncomplete,
-                          isToday && !isDone ? { borderColor: Palette.warmApricot } : null
+                          isDone
+                            ? styles.habitDotCompleted
+                            : day.isToday
+                              ? styles.habitDotTodayIncomplete
+                              : day.isFuture
+                                ? styles.habitDotFuture
+                                : styles.habitDotIncomplete
                         ]}
-                      />
+                      >
+                        {isDone && <Check size={sc(10)} color="#0C0A09" strokeWidth={3} />}
+                      </View>
                     </Pressable>
                   );
                 })}
@@ -1364,10 +1472,10 @@ export default function TasksScreen() {
               <View style={styles.habitStreakTextBlock}>
                 <Text style={[styles.streakCardLabel, { fontSize: fs(11) }]}>Current Streak</Text>
                 <Text style={[styles.streakCardNumber, { fontSize: fs(23) }]}>
-                  {selectedHabit.streak} days
+                  {activeSelectedHabit.streak} days
                 </Text>
                 <Text style={[styles.streakCardQuote, { fontSize: fs(12) }]}>
-                  {selectedHabit.quote || 'Keep going!'}
+                  {activeSelectedHabit.quote || 'Keep going!'}
                 </Text>
               </View>
               <View style={{ width: sc(28) }} />
@@ -1378,16 +1486,16 @@ export default function TasksScreen() {
                 style={styles.habitGroupRow}
                 onPress={() => {
                   const freqs = ['Daily', 'Weekdays', 'Weekends'];
-                  const nextIdx = (freqs.indexOf(selectedHabit.frequency) + 1) % freqs.length;
+                  const nextIdx = (freqs.indexOf(activeSelectedHabit.frequency) + 1) % freqs.length;
                   const nextFreq = freqs[nextIdx];
-                  updateHabit(selectedHabit.id, { frequency: nextFreq, schedule: nextFreq });
+                  updateHabit(activeSelectedHabit.id, { frequency: nextFreq, schedule: nextFreq });
                   setSelectedHabit((prev) => (prev ? { ...prev, frequency: nextFreq, schedule: nextFreq } : null));
                 }}
               >
                 <CalendarIcon size={sc(18)} color={Palette.obsidianTextMuted} />
                 <Text style={[styles.habitGroupRowLabel, { fontSize: fs(14) }]}>Schedule</Text>
                 <Text style={[styles.habitGroupRowValue, { fontSize: fs(13) }]}>
-                  {selectedHabit.schedule || selectedHabit.frequency}
+                  {activeSelectedHabit.schedule || activeSelectedHabit.frequency}
                 </Text>
                 <ChevronRight size={sc(16)} color={Palette.obsidianTextMuted} />
               </Pressable>
@@ -1398,16 +1506,16 @@ export default function TasksScreen() {
                 style={styles.habitGroupRow}
                 onPress={() => {
                   const reminders = ['7:00 AM', '8:30 AM', '1:00 PM', '6:00 PM', '9:00 PM', 'None'];
-                  const nextIdx = (reminders.indexOf(selectedHabit.reminder) + 1) % reminders.length;
+                  const nextIdx = (reminders.indexOf(activeSelectedHabit.reminder) + 1) % reminders.length;
                   const nextRem = reminders[nextIdx];
-                  updateHabit(selectedHabit.id, { reminder: nextRem });
+                  updateHabit(activeSelectedHabit.id, { reminder: nextRem });
                   setSelectedHabit((prev) => (prev ? { ...prev, reminder: nextRem } : null));
                 }}
               >
                 <Bell size={sc(18)} color={Palette.obsidianTextMuted} />
                 <Text style={[styles.habitGroupRowLabel, { fontSize: fs(14) }]}>Reminder</Text>
                 <Text style={[styles.habitGroupRowValue, { fontSize: fs(13) }]}>
-                  {selectedHabit.reminder || '9:00 PM'}
+                  {activeSelectedHabit.reminder || '9:00 PM'}
                 </Text>
                 <ChevronRight size={sc(16)} color={Palette.obsidianTextMuted} />
               </Pressable>
@@ -1428,17 +1536,17 @@ export default function TasksScreen() {
               <Pressable
                 style={styles.habitGroupRow}
                 onPress={() => {
-                  toggleHabitPause(selectedHabit.id);
+                  toggleHabitPause(activeSelectedHabit.id);
                   setSelectedHabit((prev) => (prev ? { ...prev, paused: !prev.paused } : null));
                 }}
               >
-                {selectedHabit.paused ? (
+                {activeSelectedHabit.paused ? (
                   <Play size={sc(18)} color={Palette.warmApricot} />
                 ) : (
                   <Pause size={sc(18)} color={Palette.obsidianTextMuted} />
                 )}
                 <Text style={[styles.habitGroupRowLabel, { fontSize: fs(14) }]}>
-                  {selectedHabit.paused ? 'Resume Habit' : 'Pause Habit'}
+                  {activeSelectedHabit.paused ? 'Resume Habit' : 'Pause Habit'}
                 </Text>
                 <ChevronRight size={sc(16)} color={Palette.obsidianTextMuted} style={{ marginLeft: 'auto' }} />
               </Pressable>
@@ -1448,7 +1556,7 @@ export default function TasksScreen() {
               <Pressable
                 style={styles.habitGroupRow}
                 onPress={() => {
-                  deleteHabit(selectedHabit.id);
+                  deleteHabit(activeSelectedHabit.id);
                   setSelectedHabit(null);
                 }}
               >
@@ -1639,25 +1747,25 @@ export default function TasksScreen() {
       </PullableBottomSheet>
 
       <PullableBottomSheet
-        visible={showHabitHistoryModal && !!selectedHabit}
+        visible={showHabitHistoryModal && !!activeSelectedHabit}
         onClose={() => setShowHabitHistoryModal(false)}
       >
-        {selectedHabit && (
+        {activeSelectedHabit && (
           <>
             <Text style={[styles.sheetHeading, { fontSize: fs(18) }]}>Habit History</Text>
             <Text style={[styles.sheetSubheading, { fontSize: fs(12) }]}>
-              {selectedHabit.name} · {selectedHabit.totalDays} Total Completions
+              {activeSelectedHabit.name} · {activeSelectedHabit.totalDays} Total Completions
             </Text>
 
             <View style={styles.historyListContainer}>
-              {selectedHabit.completedDates.slice(0, 10).map((d) => (
+              {activeSelectedHabit.completedDates.slice(0, 10).map((d) => (
                 <View key={d} style={styles.historyRow}>
                   <Check size={sc(14)} color={Palette.warmApricot} />
                   <Text style={[styles.historyRowDate, { fontSize: fs(13) }]}>{d}</Text>
                   <Text style={[styles.historyRowStatus, { fontSize: fs(11.5) }]}>Completed</Text>
                 </View>
               ))}
-              {selectedHabit.completedDates.length === 0 && (
+              {activeSelectedHabit.completedDates.length === 0 && (
                 <Text style={[styles.emptyListText, { fontSize: fs(13), marginVertical: 14 }]}>
                   No completions recorded yet.
                 </Text>
@@ -2180,13 +2288,57 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
+  habitRightSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10
+  },
+  habitWeekCirclesRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5
+  },
+  habitSmallCircle: {
+    width: 8,
+    height: 8,
+    borderRadius: 4
+  },
+  habitTodayCheckBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  habitCheckBtnCompleted: {
+    backgroundColor: Palette.ctaBg
+  },
+  habitCheckBtnIncomplete: {
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.28)',
+    backgroundColor: 'transparent'
+  },
   habitDotCompleted: {
     backgroundColor: Palette.ctaBg
+  },
+  habitDotTodayIncomplete: {
+    borderWidth: 1.5,
+    borderColor: Palette.ctaBg,
+    backgroundColor: 'transparent'
   },
   habitDotIncomplete: {
     borderWidth: 1.5,
     borderColor: 'rgba(255, 255, 255, 0.22)',
     backgroundColor: 'transparent'
+  },
+  habitDotFuture: {
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+    backgroundColor: 'transparent'
+  },
+  habitWeekdayLabelTextToday: {
+    color: Palette.ctaBg,
+    fontWeight: '600'
   },
   consistencyCard: {
     backgroundColor: Palette.obsidianSurface,

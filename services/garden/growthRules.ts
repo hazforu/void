@@ -69,6 +69,22 @@ export const DISCOVERY_RULES: DiscoveryRule[] = [
     condition: (c) => c.activeHabitsCount >= 1 || c.totalHabitCheckIns >= 1
   },
   {
+    id: 'flower_daisy',
+    title: 'Sunlit Daisy',
+    category: 'flower',
+    unlockRequirement: 'First reflection written in journal',
+    story: 'Cheerful white petals welcoming honest thoughts into the light.',
+    condition: (c) => c.journalCount >= 1
+  },
+  {
+    id: 'flower_chamomile',
+    title: 'Calm Chamomile',
+    category: 'flower',
+    unlockRequirement: '3 reflections written in journal',
+    story: 'Soothing chamomile blossoms blooming through regular mindfulness.',
+    condition: (c) => c.journalCount >= 3
+  },
+  {
     id: 'stone_pond',
     title: 'Stone Pond',
     category: 'water',
@@ -90,7 +106,7 @@ export const DISCOVERY_RULES: DiscoveryRule[] = [
     category: 'light',
     unlockRequirement: 'Grows with evening reflection',
     story: 'Warm amber glow illuminating the evening pathway.',
-    condition: (c) => c.activeDaysCount >= 5 || c.cleanStreakDays >= 3
+    condition: (c) => c.journalCount >= 1 || c.activeDaysCount >= 5 || c.cleanStreakDays >= 3
   },
   {
     id: 'bridge',

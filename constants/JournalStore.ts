@@ -65,11 +65,22 @@ function notifyJournal() {
   persistJournal();
 }
 
+let journalPersistTimeout: any = null;
+
 function persistJournal() {
-  try {
-    storage.setItem(STORAGE_KEY_JOURNAL, JSON.stringify(globalJournalEntries));
-    storage.setItem(STORAGE_KEY_DREAMS, JSON.stringify(globalDreamEntries));
-  } catch {}
+  if (journalPersistTimeout) {
+    clearTimeout(journalPersistTimeout);
+  }
+  journalPersistTimeout = setTimeout(() => {
+    try {
+      storage.setItem(STORAGE_KEY_JOURNAL, JSON.stringify(globalJournalEntries));
+      storage.setItem(STORAGE_KEY_DREAMS, JSON.stringify(globalDreamEntries));
+    } catch (err) {
+      if (__DEV__) {
+        console.warn('Failed to persist journal/dream entries:', err);
+      }
+    }
+  }, 300);
 }
 
 function loadPersistedJournal() {

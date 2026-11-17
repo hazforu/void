@@ -344,10 +344,21 @@ function notify() {
   persistState();
 }
 
+let taskPersistTimeout: any = null;
+
 function persistState() {
-  try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(currentState));
-  } catch {}
+  if (taskPersistTimeout) {
+    clearTimeout(taskPersistTimeout);
+  }
+  taskPersistTimeout = setTimeout(() => {
+    try {
+      storage.setItem(STORAGE_KEY, JSON.stringify(currentState));
+    } catch (err) {
+      if (__DEV__) {
+        console.warn('Failed to persist tasks state:', err);
+      }
+    }
+  }, 300);
 }
 
 function loadPersistedState() {
@@ -363,10 +374,10 @@ function loadPersistedState() {
         }));
         const loadedReset = parsed.reset
           ? syncGoalMetrics({
-              ...initialReset,
-              ...parsed.reset,
-              urgesResisted: Array.isArray(parsed.reset.urgesResisted) ? parsed.reset.urgesResisted : []
-            })
+            ...initialReset,
+            ...parsed.reset,
+            urgesResisted: Array.isArray(parsed.reset.urgesResisted) ? parsed.reset.urgesResisted : []
+          })
           : syncGoalMetrics(initialReset);
 
         const { journey, fireflies: updatedFireflies, hasNewFirefly } = autoAwardMilestones(
@@ -384,7 +395,7 @@ function loadPersistedState() {
         };
       }
     }
-  } catch {}
+  } catch { }
 }
 
 loadPersistedState();
@@ -406,10 +417,10 @@ export function toggleTaskCompletion(id: string) {
     tasks: currentState.tasks.map((task) =>
       task.id === id
         ? {
-            ...task,
-            completed: !task.completed,
-            completedAt: !task.completed ? new Date().toISOString() : undefined
-          }
+          ...task,
+          completed: !task.completed,
+          completedAt: !task.completed ? new Date().toISOString() : undefined
+        }
         : task
     )
   };
@@ -465,24 +476,26 @@ export function removeTask(id: string) {
   notify();
 }
 
-export function toggleHabitCompletion(id: string) {
+export function toggleHabitCompletion(id: string, targetDateStr?: string) {
   const todayStr = formatLocalDate(new Date());
+  const dateToToggle = targetDateStr || todayStr;
   currentState = {
     ...currentState,
     habits: currentState.habits.map((habit) => {
       if (habit.id !== id) return habit;
-      const wasDone = habit.completedDates.includes(todayStr);
+      const wasDone = habit.completedDates.includes(dateToToggle);
       let updatedDates = [...habit.completedDates];
       if (wasDone) {
-        updatedDates = updatedDates.filter((d) => d !== todayStr);
+        updatedDates = updatedDates.filter((d) => d !== dateToToggle);
       } else {
-        updatedDates.push(todayStr);
+        updatedDates.push(dateToToggle);
       }
       const newStreak = calculateHabitStreak(updatedDates);
       const newTotal = wasDone ? Math.max(0, habit.totalDays - 1) : habit.totalDays + 1;
+      const isTodayDone = updatedDates.includes(todayStr);
       return {
         ...habit,
-        completedToday: !wasDone,
+        completedToday: isTodayDone,
         completedDates: updatedDates,
         streak: newStreak,
         totalDays: newTotal

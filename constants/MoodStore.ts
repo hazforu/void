@@ -30,15 +30,26 @@ function loadMoodsFromStorage() {
         memoryMoods = parsed;
       }
     }
-  } catch {}
+  } catch { }
 }
 
 loadMoodsFromStorage();
 
+let moodPersistTimeout: any = null;
+
 function persistMoods() {
-  try {
-    storage.setItem(STORAGE_KEY_MOODS, JSON.stringify(memoryMoods));
-  } catch {}
+  if (moodPersistTimeout) {
+    clearTimeout(moodPersistTimeout);
+  }
+  moodPersistTimeout = setTimeout(() => {
+    try {
+      storage.setItem(STORAGE_KEY_MOODS, JSON.stringify(memoryMoods));
+    } catch (err) {
+      if (__DEV__) {
+        console.warn('Failed to persist daily moods:', err);
+      }
+    }
+  }, 300);
 }
 
 const listeners = new Set<() => void>();

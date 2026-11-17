@@ -87,6 +87,8 @@ export default function GardenScreen() {
                 habitFlowers={derived.habitFlowers}
                 onSelectElement={handleSelectElement}
                 cardHeight={calculatedHeroHeight}
+                totalCompletedTasks={derived.summary.totalCompletedTasks}
+                daysGrown={derived.daysGrown}
               />
             </View>
 

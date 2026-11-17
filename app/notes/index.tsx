@@ -1,51 +1,36 @@
 import React, { useState } from 'react';
 import { StyleSheet, ScrollView, View, Text, TextInput, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Search, Pin, Sparkles, Clock } from 'lucide-react-native';
+import { Search, Sparkles, Clock } from 'lucide-react-native';
 
 import Colors, { Palette } from '@/constants/Colors';
 import { Typography, Spacing, Radius, Shadows } from '@/constants/Theme';
 import { useColorScheme } from '@/components/useColorScheme';
+import { useFolders } from '@/constants/FoldersStore';
 
 export default function NotesScreen() {
   const router = useRouter();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme];
   const [search, setSearch] = useState('');
+  const { notes } = useFolders();
 
-  const sampleNotes = [
-    {
-      id: '1',
-      title: 'Things that felt gentle this week',
-      preview: 'The quiet rain on Wednesday afternoon, a cup of chamomile tea, listening to music without checking messages.',
-      date: 'Nov 7',
-      isPinned: true,
-      tags: ['gratitude', 'calm'],
-    },
-    {
-      id: '2',
-      title: 'Books & poetry to read in winter',
-      preview: 'Mary Oliver poems, The Comfort Book, quiet essays on nature and slow living.',
-      date: 'Nov 5',
-      isPinned: false,
-      tags: ['reading', 'creative'],
-    },
-    {
-      id: '3',
-      title: 'Thought dump conversion: Midnight thoughts',
-      preview: 'Why do I hold onto deadlines that nobody else created? Reminding myself to breathe and slow down.',
-      date: 'Nov 3',
-      isPinned: false,
-      tags: ['thought-dump'],
-    },
-  ];
+  const filteredNotes = notes.filter((n) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      n.title.toLowerCase().includes(q) ||
+      n.preview.toLowerCase().includes(q) ||
+      (n.folder && n.folder.toLowerCase().includes(q))
+    );
+  });
 
   return (
-    <ScrollView 
+    <ScrollView
       style={[styles.container, { backgroundColor: theme.background }]}
       contentContainerStyle={styles.contentContainer}
     >
-      <Pressable 
+      <Pressable
         style={[styles.thoughtDumpBanner, { backgroundColor: theme.surfaceSubtle, borderColor: theme.border }]}
         onPress={() => router.push('/notes/thought-dump' as any)}
       >
@@ -60,8 +45,8 @@ export default function NotesScreen() {
 
       <View style={[styles.searchBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         <Search size={18} color={theme.textMuted} />
-        <TextInput 
-          placeholder="Search notes or tags..."
+        <TextInput
+          placeholder="Search notes or folders..."
           placeholderTextColor={theme.textMuted}
           value={search}
           onChangeText={setSearch}
@@ -70,37 +55,50 @@ export default function NotesScreen() {
       </View>
 
       <View style={styles.notesList}>
-        {sampleNotes.map((note) => (
-          <Pressable 
-            key={note.id}
-            style={[styles.noteCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
-          >
-            <View style={styles.noteTopRow}>
-              <View style={styles.dateRow}>
-                <Clock size={11} color={theme.textMuted} />
-                <Text style={[styles.dateText, { color: theme.textMuted }]}>{note.date}</Text>
-              </View>
-              {note.isPinned && (
-                <View style={styles.pinnedRow}>
-                  <Pin size={12} color={Palette.dustyRose} />
-                </View>
-              )}
-            </View>
-
-            <Text style={[styles.noteTitle, { color: theme.text }]} numberOfLines={1}>{note.title}</Text>
-            <Text style={[styles.notePreview, { color: theme.textMuted }]} numberOfLines={1} ellipsizeMode="tail">
-              {note.preview}
+        {filteredNotes.length === 0 ? (
+          <View style={[styles.emptyContainer, { borderColor: theme.border }]}>
+            <Text style={[styles.emptyTitle, { color: theme.text }]}>No notes found</Text>
+            <Text style={[styles.emptySubtitle, { color: theme.textMuted }]}>
+              {search ? 'Try a different search term.' : 'Write a note in Journal to see it here.'}
             </Text>
-
-            <View style={styles.tagsRow}>
-              {note.tags.map((t) => (
-                <View key={t} style={[styles.tagBadge, { backgroundColor: theme.surfaceSubtle }]}>
-                  <Text style={[styles.tagText, { color: theme.textMuted }]}>#{t}</Text>
+          </View>
+        ) : (
+          filteredNotes.map((note) => (
+            <Pressable
+              key={note.id}
+              style={[
+                styles.noteCard,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
+                  borderLeftWidth: 3.5,
+                  borderLeftColor: note.categoryColor || Palette.moodCalm
+                }
+              ]}
+            >
+              <View style={styles.noteTopRow}>
+                <View style={styles.dateRow}>
+                  <Clock size={11} color={theme.textMuted} />
+                  <Text style={[styles.dateText, { color: theme.textMuted }]}>
+                    {note.dateTag || 'RECENT'}
+                  </Text>
                 </View>
-              ))}
-            </View>
-          </Pressable>
-        ))}
+                {Boolean(note.folder) && (
+                  <View style={[styles.tagBadge, { backgroundColor: theme.surfaceSubtle }]}>
+                    <Text style={[styles.tagText, { color: theme.textMuted }]}>{note.folder}</Text>
+                  </View>
+                )}
+              </View>
+
+              <Text style={[styles.noteTitle, { color: theme.text }]} numberOfLines={1}>
+                {note.title}
+              </Text>
+              <Text style={[styles.notePreview, { color: theme.textMuted }]} numberOfLines={2} ellipsizeMode="tail">
+                {note.preview}
+              </Text>
+            </Pressable>
+          ))
+        )}
       </View>
     </ScrollView>
   );
@@ -151,6 +149,24 @@ const styles = StyleSheet.create({
   notesList: {
     gap: 13,
   },
+  emptyContainer: {
+    paddingVertical: 36,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+  },
+  emptyTitle: {
+    fontFamily: Typography.serif,
+    fontSize: Typography.size.base,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  emptySubtitle: {
+    fontFamily: Typography.sans,
+    fontSize: Typography.size.xs,
+  },
   noteCard: {
     padding: 12,
     borderRadius: Radius.lg,
@@ -172,9 +188,6 @@ const styles = StyleSheet.create({
     fontFamily: Typography.sans,
     fontSize: 11,
   },
-  pinnedRow: {
-    padding: 2,
-  },
   noteTitle: {
     fontFamily: Typography.serif,
     fontSize: Typography.size.base,
@@ -185,13 +198,7 @@ const styles = StyleSheet.create({
     fontFamily: Typography.sans,
     fontSize: Typography.size.sm,
     lineHeight: 20,
-    marginBottom: Spacing.sm,
-    maxWidth: '65%',
-  },
-  tagsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
+    marginBottom: Spacing.xs,
   },
   tagBadge: {
     paddingHorizontal: 8,
