@@ -792,7 +792,7 @@ export function FireflyJarModal({
       <View style={styles.root}>
         <View pointerEvents="none" style={styles.backgroundWrapper}>
           <Image
-            source={require('@/assets/illustration/letgobackground.png')}
+            source={require('@/assets/illustration/letgobackground.webp')}
             style={styles.backgroundImage}
             resizeMode="stretch"
           />
@@ -847,7 +847,7 @@ export function FireflyJarModal({
                 pointerEvents="none"
               >
                 <Image
-                  source={require('@/assets/illustration/empty_jar.png')}
+                  source={require('@/assets/illustration/empty_jar.webp')}
                   style={styles.jarImage}
                   resizeMode="contain"
                 />
@@ -900,7 +900,7 @@ export function FireflyJarModal({
                 pointerEvents="none"
               >
                 <Image
-                  source={require('@/assets/illustration/cork.png')}
+                  source={require('@/assets/illustration/cork.webp')}
                   style={styles.corkImage}
                   resizeMode="contain"
                 />

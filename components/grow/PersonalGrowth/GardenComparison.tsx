@@ -34,12 +34,12 @@ interface GardenComparisonProps {
 }
 
 const PLANT_ASSETS: Record<string, any> = {
-  seed: require('@/assets/illustration/diary/plant_seed.webp'),
-  sprout: require('@/assets/illustration/diary/plant_sprout.webp'),
-  sapling: require('@/assets/illustration/diary/plant_sapling.webp'),
-  young_tree: require('@/assets/illustration/diary/plant_young.webp'),
-  mature_tree: require('@/assets/illustration/diary/plant_mature.webp'),
-  flourishing_tree: require('@/assets/illustration/diary/plant_flourishing.webp')
+  seed: require('@/assets/grow/diary/plant_seed.webp'),
+  sprout: require('@/assets/grow/diary/plant_sprout.webp'),
+  sapling: require('@/assets/grow/diary/plant_sapling.webp'),
+  young_tree: require('@/assets/grow/diary/plant_young.webp'),
+  mature_tree: require('@/assets/grow/diary/plant_mature.webp'),
+  flourishing_tree: require('@/assets/grow/diary/plant_flourishing.webp')
 };
 
 const GOLD = '#E9C48A';

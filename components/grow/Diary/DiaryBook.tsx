@@ -54,23 +54,23 @@ const BOOK_WIDTH = Math.min(SCREEN_WIDTH - 20, 440);
 const SINGLE_PAGE_WIDTH = Math.min(SCREEN_WIDTH - 36, 360);
 const SINGLE_PAGE_HEIGHT = Math.min(SCREEN_HEIGHT * 0.65, 510);
 
-const FALLBACK_PLANT = require('@/assets/illustration/hero_plant.png');
+const FALLBACK_PLANT = require('@/assets/illustration/flower.webp');
 
 const PLANT_ASSETS: Record<string, any> = {
-  seed: require('@/assets/illustration/diary/plant_seed.webp'),
-  sprout: require('@/assets/illustration/diary/plant_sprout.webp'),
-  sapling: require('@/assets/illustration/diary/plant_sapling.webp'),
-  young_tree: require('@/assets/illustration/diary/plant_young.webp'),
-  mature_tree: require('@/assets/illustration/diary/plant_mature.webp'),
-  flourishing_tree: require('@/assets/illustration/diary/plant_flourishing.webp')
+  seed: require('@/assets/grow/diary/plant_seed.webp'),
+  sprout: require('@/assets/grow/diary/plant_sprout.webp'),
+  sapling: require('@/assets/grow/diary/plant_sapling.webp'),
+  young_tree: require('@/assets/grow/diary/plant_young.webp'),
+  mature_tree: require('@/assets/grow/diary/plant_mature.webp'),
+  flourishing_tree: require('@/assets/grow/diary/plant_flourishing.webp')
 };
 
 const BOOK_ASSETS = {
-  coverClosed: require('@/assets/illustration/diary/cover_closed.webp'),
-  coverHalfOpen: require('@/assets/illustration/diary/cover_half_open.webp'),
-  spreadOpen: require('@/assets/illustration/diary/spread_open.webp'),
-  pageRight: require('@/assets/illustration/diary/page_right.webp'),
-  pageLeft: require('@/assets/illustration/diary/page_left.webp')
+  coverClosed: require('@/assets/grow/diary/cover_closed.webp'),
+  coverHalfOpen: require('@/assets/grow/diary/cover_half_open.webp'),
+  spreadOpen: require('@/assets/grow/diary/spread_open.webp'),
+  pageRight: require('@/assets/grow/diary/page_right.webp'),
+  pageLeft: require('@/assets/grow/diary/page_left.webp')
 };
 
 function getPlantAsset(stageId?: string) {

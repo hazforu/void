@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
-import { Platform } from 'react-native';
 import { subscribeTasksState } from './TasksStore';
 import { subscribeJournal } from './JournalStore';
 import { deriveGarden, DerivedGardenState, GardenDiscoveryItem } from '@/services/garden/deriveGarden';
+import { storage } from '@/services/storage/storageAdapter';
 
 export type AtmosphereType = 'morning' | 'daylight' | 'sunset' | 'moonlit' | 'rainy';
 
@@ -50,14 +50,12 @@ let storedDismissedDiscoveryIds: string[] = [];
 
 function loadSettings() {
   try {
-    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
-      const raw = window.localStorage.getItem(STORAGE_KEY_SETTINGS);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed.atmosphere) storedAtmosphere = parsed.atmosphere;
-        if (typeof parsed.autoAtmosphere === 'boolean') storedAutoAtmosphere = parsed.autoAtmosphere;
-        if (Array.isArray(parsed.dismissedDiscoveryIds)) storedDismissedDiscoveryIds = parsed.dismissedDiscoveryIds;
-      }
+    const raw = storage.getItem(STORAGE_KEY_SETTINGS);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed.atmosphere) storedAtmosphere = parsed.atmosphere;
+      if (typeof parsed.autoAtmosphere === 'boolean') storedAutoAtmosphere = parsed.autoAtmosphere;
+      if (Array.isArray(parsed.dismissedDiscoveryIds)) storedDismissedDiscoveryIds = parsed.dismissedDiscoveryIds;
     }
   } catch {}
 }
@@ -66,16 +64,14 @@ loadSettings();
 
 function persistSettings() {
   try {
-    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(
-        STORAGE_KEY_SETTINGS,
-        JSON.stringify({
-          atmosphere: storedAtmosphere,
-          autoAtmosphere: storedAutoAtmosphere,
-          dismissedDiscoveryIds: storedDismissedDiscoveryIds
-        })
-      );
-    }
+    storage.setItem(
+      STORAGE_KEY_SETTINGS,
+      JSON.stringify({
+        atmosphere: storedAtmosphere,
+        autoAtmosphere: storedAutoAtmosphere,
+        dismissedDiscoveryIds: storedDismissedDiscoveryIds
+      })
+    );
   } catch {}
 }
 

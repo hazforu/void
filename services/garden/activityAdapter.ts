@@ -138,18 +138,30 @@ export function extractActivitySummary(): ActivitySummary {
     };
   });
 
-  const currentMonthPrefix = `-${String(currentMonthIdx + 1).padStart(2, '0')}-`;
+  const currentMonthPrefix = `${now.getFullYear()}-${String(currentMonthIdx + 1).padStart(2, '0')}-`;
   let currentMonthActive = 0;
   let currentMonthTasks = 0;
   let currentMonthDiary = 0;
 
   activeDays.forEach((a) => {
-    if (a.dateKey.includes(currentMonthPrefix)) {
+    if (a.dateKey.startsWith(currentMonthPrefix)) {
       currentMonthActive += 1;
       currentMonthTasks += a.tasksDone;
       if (a.journalWritten) currentMonthDiary += 1;
     }
   });
+
+  let hasGapFollowedByReturn = false;
+  if (activeDays.length >= 2) {
+    for (let i = 1; i < activeDays.length; i++) {
+      const prevDate = new Date(activeDays[i - 1].dateKey).getTime();
+      const currDate = new Date(activeDays[i].dateKey).getTime();
+      if (currDate - prevDate > 86400000 * 1.5) {
+        hasGapFollowedByReturn = true;
+        break;
+      }
+    }
+  }
 
   const completedTasksCount = tasksState.tasks.filter((t) => t.completed).length;
   let totalHabitCheckIns = 0;
@@ -164,7 +176,7 @@ export function extractActivitySummary(): ActivitySummary {
     currentMonthActiveDays: currentMonthActive,
     currentMonthTasksFinished: currentMonthTasks,
     currentMonthDiaryPagesWritten: currentMonthDiary,
-    hasGapFollowedByReturn: false,
+    hasGapFollowedByReturn,
     totalCompletedTasks: completedTasksCount,
     totalHabitCheckIns,
     activeHabitsCount: tasksState.habits.length,

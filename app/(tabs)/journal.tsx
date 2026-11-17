@@ -180,10 +180,10 @@ const DREAM_MODES = [
 ] as const;
 
 const SAMPLE_PHOTOS = [
-  { id: 'p1', label: 'Botanical', source: require('@/assets/illustration/flower5.png') },
-  { id: 'p2', label: 'Green Sprout', source: require('@/assets/illustration/hero_plant.png') },
-  { id: 'p3', label: 'Daybreak', source: require('@/assets/illustration/dailyjournal.illustration.png') },
-  { id: 'p4', label: 'Moonlit', source: require('@/assets/illustration/dream.illustration.png') },
+  { id: 'p1', label: 'Botanical', source: require('@/assets/illustration/flower.webp') },
+  { id: 'p2', label: 'Quiet Notes', source: require('@/assets/illustration/notes.illustration.png') },
+  { id: 'p3', label: 'Daybreak', source: require('@/assets/illustration/dailyjournal.illustration.webp') },
+  { id: 'p4', label: 'Moonlit', source: require('@/assets/illustration/dream.illustration.webp') },
 ];
 
 function ThoughtDumpIcon({ size = 20, color = '#A89E96' }: { size?: number; color?: string }) {
@@ -204,17 +204,17 @@ function ThoughtDumpIcon({ size = 20, color = '#A89E96' }: { size?: number; colo
 
 const HERO = {
   daily: {
-    source: require('@/assets/illustration/dailyjournal.illustration.png'),
+    source: require('@/assets/illustration/dailyjournal.illustration.webp'),
     ratio: 1536 / 825,
     posY: '50%',
   },
   dream: {
-    source: require('@/assets/illustration/dream.illustration.png'),
+    source: require('@/assets/illustration/dream.illustration.webp'),
     ratio: 1536 / 600,
     posY: '67%',
   },
   notes: {
-    source: require('@/assets/illustration/notes_illustration_cropped.png'),
+    source: require('@/assets/illustration/notes.illustration.png'),
     ratio: 1077 / 505,
     posY: '39%',
   },
@@ -837,7 +837,7 @@ export default function JournalScreen() {
                       <Text style={styles.cardTitleSerif} numberOfLines={1}>{entry.title}</Text>
                       <View style={styles.cardPreviewRow}>
                         <Text
-                          style={[styles.cardBodyPreview, { flex: 1 }]}
+                          style={styles.cardBodyPreview}
                           numberOfLines={1}
                           ellipsizeMode="tail"
                         >
@@ -924,7 +924,7 @@ export default function JournalScreen() {
                       </View>
                       <View style={styles.cardPreviewRow}>
                         <Text
-                          style={[styles.cardBodyPreview, { flex: 1 }]}
+                          style={styles.cardBodyPreview}
                           numberOfLines={1}
                           ellipsizeMode="tail"
                         >
@@ -1032,10 +1032,7 @@ export default function JournalScreen() {
                       </View>
                       <View style={styles.cardPreviewRow}>
                         <Text
-                          style={[
-                            note.isWritingType ? styles.cardBodyPreviewSerif : styles.cardBodyPreview,
-                            { flex: 1 }
-                          ]}
+                          style={note.isWritingType ? styles.cardBodyPreviewSerif : styles.cardBodyPreview}
                           numberOfLines={1}
                           ellipsizeMode="tail"
                         >
@@ -1531,18 +1528,6 @@ export default function JournalScreen() {
                 </Pressable>
 
                 <Pressable
-                  style={[styles.toolbarIconBtn, { backgroundColor: editorControlColor, borderColor: editorBorderColor }]}
-                  onPress={() => setEditorPaperMode((prev) => !prev)}
-                  accessibilityLabel="Toggle paper / dark slate mode"
-                >
-                  {editorPaperMode ? (
-                    <Moon size={15} color="#526B60" />
-                  ) : (
-                    <Sun size={15} color={Palette.obsidianTextMuted} />
-                  )}
-                </Pressable>
-
-                <Pressable
                   style={[{ ...styles.toolbarPillBtn, backgroundColor: editorControlColor, borderColor: editorBorderColor }, editorPreviewMode ? styles.toolbarPreviewBtnActive : null]}
                   onPress={handleTogglePreview}
                   accessibilityLabel="Toggle formatted preview"
@@ -1805,6 +1790,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     marginBottom: 4,
+    maxWidth: '58%',
   },
   cardDumpMarkerBadge: {
     paddingHorizontal: 5,
@@ -1828,12 +1814,14 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     lineHeight: 17,
     color: '#C8BEB5',
+    flexShrink: 1,
   },
   cardBodyPreviewSerif: {
     ...font('serif'),
     fontSize: 12.5,
     lineHeight: 17,
     color: '#C8BEB5',
+    flexShrink: 1,
   },
   dreamCardTitleRow: {
     flexDirection: 'row',

@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { storage } from '@/services/storage/storageAdapter';
 import {
   TREE_STAGES,
   getTreeStageForDays,
@@ -77,26 +77,39 @@ export interface DerivedGardenState {
 }
 
 const STORAGE_KEY_UNLOCKED_AT = '@void_garden_unlocked_at_v1';
+const STORAGE_KEY_STICKY_DISCOVERIES = '@void_sticky_discoveries_v1';
+
 let unlockedAtMap: Record<string, string> = {};
+let stickyUnlockedIds: Record<string, boolean> = {};
 
 function loadUnlockedAtMap() {
   try {
-    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
-      const raw = window.localStorage.getItem(STORAGE_KEY_UNLOCKED_AT);
-      if (raw) {
-        unlockedAtMap = JSON.parse(raw);
-      }
+    const raw = storage.getItem(STORAGE_KEY_UNLOCKED_AT);
+    if (raw) {
+      unlockedAtMap = JSON.parse(raw);
     }
-  } catch { }
+    const stickyRaw = storage.getItem(STORAGE_KEY_STICKY_DISCOVERIES);
+    if (stickyRaw) {
+      stickyUnlockedIds = JSON.parse(stickyRaw);
+    }
+  } catch {}
 }
 loadUnlockedAtMap();
 
 function persistUnlockedAtMap() {
   try {
-    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(STORAGE_KEY_UNLOCKED_AT, JSON.stringify(unlockedAtMap));
-    }
-  } catch { }
+    storage.setItem(STORAGE_KEY_UNLOCKED_AT, JSON.stringify(unlockedAtMap));
+    storage.setItem(STORAGE_KEY_STICKY_DISCOVERIES, JSON.stringify(stickyUnlockedIds));
+  } catch {}
+}
+
+function hashHabitId(id: string): number {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) {
+    hash = (hash << 5) - hash + id.charCodeAt(i);
+    hash |= 0;
+  }
+  return Math.abs(hash);
 }
 
 export function deriveGarden(): DerivedGardenState {
@@ -124,7 +137,13 @@ export function deriveGarden(): DerivedGardenState {
   const lockedDiscoveries: GardenDiscoveryItem[] = [];
 
   DISCOVERY_RULES.forEach((rule) => {
-    const isUnlocked = rule.condition(context);
+    const conditionMet = rule.condition(context);
+    const isUnlocked = Boolean(stickyUnlockedIds[rule.id]) || conditionMet;
+    if (conditionMet && !stickyUnlockedIds[rule.id]) {
+      stickyUnlockedIds[rule.id] = true;
+      unlockMapChanged = true;
+    }
+
     const itemKey = `discovery_${rule.id}`;
     if (isUnlocked && !unlockedAtMap[itemKey]) {
       const activeLast = summary.activeDays[summary.activeDays.length - 1];
@@ -149,24 +168,31 @@ export function deriveGarden(): DerivedGardenState {
     }
   });
 
-  const habitFlowers: GardenHabitFlower[] = tasksState.habits.map((h, idx) => {
-    const checkIns = (h.completedDates || []).length;
-    let stage: 'seed' | 'sprout' | 'bud' | 'bloom' = 'seed';
-    if (checkIns >= 21) stage = 'bloom';
-    else if (checkIns >= 7) stage = 'bud';
-    else if (checkIns >= 3) stage = 'sprout';
+  const habitFlowers: GardenHabitFlower[] = tasksState.habits
+    .filter((h) => !h.paused)
+    .map((h) => {
+      const checkIns = (h.completedDates || []).length;
+      let stage: 'seed' | 'sprout' | 'bud' | 'bloom' = 'seed';
+      if (checkIns >= 21) stage = 'bloom';
+      else if (checkIns >= 7) stage = 'bud';
+      else if (checkIns >= 3) stage = 'sprout';
 
-    const flowerTypes: ('white' | 'lavender' | 'daisy' | 'chamomile')[] = ['white', 'lavender', 'daisy', 'chamomile'];
-    const flowerType = flowerTypes[idx % flowerTypes.length];
+      const flowerTypes: ('white' | 'lavender' | 'daisy' | 'chamomile')[] = [
+        'white',
+        'lavender',
+        'daisy',
+        'chamomile'
+      ];
+      const flowerType = flowerTypes[hashHabitId(h.id) % flowerTypes.length];
 
-    return {
-      habitId: h.id,
-      habitName: h.name,
-      stage,
-      checkIns,
-      flowerType
-    };
-  });
+      return {
+        habitId: h.id,
+        habitName: h.name,
+        stage,
+        checkIns,
+        flowerType
+      };
+    });
 
   let waterStageName = WATER_STAGES[0].name;
   for (let i = WATER_STAGES.length - 1; i >= 0; i--) {

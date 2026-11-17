@@ -315,8 +315,8 @@ export default function TasksScreen() {
     const resolvedReminder = newTaskTime !== 'No Time' && newTaskReminder !== 'None'
       ? `${newTaskTime} · ${newTaskReminder}`
       : newTaskTime !== 'No Time'
-      ? newTaskTime
-      : newTaskReminder;
+        ? newTaskTime
+        : newTaskReminder;
 
     addTask({
       title: newTaskTitle.trim(),
@@ -725,7 +725,7 @@ export default function TasksScreen() {
             style={styles.fixedLetGoIllustrationWrapper}
           >
             <Image
-              source={require('@/assets/illustration/letgobackground.png')}
+              source={require('@/assets/illustration/letgobackground.webp')}
               style={styles.fixedLetGoIllustration}
               resizeMode="stretch"
             />
@@ -739,155 +739,155 @@ export default function TasksScreen() {
             ]}
             showsVerticalScrollIndicator={false}
           >
-          <View style={styles.letGoContainer}>
-            <View style={styles.letGoHeroWrap}>
-              <LetGoHeroBanner width={sc(345)} height={sc(165)} />
-            </View>
-
-            {reset.active ? (
-              <>
-                <Pressable
-                  style={styles.activeGoalCard}
-                  onPress={() => setShowGoalDetails(true)}
-                  accessibilityLabel="Goal details"
-                >
-                  <View style={styles.activeGoalTopRow}>
-                    <Text style={[styles.activeGoalBehaviorTitle, { fontSize: fs(18) }]}>
-                      {reset.behavior}
-                    </Text>
-                  </View>
-
-                  <Text style={[styles.activeGoalStreakNum, { fontSize: fs(38) }]}>
-                    {reset.cleanStreakDays}{' '}
-                    {reset.cleanStreakDays === 1 ? 'day' : 'days'}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.activeGoalStreakSub,
-                      { fontSize: fs(13) },
-                      reset.bestStreak === 0 && { marginBottom: 16 }
-                    ]}
-                  >
-                    {reset.cleanStreakDays === 0 ? 'Fresh start' : 'Current streak'}
-                  </Text>
-                  {reset.bestStreak > 0 && (
-                    <Text style={[styles.activeGoalTotalDaysText, { fontSize: fs(12) }]}>
-                      Best streak: {reset.bestStreak} {reset.bestStreak === 1 ? 'day' : 'days'}
-                    </Text>
-                  )}
-
-                  <View style={styles.activeGoalProgressBarTrack}>
-                    <View
-                      style={[
-                        styles.activeGoalProgressBarFill,
-                        {
-                          width: `${Math.min(
-                            100,
-                            Math.round(
-                              (reset.cleanStreakDays / Math.max(1, reset.targetDays)) * 100
-                            )
-                          )}%`
-                        }
-                      ]}
-                    />
-                  </View>
-
-                  <View style={styles.activeGoalProgressLabelsRow}>
-                    <Text style={[styles.activeGoalProgressLeft, { fontSize: fs(12) }]}>
-                      {reset.cleanStreakDays} / {reset.targetDays} days
-                    </Text>
-                    <Text style={[styles.activeGoalProgressRight, { fontSize: fs(12) }]}>
-                      {reset.targetDays}-day goal
-                    </Text>
-                  </View>
-                </Pressable>
-
-                <Pressable
-                  style={styles.primaryUrgeCta}
-                  onPress={() => setShowPauseModal(true)}
-                  accessibilityLabel="I feel an urge"
-                >
-                  <Pause size={sc(16)} color={Palette.ctaText} fill={Palette.ctaText} />
-                  <Text style={[styles.primaryUrgeCtaText, { fontSize: fs(15) }]}>
-                    {'  '}I feel an urge{'  '}→
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  style={styles.logSlipLink}
-                  onPress={() => setShowSlipModal(true)}
-                  accessibilityLabel="Log a slip"
-                >
-                  <Text style={[styles.logSlipLinkText, { fontSize: fs(13) }]}>Log a slip</Text>
-                </Pressable>
-
-                <Pressable
-                  style={styles.whyStartedRow}
-                  onPress={() => {
-                    setEditWhyText(reset.whyIStarted || '');
-                    setShowEditWhySheet(true);
-                  }}
-                  accessibilityLabel="Why I started"
-                >
-                  <Sprout size={sc(20)} color={Palette.warmApricot} />
-                  <View style={styles.whyStartedContent}>
-                    <Text style={[styles.whyStartedTitle, { fontSize: fs(14) }]}>Why I started</Text>
-                    <Text
-                      style={[styles.whyStartedQuote, { fontSize: fs(12.5) }]}
-                      numberOfLines={1}
-                    >
-                      {reset.whyIStarted || 'Add your reason...'}
-                    </Text>
-                  </View>
-                  <ChevronRight size={sc(18)} color={Palette.obsidianTextSubtle} />
-                </Pressable>
-
-                <MilestoneTrack
-                  milestones={getMilestonesForTarget(reset.targetDays)}
-                  currentStreak={reset.cleanStreakDays}
-                  earnedMilestones={reset.earnedMilestones || []}
-                  onSelectMilestone={(days, isEarned, daysLeft) => {
-                    setMilestoneModalDays(days);
-                    setMilestoneModalEarned(isEarned);
-                    setMilestoneModalDaysLeft(daysLeft);
-                    setShowMilestoneModal(true);
-                  }}
-                />
-              </>
-            ) : (
-              <View style={styles.noActiveGoalCard}>
-                <Text style={[styles.noGoalHeading, { fontSize: fs(18) }]}>
-                  Start a Goal of Letting Go
-                </Text>
-                <Text style={[styles.noGoalDescription, { fontSize: fs(13) }]}>
-                  Choose a habit or pattern to gently release, without pressure or guilt.
-                </Text>
-                <Pressable
-                  style={styles.startGoalCtaBtn}
-                  onPress={() => setShowStartGoal(true)}
-                  accessibilityLabel="Start a Goal"
-                >
-                  <Text style={[styles.startGoalCtaBtnText, { fontSize: fs(14) }]}>
-                    Start Goal →
-                  </Text>
-                </Pressable>
+            <View style={styles.letGoContainer}>
+              <View style={styles.letGoHeroWrap}>
+                <LetGoHeroBanner width={sc(345)} height={sc(165)} />
               </View>
-            )}
-          </View>
-        </ScrollView>
 
-        <Pressable
-          style={styles.floatingJarBtn}
-          onPress={() => {
-            clearUnreadFirefly();
-            setShowFireflyJar(true);
-          }}
-          accessibilityLabel="Firefly Jar"
-        >
-          <JarIconSvg size={sc(21)} color={Palette.ctaBg} hasDot={hasUnreadFirefly} />
-        </Pressable>
-      </View>
-    )}
+              {reset.active ? (
+                <>
+                  <Pressable
+                    style={styles.activeGoalCard}
+                    onPress={() => setShowGoalDetails(true)}
+                    accessibilityLabel="Goal details"
+                  >
+                    <View style={styles.activeGoalTopRow}>
+                      <Text style={[styles.activeGoalBehaviorTitle, { fontSize: fs(18) }]}>
+                        {reset.behavior}
+                      </Text>
+                    </View>
+
+                    <Text style={[styles.activeGoalStreakNum, { fontSize: fs(38) }]}>
+                      {reset.cleanStreakDays}{' '}
+                      {reset.cleanStreakDays === 1 ? 'day' : 'days'}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.activeGoalStreakSub,
+                        { fontSize: fs(13) },
+                        reset.bestStreak === 0 && { marginBottom: 16 }
+                      ]}
+                    >
+                      {reset.cleanStreakDays === 0 ? 'Fresh start' : 'Current streak'}
+                    </Text>
+                    {reset.bestStreak > 0 && (
+                      <Text style={[styles.activeGoalTotalDaysText, { fontSize: fs(12) }]}>
+                        Best streak: {reset.bestStreak} {reset.bestStreak === 1 ? 'day' : 'days'}
+                      </Text>
+                    )}
+
+                    <View style={styles.activeGoalProgressBarTrack}>
+                      <View
+                        style={[
+                          styles.activeGoalProgressBarFill,
+                          {
+                            width: `${Math.min(
+                              100,
+                              Math.round(
+                                (reset.cleanStreakDays / Math.max(1, reset.targetDays)) * 100
+                              )
+                            )}%`
+                          }
+                        ]}
+                      />
+                    </View>
+
+                    <View style={styles.activeGoalProgressLabelsRow}>
+                      <Text style={[styles.activeGoalProgressLeft, { fontSize: fs(12) }]}>
+                        {reset.cleanStreakDays} / {reset.targetDays} days
+                      </Text>
+                      <Text style={[styles.activeGoalProgressRight, { fontSize: fs(12) }]}>
+                        {reset.targetDays}-day goal
+                      </Text>
+                    </View>
+                  </Pressable>
+
+                  <Pressable
+                    style={styles.primaryUrgeCta}
+                    onPress={() => setShowPauseModal(true)}
+                    accessibilityLabel="I feel an urge"
+                  >
+                    <Pause size={sc(16)} color={Palette.ctaText} fill={Palette.ctaText} />
+                    <Text style={[styles.primaryUrgeCtaText, { fontSize: fs(15) }]}>
+                      {'  '}I feel an urge{'  '}→
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    style={styles.logSlipLink}
+                    onPress={() => setShowSlipModal(true)}
+                    accessibilityLabel="Log a slip"
+                  >
+                    <Text style={[styles.logSlipLinkText, { fontSize: fs(13) }]}>Log a slip</Text>
+                  </Pressable>
+
+                  <Pressable
+                    style={styles.whyStartedRow}
+                    onPress={() => {
+                      setEditWhyText(reset.whyIStarted || '');
+                      setShowEditWhySheet(true);
+                    }}
+                    accessibilityLabel="Why I started"
+                  >
+                    <Sprout size={sc(20)} color={Palette.warmApricot} />
+                    <View style={styles.whyStartedContent}>
+                      <Text style={[styles.whyStartedTitle, { fontSize: fs(14) }]}>Why I started</Text>
+                      <Text
+                        style={[styles.whyStartedQuote, { fontSize: fs(12.5) }]}
+                        numberOfLines={1}
+                      >
+                        {reset.whyIStarted || 'Add your reason...'}
+                      </Text>
+                    </View>
+                    <ChevronRight size={sc(18)} color={Palette.obsidianTextSubtle} />
+                  </Pressable>
+
+                  <MilestoneTrack
+                    milestones={getMilestonesForTarget(reset.targetDays)}
+                    currentStreak={reset.cleanStreakDays}
+                    earnedMilestones={reset.earnedMilestones || []}
+                    onSelectMilestone={(days, isEarned, daysLeft) => {
+                      setMilestoneModalDays(days);
+                      setMilestoneModalEarned(isEarned);
+                      setMilestoneModalDaysLeft(daysLeft);
+                      setShowMilestoneModal(true);
+                    }}
+                  />
+                </>
+              ) : (
+                <View style={styles.noActiveGoalCard}>
+                  <Text style={[styles.noGoalHeading, { fontSize: fs(18) }]}>
+                    Start a Goal of Letting Go
+                  </Text>
+                  <Text style={[styles.noGoalDescription, { fontSize: fs(13) }]}>
+                    Choose a habit or pattern to gently release, without pressure or guilt.
+                  </Text>
+                  <Pressable
+                    style={styles.startGoalCtaBtn}
+                    onPress={() => setShowStartGoal(true)}
+                    accessibilityLabel="Start a Goal"
+                  >
+                    <Text style={[styles.startGoalCtaBtnText, { fontSize: fs(14) }]}>
+                      Start Goal →
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+            </View>
+          </ScrollView>
+
+          <Pressable
+            style={styles.floatingJarBtn}
+            onPress={() => {
+              clearUnreadFirefly();
+              setShowFireflyJar(true);
+            }}
+            accessibilityLabel="Firefly Jar"
+          >
+            <JarIconSvg size={sc(21)} color={Palette.ctaBg} hasDot={hasUnreadFirefly} />
+          </Pressable>
+        </View>
+      )}
 
       {activeTab !== 'letgo' && (
         <Pressable
@@ -1210,11 +1210,11 @@ export default function TasksScreen() {
                       setSelectedTask((prev) =>
                         prev
                           ? {
-                              ...prev,
-                              subtasks: prev.subtasks.map((s) =>
-                                s.id === st.id ? { ...s, done: !s.done } : s
-                              )
-                            }
+                            ...prev,
+                            subtasks: prev.subtasks.map((s) =>
+                              s.id === st.id ? { ...s, done: !s.done } : s
+                            )
+                          }
                           : null
                       );
                     }}
@@ -1334,12 +1334,12 @@ export default function TasksScreen() {
                           setSelectedHabit((prev) =>
                             prev
                               ? {
-                                  ...prev,
-                                  completedToday: !prev.completedToday,
-                                  completedDates: prev.completedToday
-                                    ? prev.completedDates.filter((d) => d !== todayDateStr)
-                                    : [...prev.completedDates, todayDateStr]
-                                }
+                                ...prev,
+                                completedToday: !prev.completedToday,
+                                completedDates: prev.completedToday
+                                  ? prev.completedDates.filter((d) => d !== todayDateStr)
+                                  : [...prev.completedDates, todayDateStr]
+                              }
                               : null
                           );
                         }

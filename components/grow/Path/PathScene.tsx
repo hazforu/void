@@ -35,18 +35,18 @@ interface PathSceneProps {
 }
 
 const CHUNK_ASSETS: Record<string, any> = {
-  path1: require('@/assets/grow/path/path_1.png'),
-  path2: require('@/assets/grow/path/path_2.png'),
-  path3: require('@/assets/grow/path/path_3.png'),
-  path1Base: require('@/assets/grow/path/path_1_base.png'),
-  path2Base: require('@/assets/grow/path/path_2_base.png'),
-  path3Base: require('@/assets/grow/path/path_3_base.png')
+  path1: require('@/assets/grow/path/path_1.webp'),
+  path2: require('@/assets/grow/path/path_2.webp'),
+  path3: require('@/assets/grow/path/path_3.webp'),
+  path1Base: require('@/assets/grow/path/path_1_base.webp'),
+  path2Base: require('@/assets/grow/path/path_2_base.webp'),
+  path3Base: require('@/assets/grow/path/path_3_base.webp')
 };
 
 const MARKER_ASSETS: Record<string, any> = {
-  stoneA: require('@/assets/grow/path/stone_marker_a.png'),
-  stoneB: require('@/assets/grow/path/stone_marker_b.png'),
-  milestoneStone: require('@/assets/grow/path/milestone_stone.png')
+  stoneA: require('@/assets/grow/path/stone_marker_a.webp'),
+  stoneB: require('@/assets/grow/path/stone_marker_b.webp'),
+  milestoneStone: require('@/assets/grow/path/milestone_stone.webp')
 };
 
 export function PathScene({ days, latestDayNumber, onBack }: PathSceneProps) {

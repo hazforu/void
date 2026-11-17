@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Platform } from 'react-native';
+import { storage } from '@/services/storage/storageAdapter';
 
 export interface SubTask {
   id: string;
@@ -172,156 +172,9 @@ export function getMondayOfWeek(d: Date = new Date()): Date {
   return date;
 }
 
-export const initialTasks: TaskItem[] = [
-  {
-    id: 't1',
-    title: 'Finish project documentation',
-    description: 'Ensure clean architecture and component hierarchy are recorded.',
-    dueDate: 'Today',
-    reminder: '2:00 PM',
-    priority: 'High',
-    list: 'Personal',
-    completed: true,
-    subtasks: [
-      { id: 'st1', text: 'Review architecture diagram', done: true },
-      { id: 'st2', text: 'Document navigation structure', done: true }
-    ],
-    createdAt: Date.now() - 3600000 * 5
-  },
-  {
-    id: 't2',
-    title: 'Study data structures',
-    description: 'Tree traversals and priority queues practice.',
-    dueDate: 'Today',
-    reminder: '5:30 PM',
-    priority: 'High',
-    list: 'College',
-    completed: true,
-    subtasks: [
-      { id: 'st3', text: 'Binary search tree algorithms', done: true },
-      { id: 'st4', text: 'Heap sort implementation', done: false }
-    ],
-    createdAt: Date.now() - 3600000 * 3
-  },
-  {
-    id: 't3',
-    title: 'Read 10 pages',
-    description: 'Focus on chapters 4 and 5 without phone distractions.',
-    dueDate: 'Today',
-    reminder: '8:00 PM',
-    priority: 'Medium',
-    list: 'Personal',
-    completed: false,
-    subtasks: [],
-    createdAt: Date.now() - 3600000 * 2
-  },
-  {
-    id: 't4',
-    title: 'Go for a walk',
-    description: 'Gentle 20-minute evening stroll around the park.',
-    dueDate: 'Today',
-    reminder: '7:00 PM',
-    priority: 'Low',
-    list: 'Wellness',
-    completed: false,
-    subtasks: [],
-    createdAt: Date.now() - 3600000 * 1
-  },
-  {
-    id: 't5',
-    title: 'Morning reflection & tea',
-    description: 'Five minutes of mindful stillness.',
-    dueDate: 'Today',
-    reminder: '8:00 AM',
-    priority: 'Low',
-    list: 'Wellness',
-    completed: true,
-    subtasks: [],
-    createdAt: Date.now() - 3600000 * 8
-  },
-  {
-    id: 't6',
-    title: 'Prepare biology lab report',
-    description: 'Compile microscope readings and diagrams.',
-    dueDate: 'Upcoming',
-    reminder: 'Tomorrow 10:00 AM',
-    priority: 'Medium',
-    list: 'College',
-    completed: false,
-    subtasks: [],
-    createdAt: Date.now() - 3600000 * 10
-  }
-];
+export const initialTasks: TaskItem[] = [];
 
-export const initialHabits: HabitItem[] = [
-  {
-    id: 'h1',
-    name: 'Read 10 Pages',
-    category: 'Learning',
-    icon: 'plant',
-    frequency: 'Daily',
-    streak: 12,
-    totalDays: 48,
-    completedToday: true,
-    schedule: 'Daily',
-    reminder: '9:00 PM',
-    quote: 'A calmer mind, a brighter you.',
-    completedDates: [
-      getPastDate(6),
-      getPastDate(5),
-      getPastDate(4),
-      getPastDate(3),
-      getPastDate(2),
-      getPastDate(1),
-      getPastDate(0)
-    ],
-    paused: false
-  },
-  {
-    id: 'h2',
-    name: 'Exercise',
-    category: 'Movement',
-    icon: 'run',
-    frequency: 'Daily',
-    streak: 5,
-    totalDays: 22,
-    completedToday: false,
-    schedule: 'Daily',
-    reminder: '7:30 AM',
-    quote: 'Movement is medicine for the restless soul.',
-    completedDates: [
-      getPastDate(5),
-      getPastDate(4),
-      getPastDate(3),
-      getPastDate(2),
-      getPastDate(1)
-    ],
-    paused: false
-  },
-  {
-    id: 'h3',
-    name: 'Drink Water',
-    category: 'Wellness',
-    icon: 'water',
-    frequency: 'Daily',
-    streak: 19,
-    totalDays: 34,
-    completedToday: true,
-    schedule: 'Daily',
-    reminder: 'Throughout day',
-    quote: 'Hydration clears both body and mind.',
-    completedDates: [
-      getPastDate(6),
-      getPastDate(5),
-      getPastDate(4),
-      getPastDate(3),
-      getPastDate(2),
-      getPastDate(1),
-      getPastDate(0)
-    ],
-    paused: false
-  }
-];
+export const initialHabits: HabitItem[] = [];
 
 export function syncGoalMetrics(journey: ResetJourney): ResetJourney {
   if (!journey.startDate) return journey;
@@ -445,57 +298,22 @@ export function autoAwardMilestones(journey: ResetJourney, existingFireflies: Fi
 
 export const initialReset: ResetJourney = {
   id: 'r1',
-  behavior: 'No Doomscrolling',
+  behavior: '',
   targetDays: 30,
-  cleanStreakDays: 12,
-  bestStreak: 12,
-  totalDays: 12,
-  startDate: getPastDate(11),
-  whyIStarted: 'I want my time and attention back.',
+  cleanStreakDays: 0,
+  bestStreak: 0,
+  totalDays: 0,
+  startDate: formatLocalDate(new Date()),
+  whyIStarted: '',
   slips: [],
-  completedDays: [
-    getPastDate(11),
-    getPastDate(10),
-    getPastDate(9),
-    getPastDate(8),
-    getPastDate(7),
-    getPastDate(6),
-    getPastDate(5),
-    getPastDate(4),
-    getPastDate(3),
-    getPastDate(2),
-    getPastDate(1),
-    getPastDate(0)
-  ],
-  earnedMilestones: [3, 7],
-  urgesResisted: [
-    { id: 'u1', date: getPastDate(2), timestamp: Date.now() - 172800000 },
-    { id: 'u2', date: getPastDate(0), timestamp: Date.now() - 3600000 }
-  ],
-  active: true,
+  completedDays: [],
+  earnedMilestones: [],
+  urgesResisted: [],
+  active: false,
   completed: false
 };
 
-export const initialFireflies: FireflyMemory[] = [
-  {
-    id: 'ff_3',
-    goalId: 'r1',
-    milestoneDays: 3,
-    title: '3 Days of Freedom',
-    message: 'Every journey begins with a single step.',
-    earnedDate: 'Nov 4, 2026',
-    released: false
-  },
-  {
-    id: 'ff_7',
-    goalId: 'r1',
-    milestoneDays: 7,
-    title: '7 Days of Freedom',
-    message: 'A little more peace, one day at a time.',
-    earnedDate: 'Nov 8, 2026',
-    released: false
-  }
-];
+export const initialFireflies: FireflyMemory[] = [];
 
 interface TasksState {
   tasks: TaskItem[];
@@ -528,46 +346,42 @@ function notify() {
 
 function persistState() {
   try {
-    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(currentState));
-    }
+    storage.setItem(STORAGE_KEY, JSON.stringify(currentState));
   } catch {}
 }
 
 function loadPersistedState() {
   try {
-    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.tasks) && Array.isArray(parsed.habits)) {
-          const todayStr = formatLocalDate(new Date());
-          const habitsWithUpdatedToday = parsed.habits.map((h: HabitItem) => ({
-            ...h,
-            completedToday: Array.isArray(h.completedDates) && h.completedDates.includes(todayStr)
-          }));
-          const loadedReset = parsed.reset
-            ? syncGoalMetrics({
-                ...initialReset,
-                ...parsed.reset,
-                urgesResisted: Array.isArray(parsed.reset.urgesResisted) ? parsed.reset.urgesResisted : []
-              })
-            : syncGoalMetrics(initialReset);
+    const raw = storage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.tasks) && Array.isArray(parsed.habits)) {
+        const todayStr = formatLocalDate(new Date());
+        const habitsWithUpdatedToday = parsed.habits.map((h: HabitItem) => ({
+          ...h,
+          completedToday: Array.isArray(h.completedDates) && h.completedDates.includes(todayStr)
+        }));
+        const loadedReset = parsed.reset
+          ? syncGoalMetrics({
+              ...initialReset,
+              ...parsed.reset,
+              urgesResisted: Array.isArray(parsed.reset.urgesResisted) ? parsed.reset.urgesResisted : []
+            })
+          : syncGoalMetrics(initialReset);
 
-          const { journey, fireflies: updatedFireflies, hasNewFirefly } = autoAwardMilestones(
-            loadedReset,
-            Array.isArray(parsed.fireflies) ? parsed.fireflies : initialFireflies
-          );
+        const { journey, fireflies: updatedFireflies, hasNewFirefly } = autoAwardMilestones(
+          loadedReset,
+          Array.isArray(parsed.fireflies) ? parsed.fireflies : initialFireflies
+        );
 
-          currentState = {
-            tasks: parsed.tasks,
-            habits: habitsWithUpdatedToday,
-            reset: journey,
-            archivedGoals: Array.isArray(parsed.archivedGoals) ? parsed.archivedGoals : [],
-            fireflies: updatedFireflies,
-            hasUnreadFirefly: Boolean(parsed.hasUnreadFirefly) || hasNewFirefly
-          };
-        }
+        currentState = {
+          tasks: parsed.tasks,
+          habits: habitsWithUpdatedToday,
+          reset: journey,
+          archivedGoals: Array.isArray(parsed.archivedGoals) ? parsed.archivedGoals : [],
+          fireflies: updatedFireflies,
+          hasUnreadFirefly: Boolean(parsed.hasUnreadFirefly) || hasNewFirefly
+        };
       }
     }
   } catch {}

@@ -17,7 +17,15 @@ import Animated, {
   cancelAnimation,
   Easing
 } from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
+import Svg, {
+  Defs,
+  RadialGradient,
+  LinearGradient,
+  Stop,
+  Ellipse,
+  Rect,
+  Path
+} from 'react-native-svg';
 import { AtmosphereType } from '@/constants/GardenStore';
 import { GardenDiscoveryItem, GardenHabitFlower } from '@/services/garden/deriveGarden';
 
@@ -146,20 +154,183 @@ function Piece({
   );
 }
 
-function Shadow({ x, y, w, frame }: { x: number; y: number; w: number; frame: Frame }) {
+function SoftShadow({
+  x,
+  y,
+  w,
+  h,
+  opacity = 0.55,
+  frame,
+  idSuffix
+}: {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  opacity?: number;
+  frame: Frame;
+  idSuffix: string;
+}) {
+  const sw = Math.max(1, w * frame.s);
+  const sh = Math.max(1, h * frame.s);
+  const gradId = `shad_${idSuffix}`;
+
   return (
     <View
       pointerEvents="none"
       style={{
         position: 'absolute',
         left: frame.ox + (x - w / 2) * frame.s,
-        top: frame.oy + (y - 8) * frame.s,
-        width: w * frame.s,
-        height: 16 * frame.s,
-        borderRadius: 999,
-        backgroundColor: 'rgba(0, 0, 0, 0.28)'
+        top: frame.oy + (y - h / 2) * frame.s,
+        width: sw,
+        height: sh,
+        alignItems: 'center',
+        justifyContent: 'center'
       }}
-    />
+    >
+      <Svg width={sw} height={sh} viewBox={`0 0 ${sw} ${sh}`}>
+        <Defs>
+          <RadialGradient id={gradId} cx="50%" cy="50%" rx="50%" ry="50%">
+            <Stop offset="0%" stopColor="#0B0806" stopOpacity={opacity} />
+            <Stop offset="42%" stopColor="#0B0806" stopOpacity={opacity * 0.65} />
+            <Stop offset="78%" stopColor="#0B0806" stopOpacity={opacity * 0.22} />
+            <Stop offset="100%" stopColor="#0B0806" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Ellipse
+          cx={sw / 2}
+          cy={sh / 2}
+          rx={sw / 2}
+          ry={sh / 2}
+          fill={`url(#${gradId})`}
+        />
+      </Svg>
+    </View>
+  );
+}
+
+function LanternGlow({
+  x,
+  y,
+  size,
+  frame
+}: {
+  x: number;
+  y: number;
+  size: number;
+  frame: Frame;
+}) {
+  const sSize = Math.max(1, size * frame.s);
+
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        left: frame.ox + (x - size / 2) * frame.s,
+        top: frame.oy + (y - size / 2) * frame.s,
+        width: sSize,
+        height: sSize
+      }}
+    >
+      <Svg width={sSize} height={sSize} viewBox={`0 0 ${sSize} ${sSize}`}>
+        <Defs>
+          <RadialGradient id="lantern_cast_light" cx="50%" cy="50%" rx="50%" ry="50%">
+            <Stop offset="0%" stopColor="#FFCC70" stopOpacity={0.42} />
+            <Stop offset="30%" stopColor="#FFA642" stopOpacity={0.22} />
+            <Stop offset="65%" stopColor="#D97724" stopOpacity={0.07} />
+            <Stop offset="100%" stopColor="#000000" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Ellipse
+          cx={sSize / 2}
+          cy={sSize / 2}
+          rx={sSize / 2}
+          ry={sSize / 2}
+          fill="url(#lantern_cast_light)"
+        />
+      </Svg>
+    </View>
+  );
+}
+
+function AtmosphereOverlay({
+  atmosphere,
+  width,
+  height
+}: {
+  atmosphere: AtmosphereType;
+  width: number;
+  height: number;
+}) {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+        <Defs>
+          <RadialGradient id="moonlit_sky_glow" cx="60%" cy="18%" rx="75%" ry="75%">
+            <Stop offset="0%" stopColor="#D6CAFF" stopOpacity={0.16} />
+            <Stop offset="45%" stopColor="#43366E" stopOpacity={0.28} />
+            <Stop offset="100%" stopColor="#0C0A14" stopOpacity={0.55} />
+          </RadialGradient>
+
+          <RadialGradient id="sunset_sky_glow" cx="50%" cy="14%" rx="80%" ry="80%">
+            <Stop offset="0%" stopColor="#FFC875" stopOpacity={0.26} />
+            <Stop offset="45%" stopColor="#E66212" stopOpacity={0.22} />
+            <Stop offset="100%" stopColor="#2E1307" stopOpacity={0.45} />
+          </RadialGradient>
+
+          <RadialGradient id="morning_sky_glow" cx="50%" cy="18%" rx="80%" ry="80%">
+            <Stop offset="0%" stopColor="#FFF2D6" stopOpacity={0.2} />
+            <Stop offset="55%" stopColor="#E5A66E" stopOpacity={0.12} />
+            <Stop offset="100%" stopColor="#1B130E" stopOpacity={0.34} />
+          </RadialGradient>
+
+          <RadialGradient id="daylight_sky_glow" cx="50%" cy="22%" rx="85%" ry="85%">
+            <Stop offset="0%" stopColor="#FFFEE8" stopOpacity={0.1} />
+            <Stop offset="60%" stopColor="#D8BE9A" stopOpacity={0.05} />
+            <Stop offset="100%" stopColor="#18130E" stopOpacity={0.22} />
+          </RadialGradient>
+
+          <RadialGradient id="rainy_sky_glow" cx="50%" cy="10%" rx="90%" ry="90%">
+            <Stop offset="0%" stopColor="#8294A8" stopOpacity={0.35} />
+            <Stop offset="55%" stopColor="#3C4A5A" stopOpacity={0.45} />
+            <Stop offset="100%" stopColor="#0E1318" stopOpacity={0.68} />
+          </RadialGradient>
+
+          <LinearGradient id="bottom_soil_ground" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0%" stopColor="#000000" stopOpacity={0} />
+            <Stop offset="65%" stopColor="#140F0C" stopOpacity={0.28} />
+            <Stop offset="100%" stopColor="#140F0C" stopOpacity={0.88} />
+          </LinearGradient>
+        </Defs>
+
+        <Rect
+          x={0}
+          y={0}
+          width={width}
+          height={height}
+          fill={
+            atmosphere === 'sunset'
+              ? 'url(#sunset_sky_glow)'
+              : atmosphere === 'morning'
+                ? 'url(#morning_sky_glow)'
+                : atmosphere === 'daylight'
+                  ? 'url(#daylight_sky_glow)'
+                  : atmosphere === 'rainy'
+                    ? 'url(#rainy_sky_glow)'
+                    : 'url(#moonlit_sky_glow)'
+          }
+        />
+
+        <Rect
+          x={0}
+          y={0}
+          width={width}
+          height={height}
+          fill="url(#bottom_soil_ground)"
+        />
+      </Svg>
+    </View>
   );
 }
 
@@ -202,19 +373,19 @@ function Sway({
 function Firefly({ left, top, duration }: { left: number; top: number; duration: number }) {
   const x = useSharedValue(0);
   const y = useSharedValue(0);
-  const glow = useSharedValue(0.35);
+  const glow = useSharedValue(0.2);
 
   useEffect(() => {
-    x.value = withRepeat(withTiming(18, { duration, easing: Easing.inOut(Easing.sin) }), -1, true);
+    x.value = withRepeat(withTiming(14, { duration, easing: Easing.inOut(Easing.sin) }), -1, true);
     y.value = withRepeat(
-      withTiming(-16, { duration: duration * 1.3, easing: Easing.inOut(Easing.sin) }),
+      withTiming(-12, { duration: duration * 1.3, easing: Easing.inOut(Easing.sin) }),
       -1,
       true
     );
     glow.value = withRepeat(
       withSequence(
-        withTiming(1, { duration: duration / 2, easing: Easing.inOut(Easing.quad) }),
-        withTiming(0.3, { duration: duration / 2, easing: Easing.inOut(Easing.quad) })
+        withTiming(0.85, { duration: duration / 2, easing: Easing.inOut(Easing.quad) }),
+        withTiming(0.18, { duration: duration / 2, easing: Easing.inOut(Easing.quad) })
       ),
       -1,
       false
@@ -279,10 +450,10 @@ function Butterfly({
   return (
     <Animated.View style={[styles.butterfly, { left, top }, drift]} pointerEvents="none">
       <Animated.View style={wings}>
-        <Svg width={26} height={18} viewBox="-20 -14 40 28">
+        <Svg width={24} height={16} viewBox="-20 -14 40 28">
           <Path d="M0 0 C-6 -8, -14 -12, -18 -4 C-20 4, -8 8, 0 1" fill={color} />
           <Path d="M0 0 C6 -8, 14 -12, 18 -4 C20 4, 8 8, 0 1" fill={color} />
-          <Path d="M0 -3 L0 4" stroke="#3A281E" strokeWidth="1.4" />
+          <Path d="M0 -3 L0 4" stroke="#2B1D14" strokeWidth="1.4" />
         </Svg>
       </Animated.View>
     </Animated.View>
@@ -290,6 +461,7 @@ function Butterfly({
 }
 
 export function GardenScene({
+  atmosphere = 'moonlit',
   unlockedDiscoveries,
   stageIndex,
   habitFlowers,
@@ -355,7 +527,7 @@ export function GardenScene({
     >
       <Image
         source={BACKGROUND}
-        resizeMode="stretch"
+        resizeMode="cover"
         pointerEvents="none"
         style={{
           position: 'absolute',
@@ -378,18 +550,37 @@ export function GardenScene({
         />
       )}
       {hasPond && (
-        <Piece
-          asset={ASSETS.pond}
-          x={215}
-          y={1170}
-          w={pondW}
-          h={(pondW * ASSETS.pond.h) / ASSETS.pond.w}
-          frame={frame}
-        />
+        <>
+          <SoftShadow
+            x={215}
+            y={1170}
+            w={pondW * 0.9}
+            h={75}
+            opacity={0.48}
+            frame={frame}
+            idSuffix="pond"
+          />
+          <Piece
+            asset={ASSETS.pond}
+            x={215}
+            y={1170}
+            w={pondW}
+            h={(pondW * ASSETS.pond.h) / ASSETS.pond.w}
+            frame={frame}
+          />
+        </>
       )}
       {hasBridge && (
         <>
-          <Shadow x={640} y={935} w={170} frame={frame} />
+          <SoftShadow
+            x={640}
+            y={945}
+            w={190}
+            h={44}
+            opacity={0.52}
+            frame={frame}
+            idSuffix="bridge"
+          />
           <Piece
             asset={ASSETS.bridge}
             x={640}
@@ -402,7 +593,16 @@ export function GardenScene({
       )}
       {hasLantern && (
         <>
-          <Shadow x={115} y={880} w={70} frame={frame} />
+          <LanternGlow x={115} y={830} size={240} frame={frame} />
+          <SoftShadow
+            x={115}
+            y={885}
+            w={85}
+            h={26}
+            opacity={0.58}
+            frame={frame}
+            idSuffix="lantern"
+          />
           <Piece
             asset={ASSETS.lantern}
             x={115}
@@ -416,7 +616,15 @@ export function GardenScene({
 
       {backFlowers.map(renderFlower)}
 
-      <Shadow x={TREE_X} y={TREE_Y} w={treeStage === 0 ? 90 : 120 + treeStage * 24} frame={frame} />
+      <SoftShadow
+        x={TREE_X}
+        y={TREE_Y - 4}
+        w={treeStage === 0 ? 110 : 150 + treeStage * 24}
+        h={treeStage === 0 ? 32 : 42 + treeStage * 5}
+        opacity={0.65}
+        frame={frame}
+        idSuffix="tree"
+      />
       <Sway
         origin={`${px(TREE_X)}px ${py(TREE_Y)}px`}
         angle={treeStage >= 3 ? 0.7 : 1.4}
@@ -438,6 +646,8 @@ export function GardenScene({
           frame={frame}
         />
       ))}
+
+      <AtmosphereOverlay atmosphere={atmosphere} width={size.w} height={size.h} />
 
       <Firefly left={px(300)} top={py(700)} duration={4500} />
       <Firefly left={px(560)} top={py(760)} duration={5400} />
@@ -560,27 +770,27 @@ const styles = StyleSheet.create({
   },
   firefly: {
     position: 'absolute',
-    width: 24,
-    height: 24,
+    width: 12,
+    height: 12,
     alignItems: 'center',
     justifyContent: 'center'
   },
   fireflyGlow: {
     position: 'absolute',
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255, 230, 130, 0.28)'
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: 'rgba(255, 230, 130, 0.22)'
   },
   fireflyDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#FFF8D0'
+    width: 2.5,
+    height: 2.5,
+    borderRadius: 1.25,
+    backgroundColor: '#FFFBE2'
   },
   butterfly: {
     position: 'absolute',
-    width: 26,
-    height: 18
+    width: 24,
+    height: 16
   }
 });

@@ -28,8 +28,7 @@ import { Typography, Spacing, Radius, font } from '@/constants/Theme';
 import { useColorScheme } from '@/components/useColorScheme';
 import { useScale } from '@/constants/Responsive';
 import { useTasksStore } from '@/constants/TasksStore';
-
-type MoodType = 'Joyful' | 'Calm' | 'Loved' | 'Grateful' | 'Tired' | 'Anxious' | 'Heavy' | 'Angry';
+import { useMoodStore, formatDateKey, MoodType } from '@/constants/MoodStore';
 
 interface MoodConfigItem {
   name: MoodType;
@@ -162,11 +161,26 @@ function MoodCircleSvg({
   );
 }
 
+function getGreetingText(): string {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 12) return 'GOOD MORNING';
+  if (h >= 12 && h < 17) return 'GOOD AFTERNOON';
+  if (h >= 17 && h < 22) return 'GOOD EVENING';
+  return 'GOOD NIGHT';
+}
+
+function formatHeroDateTag(d: Date = new Date()): string {
+  const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  return `${days[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}`;
+}
+
 function HeroCard() {
   const { sc, fs } = useScale();
-  const plantWidth = sc(204);
-  const plantHeight = plantWidth * (215 / 336);
+  const plantWidth = sc(256);
+  const plantHeight = plantWidth * (1024 / 1536);
   const [liveTime, setLiveTime] = useState<string>('');
+  const todayDateTag = useMemo(() => formatHeroDateTag(new Date()), []);
 
   useEffect(() => {
     const updateTime = () => {
@@ -203,7 +217,7 @@ function HeroCard() {
             ]}
             allowFontScaling={false}
           >
-            THU, NOV 7
+            {todayDateTag}
           </Text>
           <Text
             style={[
@@ -249,12 +263,12 @@ function HeroCard() {
           <HeroMoonSvg size={sc(205)} />
         </View>
         <Image
-          source={require('@/assets/illustration/hero_plant.png')}
+          source={require('@/assets/illustration/flower.webp')}
           resizeMode="cover"
           style={{
             width: plantWidth,
             height: plantHeight,
-            marginBottom: -2,
+            marginBottom: sc(-11),
           }}
         />
       </View>
@@ -269,63 +283,106 @@ export default function HomeScreen() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme];
 
-  const [selectedMood, setSelectedMood] = useState<MoodType>('Joyful');
-  const [selectedDay, setSelectedDay] = useState<number>(11);
+  const { todayMood, setDailyMood, getMoodForDate, allMoods } = useMoodStore();
+  const [selectedMood, setSelectedMood] = useState<MoodType | null>(() => todayMood);
+  const [selectedDay, setSelectedDay] = useState<number>(() => new Date().getDate());
   const [calendarVisible, setCalendarVisible] = useState(false);
   const [modalSelectedRecord, setModalSelectedRecord] = useState<DayBloom | null>(null);
 
+  useEffect(() => {
+    setSelectedMood(todayMood);
+  }, [todayMood]);
+
   const { tasks: allTasks, toggleTask } = useTasksStore();
   const tasks = useMemo(() => {
-    const todayList = allTasks.filter((t) => t.dueDate === 'Today');
-    return (todayList.length > 0 ? todayList : allTasks).slice(0, 4);
+    const todayStr = formatDateKey(new Date());
+    const todayList = allTasks.filter(
+      (t) => t.dueDate === 'Today' || t.dueDate === todayStr
+    );
+    return (todayList.length > 0 ? todayList : allTasks.filter((t) => !t.completed)).slice(0, 4);
   }, [allTasks]);
 
   const completedCount = tasks.filter((t) => t.completed).length;
 
-  const weekBlooms: DayBloom[] = [
-    { day: 9, weekday: 'M', dayName: 'Monday', mood: 'Joyful', taskText: 'Morning meditation', tasksCompleted: 1 },
-    { day: 10, weekday: 'T', dayName: 'Tuesday', mood: undefined, taskText: 'Gentle walk', tasksCompleted: 1 },
-    { day: 11, weekday: 'W', dayName: 'Wednesday', mood: 'Joyful', taskText: 'Finshed reading', tasksCompleted: 1 },
-    { day: 12, weekday: 'T', dayName: 'Thursday', mood: undefined, taskText: 'Quiet breathing', tasksCompleted: 1 },
-    { day: 13, weekday: 'F', dayName: 'Friday', mood: 'Tired', taskText: 'Write in journal', tasksCompleted: 1 },
-    { day: 14, weekday: 'S', dayName: 'Saturday', mood: 'Heavy', taskText: 'Water the plants', tasksCompleted: 1 },
-    { day: 15, weekday: 'S', dayName: 'Sunday', mood: 'Grateful', taskText: 'Evening gratitude', tasksCompleted: 1 },
-  ];
+  const weekBlooms = useMemo(() => {
+    const now = new Date();
+    const weekdays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-  const currentSelectedRecord = weekBlooms.find((w) => w.day === selectedDay) ?? weekBlooms[2];
+    const list: DayBloom[] = [];
+    for (let offset = 6; offset >= 0; offset--) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - offset);
+      const dateKey = formatDateKey(d);
+      const dayNum = d.getDate();
+      const mood = allMoods[dateKey] || undefined;
+      const isToday = offset === 0;
 
-  const monthDays: DayBloom[] = [
-    { day: 1, weekday: 'S', dayName: 'Sunday', mood: 'Joyful', tasksCompleted: 1 },
-    { day: 2, weekday: 'M', dayName: 'Monday', mood: 'Grateful', tasksCompleted: 1 },
-    { day: 3, weekday: 'T', dayName: 'Tuesday', mood: 'Calm', tasksCompleted: 1 },
-    { day: 4, weekday: 'W', dayName: 'Wednesday', mood: 'Heavy', tasksCompleted: 1 },
-    { day: 5, weekday: 'T', dayName: 'Thursday', mood: 'Tired', tasksCompleted: 1 },
-    { day: 6, weekday: 'F', dayName: 'Friday', mood: 'Loved', tasksCompleted: 1 },
-    { day: 7, weekday: 'S', dayName: 'Saturday', tasksCompleted: 0 },
-    { day: 8, weekday: 'S', dayName: 'Sunday', mood: 'Calm', tasksCompleted: 1 },
-    { day: 9, weekday: 'M', dayName: 'Monday', mood: 'Joyful', tasksCompleted: 1 },
-    { day: 10, weekday: 'T', dayName: 'Tuesday', tasksCompleted: 1 },
-    { day: 11, weekday: 'W', dayName: 'Wednesday', mood: 'Joyful', tasksCompleted: 1 },
-    { day: 12, weekday: 'T', dayName: 'Thursday', tasksCompleted: 1 },
-    { day: 13, weekday: 'F', dayName: 'Friday', mood: 'Tired', tasksCompleted: 1 },
-    { day: 14, weekday: 'S', dayName: 'Saturday', mood: 'Heavy', tasksCompleted: 1 },
-    { day: 15, weekday: 'S', dayName: 'Sunday', mood: 'Grateful', tasksCompleted: 1 },
-    { day: 16, weekday: 'M', dayName: 'Monday' },
-    { day: 17, weekday: 'T', dayName: 'Tuesday' },
-    { day: 18, weekday: 'W', dayName: 'Wednesday' },
-    { day: 19, weekday: 'T', dayName: 'Thursday' },
-    { day: 20, weekday: 'F', dayName: 'Friday' },
-    { day: 21, weekday: 'S', dayName: 'Saturday' },
-    { day: 22, weekday: 'S', dayName: 'Sunday' },
-    { day: 23, weekday: 'M', dayName: 'Monday' },
-    { day: 24, weekday: 'T', dayName: 'Tuesday' },
-    { day: 25, weekday: 'W', dayName: 'Wednesday' },
-    { day: 26, weekday: 'T', dayName: 'Thursday' },
-    { day: 27, weekday: 'F', dayName: 'Friday' },
-    { day: 28, weekday: 'S', dayName: 'Saturday' },
-    { day: 29, weekday: 'S', dayName: 'Sunday' },
-    { day: 30, weekday: 'M', dayName: 'Monday' },
+      const tasksOnDay = allTasks.filter((t) => {
+        if (t.completedAt) {
+          return formatDateKey(new Date(t.completedAt)) === dateKey;
+        }
+        return isToday && t.completed;
+      });
+
+      list.push({
+        day: dayNum,
+        weekday: weekdays[d.getDay()],
+        dayName: dayNames[d.getDay()],
+        mood,
+        tasksCompleted: tasksOnDay.length,
+        taskText: tasksOnDay.length > 0 ? tasksOnDay[0].title : undefined
+      });
+    }
+    return list;
+  }, [allTasks, allMoods]);
+
+  const currentSelectedRecord = weekBlooms.find((w) => w.day === selectedDay) ?? weekBlooms[weekBlooms.length - 1];
+
+  const monthCells = useMemo(() => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const firstDay = new Date(year, month, 1);
+    const startDayOfWeek = firstDay.getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const cells: (DayBloom | null)[] = [];
+    for (let i = 0; i < startDayOfWeek; i++) {
+      cells.push(null);
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const cur = new Date(year, month, d);
+      const dateKey = formatDateKey(cur);
+      const mood = allMoods[dateKey] || undefined;
+      const isToday = cur.toDateString() === now.toDateString();
+
+      const tasksOnDay = allTasks.filter((t) => {
+        if (t.completedAt) {
+          return formatDateKey(new Date(t.completedAt)) === dateKey;
+        }
+        return isToday && t.completed;
+      });
+
+      cells.push({
+        day: d,
+        weekday: ['S', 'M', 'T', 'W', 'T', 'F', 'S'][cur.getDay()],
+        dayName: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][cur.getDay()],
+        mood,
+        tasksCompleted: tasksOnDay.length,
+        taskText: tasksOnDay.length > 0 ? tasksOnDay[0].title : undefined
+      });
+    }
+
+    return cells;
+  }, [allTasks, allMoods]);
+
+  const monthNames = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
   ];
+  const currentMonthTitle = `${monthNames[new Date().getMonth()]} ${new Date().getFullYear()}`;
 
   return (
     <ScrollView
@@ -336,7 +393,7 @@ export default function HomeScreen() {
       <View style={styles.headerRow}>
         <View style={styles.greetingColumn}>
           <Text style={[styles.greetingSmallText, { fontSize: fs(11.5) }]} allowFontScaling={false}>
-            GOOD EVENING
+            {getGreetingText()}
           </Text>
           <Text style={[styles.greetingLargeText, { fontSize: fs(22) }]} allowFontScaling={false}>
             You're doing great
@@ -369,39 +426,50 @@ export default function HomeScreen() {
       </View>
 
       <View style={[styles.cardSurface, { borderRadius: sc(20), paddingHorizontal: sc(16), paddingVertical: sc(12), marginBottom: sc(18) }]}>
-        {tasks.map((task, index) => (
-          <React.Fragment key={task.id}>
-            {index > 0 && <View style={styles.taskDivider} />}
-            <Pressable
-              style={[styles.taskItemRow, { paddingVertical: sc(9) }]}
-              onPress={() => toggleTask(task.id)}
-            >
-              <View
-                style={[
-                  styles.taskCircleButton,
-                  {
-                    width: sc(22),
-                    height: sc(22),
-                    borderRadius: sc(11),
-                    marginRight: sc(14),
-                    borderColor: Palette.warmApricot,
-                    backgroundColor: task.completed ? Palette.warmApricot : 'transparent'
-                  }
-                ]}
+        {tasks.length === 0 ? (
+          <Pressable
+            style={{ alignItems: 'center', paddingVertical: sc(10) }}
+            onPress={() => router.push('/tasks' as any)}
+          >
+            <Text style={{ ...font('sans', '400'), color: Palette.obsidianTextMuted, fontSize: fs(13.5) }}>
+              No tasks scheduled for today. Tap to plan your day.
+            </Text>
+          </Pressable>
+        ) : (
+          tasks.map((task, index) => (
+            <React.Fragment key={task.id}>
+              {index > 0 && <View style={styles.taskDivider} />}
+              <Pressable
+                style={[styles.taskItemRow, { paddingVertical: sc(9) }]}
+                onPress={() => toggleTask(task.id)}
               >
-                {task.completed && <Check size={sc(13)} color="#0C0A09" strokeWidth={3} />}
-              </View>
+                <View
+                  style={[
+                    styles.taskCircleButton,
+                    {
+                      width: sc(22),
+                      height: sc(22),
+                      borderRadius: sc(11),
+                      marginRight: sc(14),
+                      borderColor: Palette.warmApricot,
+                      backgroundColor: task.completed ? Palette.warmApricot : 'transparent'
+                    }
+                  ]}
+                >
+                  {task.completed && <Check size={sc(13)} color="#0C0A09" strokeWidth={3} />}
+                </View>
 
-              <Text style={[styles.taskLabelText, { fontSize: fs(14.5) }, task.completed && styles.taskLabelDone]}>
-                {task.title}
-              </Text>
+                <Text style={[styles.taskLabelText, { fontSize: fs(14.5) }, task.completed && styles.taskLabelDone]}>
+                  {task.title}
+                </Text>
 
-              {!task.completed && (
-                <ChevronRight size={sc(17)} color={Palette.obsidianTextMuted} style={{ marginLeft: 'auto' }} />
-              )}
-            </Pressable>
-          </React.Fragment>
-        ))}
+                {!task.completed && (
+                  <ChevronRight size={sc(17)} color={Palette.obsidianTextMuted} style={{ marginLeft: 'auto' }} />
+                )}
+              </Pressable>
+            </React.Fragment>
+          ))
+        )}
       </View>
 
       <View style={styles.sectionHeaderRowStacked}>
@@ -419,7 +487,10 @@ export default function HomeScreen() {
                 <Pressable
                   key={mood}
                   style={styles.moodItemContainer}
-                  onPress={() => setSelectedMood(mood)}
+                  onPress={() => {
+                    setSelectedMood(mood);
+                    setDailyMood(mood);
+                  }}
                   accessibilityLabel={cfg.name}
                 >
                   <View style={[styles.moodSvgWrapper, { width: sc(40), height: sc(40) }]}>
@@ -502,7 +573,7 @@ export default function HomeScreen() {
             {currentSelectedRecord.dayName}, {String(currentSelectedRecord.day).padStart(2, '0')}
           </Text>
           <Text style={[styles.selectedDayMetaLabel, { fontSize: fs(11.5) }]}>
-            Selected day
+            {currentSelectedRecord.day === new Date().getDate() ? 'Today' : 'Selected day'}
           </Text>
         </View>
 
@@ -511,7 +582,9 @@ export default function HomeScreen() {
             <Check size={sc(10)} color="#D4A373" strokeWidth={2.8} />
           </View>
           <Text style={[styles.selectedDayTaskText, { fontSize: fs(13.5) }]}>
-            {currentSelectedRecord.taskText ?? 'Finished reading'}
+            {currentSelectedRecord.mood
+              ? `${currentSelectedRecord.mood} feeling`
+              : currentSelectedRecord.taskText ?? ((currentSelectedRecord.tasksCompleted ?? 0) > 0 ? `${currentSelectedRecord.tasksCompleted} tasks completed` : 'Rest and quiet day')}
           </Text>
         </View>
       </View>
@@ -562,7 +635,7 @@ export default function HomeScreen() {
             <View style={styles.modalHeader}>
               <View>
                 <Text style={styles.modalMonthTitle}>
-                  November 2026
+                  {currentMonthTitle}
                 </Text>
                 <Text style={styles.modalMonthDesc}>
                   Every flower reflects your authentic emotional path
@@ -589,13 +662,16 @@ export default function HomeScreen() {
             </View>
 
             <View style={styles.monthGrid}>
-              {monthDays.map((md, idx) => {
+              {monthCells.map((md, idx) => {
+                if (!md) {
+                  return <View key={`blank_${idx}`} style={styles.calendarCell} />;
+                }
                 const flowerColor = md.mood ? moodConfig[md.mood].color : Palette.flowerNeutral;
                 const isSelected = modalSelectedRecord?.day === md.day;
 
                 return (
                   <Pressable
-                    key={idx}
+                    key={md.day}
                     style={[
                       styles.calendarCell,
                       isSelected && styles.calendarCellSelected
@@ -628,7 +704,7 @@ export default function HomeScreen() {
                     />
                     <View style={{ marginLeft: 10 }}>
                       <Text style={styles.summaryDateHeading}>
-                        November {modalSelectedRecord.day}, 2026
+                        {currentMonthTitle.split(' ')[0]} {modalSelectedRecord.day}, {currentMonthTitle.split(' ')[1]}
                       </Text>
                       <Text style={styles.summaryEmotionName}>
                         {modalSelectedRecord.mood
