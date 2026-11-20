@@ -24,7 +24,7 @@ export interface TaskItem {
 export interface HabitItem {
   id: string;
   name: string;
-  category: string;
+  category?: string;
   icon: 'plant' | 'run' | 'water' | 'book' | 'flame' | 'bell' | 'calendar' | 'clock' | string;
   frequency: string;
   streak: number;

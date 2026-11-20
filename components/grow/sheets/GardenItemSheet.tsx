@@ -16,11 +16,12 @@ interface GardenItemSheetProps {
   item: GardenDiscoveryItem | null;
   visible: boolean;
   onClose: () => void;
+  isNew?: boolean;
 }
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-export function GardenItemSheet({ item, visible, onClose }: GardenItemSheetProps) {
+export function GardenItemSheet({ item, visible, onClose, isNew }: GardenItemSheetProps) {
   if (!item) return null;
 
   const renderItemIcon = (id: string) => {
@@ -67,6 +68,13 @@ export function GardenItemSheet({ item, visible, onClose }: GardenItemSheetProps
               <X size={18} color="#A89E96" />
             </Pressable>
           </View>
+
+          {isNew && (
+            <View style={styles.newBadgeWrap}>
+              <Sparkles size={12} color={Palette.warmApricot} strokeWidth={2.2} />
+              <Text style={styles.newBadgeText}>New Discovery</Text>
+            </View>
+          )}
 
           <Text style={styles.itemTitle}>{item.title}</Text>
           <Text style={styles.itemCategory}>{item.unlockRequirement}</Text>
@@ -134,6 +142,25 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(40, 32, 26, 0.6)',
     alignItems: 'center',
     justifyContent: 'center'
+  },
+  newBadgeWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 14,
+    backgroundColor: 'rgba(212, 163, 115, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.35)',
+    marginBottom: 8,
+    marginTop: 4
+  },
+  newBadgeText: {
+    ...font('sans', '600'),
+    fontSize: 12,
+    color: Palette.warmApricot,
+    letterSpacing: 0.3
   },
   itemTitle: {
     ...font('serif', '600'),

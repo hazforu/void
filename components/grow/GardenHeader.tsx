@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View, Text, Pressable } from 'react-native';
-import { Sun, Sunrise, Moon, CloudRain } from 'lucide-react-native';
+import { Sun, Sunrise, Moon, CloudRain, Flower2 } from 'lucide-react-native';
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 import { AtmosphereType } from '@/constants/GardenStore';
@@ -8,9 +8,10 @@ import { AtmosphereType } from '@/constants/GardenStore';
 interface GardenHeaderProps {
   atmosphere: AtmosphereType;
   onOpenAtmosphere: () => void;
+  onOpenCollection: () => void;
 }
 
-export function GardenHeader({ atmosphere, onOpenAtmosphere }: GardenHeaderProps) {
+export function GardenHeader({ atmosphere, onOpenAtmosphere, onOpenCollection }: GardenHeaderProps) {
   const getAtmosphereIcon = () => {
     switch (atmosphere) {
       case 'morning':
@@ -35,15 +36,27 @@ export function GardenHeader({ atmosphere, onOpenAtmosphere }: GardenHeaderProps
         <Text style={styles.subtitleText}>Your little world, growing with you.</Text>
       </View>
 
-      <Pressable
-        style={styles.atmosphereButton}
-        onPress={onOpenAtmosphere}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        accessibilityLabel="Change atmosphere"
-        accessibilityRole="button"
-      >
-        {getAtmosphereIcon()}
-      </Pressable>
+      <View style={styles.headerRightActions}>
+        <Pressable
+          style={styles.actionButton}
+          onPress={onOpenCollection}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          accessibilityLabel="Open collection"
+          accessibilityRole="button"
+        >
+          <Flower2 size={20} color={Palette.warmApricot} strokeWidth={2} />
+        </Pressable>
+
+        <Pressable
+          style={styles.actionButton}
+          onPress={onOpenAtmosphere}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          accessibilityLabel="Change atmosphere"
+          accessibilityRole="button"
+        >
+          {getAtmosphereIcon()}
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -73,15 +86,20 @@ const styles = StyleSheet.create({
     color: Palette.obsidianTextMuted,
     marginTop: 4
   },
-  atmosphereButton: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+  headerRightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginLeft: 16
+  },
+  actionButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: 'rgba(32, 26, 22, 0.75)',
     borderWidth: 1,
     borderColor: 'rgba(212, 163, 115, 0.3)',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 16
+    justifyContent: 'center'
   }
 });

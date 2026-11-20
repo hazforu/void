@@ -1,24 +1,25 @@
-import React, { useState } from 'react';
-import { StyleSheet, View, ScrollView, useWindowDimensions } from 'react-native';
+import React, { useState, useMemo, useEffect } from 'react';
+import { StyleSheet, View, Text, ScrollView, Pressable, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useGardenStore, AtmosphereType } from '@/constants/GardenStore';
+import { RotateCcw, X, Sprout, ChevronRight } from 'lucide-react-native';
+import { useGardenStore } from '@/constants/GardenStore';
 import { GardenDiscoveryItem } from '@/services/garden/deriveGarden';
+import { getTreeStageForDays } from '@/services/garden/growthRules';
+import { Palette } from '@/constants/Colors';
+import { font } from '@/constants/Theme';
 
 import { GardenHeader } from '@/components/grow/GardenHeader';
 import { GardenScene } from '@/components/grow/GardenScene';
-import { SaplingPill, PathPill } from '@/components/grow/GardenPill';
+import { PathPill, DiaryPill } from '@/components/grow/GardenPill';
 import { PathScene } from '@/components/grow/Path/PathScene';
-import { SaplingHero } from '@/components/grow/Sapling/SaplingHero';
 import { CollectionGrid } from '@/components/grow/Collection/CollectionGrid';
 import { DiaryBook } from '@/components/grow/Diary/DiaryBook';
-import { GardenComparison } from '@/components/grow/PersonalGrowth/GardenComparison';
 
 import { AtmosphereSheet } from '@/components/grow/sheets/AtmosphereSheet';
 import { HowGardenGrowsSheet } from '@/components/grow/sheets/HowGardenGrowsSheet';
 import { GardenItemSheet } from '@/components/grow/sheets/GardenItemSheet';
-import { DiscoverySheet } from '@/components/grow/sheets/DiscoverySheet';
 
-type GrowView = 'main' | 'path' | 'sapling' | 'collection' | 'diary' | 'personalGrowth';
+type GrowView = 'main' | 'path' | 'diary' | 'collection';
 
 export default function GardenScreen() {
   const insets = useSafeAreaInsets();
@@ -38,28 +39,49 @@ export default function GardenScreen() {
   const [atmosphereSheetVisible, setAtmosphereSheetVisible] = useState(false);
   const [howGrowsSheetVisible, setHowGrowsSheetVisible] = useState(false);
   const [selectedItem, setSelectedItem] = useState<GardenDiscoveryItem | null>(null);
+  const [isNewDiscovery, setIsNewDiscovery] = useState(false);
+
+  const [isReplaying, setIsReplaying] = useState(false);
+  const [replayDay, setReplayDay] = useState(1);
+  const [sliderWidth, setSliderWidth] = useState(0);
+
+  const maxDays = Math.max(1, derived.daysGrown);
+  const effectiveDays = isReplaying ? replayDay : derived.daysGrown;
+
+  const effectiveStageInfo = useMemo(() => {
+    return getTreeStageForDays(effectiveDays);
+  }, [effectiveDays]);
+
+  const effectiveStageName = effectiveStageInfo.currentStage.name;
+  const effectiveNextStage = effectiveStageInfo.nextStage;
+  const effectiveDaysToNext = effectiveStageInfo.daysToNext;
+
+  useEffect(() => {
+    if (newDiscovery) {
+      setSelectedItem(newDiscovery);
+      setIsNewDiscovery(true);
+      dismissDiscovery(newDiscovery.id);
+    }
+  }, [newDiscovery, dismissDiscovery]);
 
   const handleSelectElement = (elementId: string) => {
     const found = derived.unlockedDiscoveries.find((d) => d.id === elementId);
     if (found) {
       setSelectedItem(found);
+      setIsNewDiscovery(false);
     } else {
       setSelectedItem({
         id: elementId,
-        title: elementId === 'tree' ? derived.stageName : 'Garden Blossom',
+        title: elementId === 'tree' ? effectiveStageName : 'Garden Blossom',
         category: 'flower',
         isUnlocked: true,
         unlockedAt: 'Growing with you',
-        story: derived.stageSubtitle,
+        story: effectiveStageInfo.currentStage.subtitle,
         unlockRequirement: 'Living in your garden',
         iconName: elementId
       });
+      setIsNewDiscovery(false);
     }
-  };
-
-  const handleExploreDiscovery = (discovery: GardenDiscoveryItem) => {
-    dismissDiscovery(discovery.id);
-    setSelectedItem(discovery);
   };
 
   return (
@@ -69,6 +91,7 @@ export default function GardenScreen() {
           <GardenHeader
             atmosphere={atmosphere}
             onOpenAtmosphere={() => setAtmosphereSheetVisible(true)}
+            onOpenCollection={() => setCurrentView('collection')}
           />
 
           <ScrollView
@@ -83,25 +106,136 @@ export default function GardenScreen() {
               <GardenScene
                 atmosphere={atmosphere}
                 unlockedDiscoveries={derived.unlockedDiscoveries}
-                stageIndex={derived.stageIndex}
                 habitFlowers={derived.habitFlowers}
+                stageIndex={effectiveStageInfo.stageIndex}
+                daysGrown={effectiveDays}
+                totalCompletedTasks={derived.summary.totalCompletedTasks}
                 onSelectElement={handleSelectElement}
                 cardHeight={calculatedHeroHeight}
-                totalCompletedTasks={derived.summary.totalCompletedTasks}
-                daysGrown={derived.daysGrown}
               />
+
+              <Pressable
+                style={styles.replayToggleBtn}
+                onPress={() => {
+                  if (!isReplaying) {
+                    setReplayDay(maxDays);
+                    setIsReplaying(true);
+                  } else {
+                    setIsReplaying(false);
+                  }
+                }}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel={isReplaying ? 'Exit replay' : 'Replay garden growth'}
+              >
+                {isReplaying ? (
+                  <X size={14} color={Palette.warmApricot} strokeWidth={2.4} />
+                ) : (
+                  <RotateCcw size={14} color={Palette.warmApricot} strokeWidth={2.4} />
+                )}
+                <Text style={styles.replayToggleText}>
+                  {isReplaying ? 'Exit' : 'Replay'}
+                </Text>
+              </Pressable>
             </View>
 
-            <SaplingPill
-              stageName={derived.stageName}
-              daysGrown={derived.daysGrown}
-              subtitle={derived.stageSubtitle}
-              onPress={() => setCurrentView('sapling')}
-            />
+            {isReplaying && (
+              <View style={styles.replayBarContainer}>
+                <View style={styles.replayBarHeader}>
+                  <Text style={styles.replayCurrentText}>
+                    Day {replayDay} · {effectiveStageName}
+                  </Text>
+                  <Pressable
+                    onPress={() => {
+                      setReplayDay(maxDays);
+                      setIsReplaying(false);
+                    }}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Text style={styles.replayResetText}>Today</Text>
+                  </Pressable>
+                </View>
+
+                <View
+                  style={styles.sliderTrackTouchWrap}
+                  onStartShouldSetResponder={() => true}
+                  onMoveShouldSetResponder={() => true}
+                  onResponderGrant={(e) => {
+                    if (sliderWidth <= 0) return;
+                    const ratio = Math.max(0, Math.min(1, e.nativeEvent.locationX / sliderWidth));
+                    const picked = Math.max(1, Math.round(1 + ratio * (maxDays - 1)));
+                    setReplayDay(picked);
+                  }}
+                  onResponderMove={(e) => {
+                    if (sliderWidth <= 0) return;
+                    const ratio = Math.max(0, Math.min(1, e.nativeEvent.locationX / sliderWidth));
+                    const picked = Math.max(1, Math.round(1 + ratio * (maxDays - 1)));
+                    setReplayDay(picked);
+                  }}
+                  onLayout={(e) => setSliderWidth(e.nativeEvent.layout.width)}
+                >
+                  <View style={styles.sliderTrackBg} />
+                  <View
+                    style={[
+                      styles.sliderTrackFill,
+                      {
+                        width: maxDays <= 1 ? '100%' : `${Math.round(((replayDay - 1) / (maxDays - 1)) * 100)}%`
+                      }
+                    ]}
+                  />
+                  <View
+                    style={[
+                      styles.sliderThumb,
+                      {
+                        left: maxDays <= 1 ? 0 : `${Math.max(0, Math.min(94, Math.round(((replayDay - 1) / (maxDays - 1)) * 94)))}%`
+                      }
+                    ]}
+                  />
+                </View>
+
+                <View style={styles.sliderLabelsRow}>
+                  <Text style={styles.sliderBoundLabel}>Day 1</Text>
+                  <Text style={styles.sliderBoundLabel}>Today ({maxDays}d)</Text>
+                </View>
+              </View>
+            )}
+
+            <Pressable
+              style={styles.stageLineCard}
+              onPress={() => setHowGrowsSheetVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel="View tree growth guide"
+            >
+              <View style={styles.stageLineLeft}>
+                <Sprout size={16} color={Palette.warmApricot} strokeWidth={2} />
+                <Text style={styles.stageLineTitle}>
+                  {effectiveStageName} · Day {effectiveDays}
+                </Text>
+              </View>
+              <View style={styles.stageLineRight}>
+                <Text style={styles.stageLineSubtitle}>
+                  {effectiveNextStage
+                    ? `${effectiveDaysToNext}d to ${effectiveNextStage.name}`
+                    : 'Flourishing'}
+                </Text>
+                <ChevronRight size={15} color={Palette.obsidianTextMuted} />
+              </View>
+            </Pressable>
+
+            {derived.summary.hasGapFollowedByReturn && (
+              <Text style={styles.returnNoticeText}>
+                You came back. The garden waited for you.
+              </Text>
+            )}
 
             <PathPill
               onPress={() => setCurrentView('path')}
               latestDayNumber={derived.latestDayNumber}
+            />
+
+            <DiaryPill
+              onPress={() => setCurrentView('diary')}
+              pagesCount={derived.summary.currentMonthDiaryPagesWritten}
             />
           </ScrollView>
         </View>
@@ -115,29 +249,11 @@ export default function GardenScreen() {
         />
       )}
 
-      {currentView === 'sapling' && (
-        <SaplingHero
-          daysGrown={derived.daysGrown}
-          stageName={derived.stageName}
-          stageIndex={derived.stageIndex}
-          nextStageName={derived.nextStageName}
-          daysToNextStage={derived.daysToNextStage}
-          currentMonthActiveDays={derived.summary.currentMonthActiveDays}
-          diaryPagesCount={derived.summary.currentMonthDiaryPagesWritten}
-          collectionFoundCount={derived.unlockedCount}
-          onBack={() => setCurrentView('main')}
-          onOpenInfo={() => setHowGrowsSheetVisible(true)}
-          onOpenPersonalGrowth={() => setCurrentView('personalGrowth')}
-          onOpenDiary={() => setCurrentView('diary')}
-          onOpenCollection={() => setCurrentView('collection')}
-        />
-      )}
-
       {currentView === 'collection' && (
         <CollectionGrid
           unlockedItems={derived.unlockedDiscoveries}
           lockedItems={derived.lockedDiscoveries}
-          onBack={() => setCurrentView('sapling')}
+          onBack={() => setCurrentView('main')}
           onSelectItem={(item) => setSelectedItem(item)}
         />
       )}
@@ -145,19 +261,7 @@ export default function GardenScreen() {
       {currentView === 'diary' && (
         <DiaryBook
           moments={derived.diaryMoments}
-          onBack={() => setCurrentView('sapling')}
-        />
-      )}
-
-      {currentView === 'personalGrowth' && (
-        <GardenComparison
-          totalDays={derived.daysGrown}
-          currentMonthName={derived.summary.currentMonthName}
-          activeDaysCount={derived.summary.currentMonthActiveDays}
-          tasksFinishedCount={derived.summary.currentMonthTasksFinished}
-          diaryPagesWrittenCount={derived.summary.currentMonthDiaryPagesWritten}
-          showYouCameBackCard={derived.summary.hasGapFollowedByReturn}
-          onBack={() => setCurrentView('sapling')}
+          onBack={() => setCurrentView('main')}
         />
       )}
 
@@ -178,15 +282,10 @@ export default function GardenScreen() {
       <GardenItemSheet
         item={selectedItem}
         visible={!!selectedItem}
-        onClose={() => setSelectedItem(null)}
-      />
-
-      <DiscoverySheet
-        discovery={newDiscovery}
-        visible={!!newDiscovery}
-        onExplore={handleExploreDiscovery}
-        onDismiss={() => {
-          if (newDiscovery) dismissDiscovery(newDiscovery.id);
+        isNew={isNewDiscovery}
+        onClose={() => {
+          setSelectedItem(null);
+          setIsNewDiscovery(false);
         }}
       />
     </View>
@@ -211,6 +310,139 @@ const styles = StyleSheet.create({
   heroCardWrapper: {
     flex: 1,
     minHeight: 400,
-    marginBottom: 4
+    marginBottom: 8,
+    position: 'relative'
+  },
+  replayToggleBtn: {
+    position: 'absolute',
+    top: 14,
+    right: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: 'rgba(28, 22, 18, 0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.35)',
+    zIndex: 10
+  },
+  replayToggleText: {
+    ...font('sans', '600'),
+    fontSize: 12,
+    color: Palette.warmApricot
+  },
+  replayBarContainer: {
+    marginHorizontal: 20,
+    marginBottom: 10,
+    backgroundColor: 'rgba(28, 22, 18, 0.95)',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.28)',
+    paddingHorizontal: 16,
+    paddingVertical: 12
+  },
+  replayBarHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10
+  },
+  replayCurrentText: {
+    ...font('sans', '600'),
+    fontSize: 13,
+    color: '#FAF5EE'
+  },
+  replayResetText: {
+    ...font('sans', '500'),
+    fontSize: 12,
+    color: Palette.warmApricot
+  },
+  sliderTrackTouchWrap: {
+    height: 32,
+    justifyContent: 'center',
+    position: 'relative',
+    width: '100%'
+  },
+  sliderTrackBg: {
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    width: '100%'
+  },
+  sliderTrackFill: {
+    position: 'absolute',
+    left: 0,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: Palette.warmApricot
+  },
+  sliderThumb: {
+    position: 'absolute',
+    top: 6,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: Palette.warmApricot,
+    borderWidth: 2,
+    borderColor: '#1C1612',
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.3,
+    shadowRadius: 2
+  },
+  sliderLabelsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 4
+  },
+  sliderBoundLabel: {
+    ...font('sans', '400'),
+    fontSize: 11,
+    color: Palette.obsidianTextMuted
+  },
+  stageLineCard: {
+    marginHorizontal: 20,
+    marginBottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: 'rgba(32, 26, 22, 0.65)',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.2)'
+  },
+  stageLineLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8
+  },
+  stageLineTitle: {
+    ...font('sans', '600'),
+    fontSize: 13.5,
+    color: Palette.obsidianText
+  },
+  stageLineRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4
+  },
+  stageLineSubtitle: {
+    ...font('sans', '400'),
+    fontSize: 12,
+    color: Palette.obsidianTextMuted
+  },
+  returnNoticeText: {
+    ...font('serif', '400'),
+    fontSize: 12.5,
+    fontStyle: 'italic',
+    color: Palette.warmApricot,
+    textAlign: 'center',
+    marginHorizontal: 24,
+    marginBottom: 10
   }
 });

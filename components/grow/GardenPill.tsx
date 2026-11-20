@@ -1,9 +1,41 @@
 import React from 'react';
 import { StyleSheet, View, Text, Pressable } from 'react-native';
-import { ChevronRight, Sprout } from 'lucide-react-native';
+import { ChevronRight, Sprout, BookOpen } from 'lucide-react-native';
 import Svg, { Line } from 'react-native-svg';
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
+
+interface DiaryPillProps {
+  onPress: () => void;
+  pagesCount: number;
+}
+
+export function DiaryPill({ onPress, pagesCount }: DiaryPillProps) {
+  return (
+    <Pressable
+      style={styles.pillContainer}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="Open Garden Diary"
+    >
+      <View style={styles.sproutGlowWrap}>
+        <View style={styles.sproutAmbientGlow} />
+        <BookOpen size={22} color={Palette.warmApricot} strokeWidth={2} />
+      </View>
+
+      <View style={styles.textColumn}>
+        <Text style={styles.titleText}>Garden Diary</Text>
+        <Text style={styles.subtitleText}>
+          {pagesCount === 0
+            ? 'Your first page is waiting'
+            : `${pagesCount} ${pagesCount === 1 ? 'page written' : 'pages written'}`}
+        </Text>
+      </View>
+
+      <ChevronRight size={18} color="#9E928A" strokeWidth={1.8} />
+    </Pressable>
+  );
+}
 
 interface SaplingPillProps {
   stageName: string;

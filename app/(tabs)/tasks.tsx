@@ -274,12 +274,18 @@ export default function TasksScreen() {
   const [calendarYear, setCalendarYear] = useState(new Date().getFullYear());
   const [calendarMonth, setCalendarMonth] = useState(new Date().getMonth());
   const [newTaskTime, setNewTaskTime] = useState('No Time');
+  const [showTimePicker, setShowTimePicker] = useState(false);
+  const [clockHour, setClockHour] = useState(6);
+  const [clockMinute, setClockMinute] = useState(0);
+  const [clockPeriod, setClockPeriod] = useState<'AM' | 'PM'>('PM');
+  const [clockMode, setClockMode] = useState<'hour' | 'minute'>('hour');
   const [newTaskCategory, setNewTaskCategory] = useState('Personal');
-  const [newTaskPriority, setNewTaskPriority] = useState<'Low' | 'Medium' | 'High'>('Medium');
+  const [showListPicker, setShowListPicker] = useState(false);
   const [newTaskReminder, setNewTaskReminder] = useState('None');
   const [newTaskSubtaskInput, setNewTaskSubtaskInput] = useState('');
   const [newTaskSubtasks, setNewTaskSubtasks] = useState<{ id: string; text: string; done: boolean }[]>([]);
   const [showMoreAddFields, setShowMoreAddFields] = useState(false);
+  const [detailSubtaskInput, setDetailSubtaskInput] = useState('');
 
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
   const [selectedHabit, setSelectedHabit] = useState<HabitItem | null>(null);
@@ -292,18 +298,14 @@ export default function TasksScreen() {
   const [showAddHabitModal, setShowAddHabitModal] = useState(false);
   const [newHabitName, setNewHabitName] = useState('');
   const [newHabitMotivation, setNewHabitMotivation] = useState('');
-  const [newHabitFrequency, setNewHabitFrequency] = useState('Daily');
+  const [newHabitFrequency, setNewHabitFrequency] = useState<'Daily' | 'Weekdays' | 'Custom'>('Daily');
   const [newHabitDays, setNewHabitDays] = useState<string[]>(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
-  const [newHabitTimeOfDay, setNewHabitTimeOfDay] = useState('Any time');
-  const [newHabitReminder, setNewHabitReminder] = useState('9:00 PM');
-  const [newHabitCategory, setNewHabitCategory] = useState('Learning');
-  const [newHabitIcon, setNewHabitIcon] = useState<'plant' | 'run' | 'water' | 'book' | 'flame' | 'bell' | 'calendar' | 'clock'>('book');
-
-  const [showTaskSetupModal, setShowTaskSetupModal] = useState(false);
-  const [setupLists, setSetupLists] = useState<string[]>(['Personal', 'College', 'Wellness']);
-  const [newCategoryInput, setNewCategoryInput] = useState('');
-  const [defaultPriority, setDefaultPriority] = useState<'Low' | 'Medium' | 'High'>('Medium');
-  const [defaultReminder, setDefaultReminder] = useState('None');
+  const [newHabitReminder, setNewHabitReminder] = useState('8:00 AM');
+  const [newHabitReminderEnabled, setNewHabitReminderEnabled] = useState(false);
+  const [showHabitTimePicker, setShowHabitTimePicker] = useState(false);
+  const [newHabitIcon, setNewHabitIcon] = useState<'plant' | 'run' | 'water' | 'book' | 'flame' | 'bell' | 'calendar' | 'clock'>('plant');
+  const [showHabitIconPicker, setShowHabitIconPicker] = useState(false);
+  const [showHabitWhy, setShowHabitWhy] = useState(false);
 
   const [showStartGoal, setShowStartGoal] = useState(false);
   const [showPauseModal, setShowPauseModal] = useState(false);
@@ -416,7 +418,7 @@ export default function TasksScreen() {
       description: newTaskDescription.trim() || undefined,
       dueDate: resolvedDueDate,
       reminder: resolvedReminder,
-      priority: newTaskPriority,
+      priority: 'Medium',
       list: newTaskCategory,
       completed: false,
       subtasks: newTaskSubtasks
@@ -426,6 +428,8 @@ export default function TasksScreen() {
     setNewTaskDueDate('Today');
     setNewTaskExactDate('');
     setNewTaskTime('No Time');
+    setShowTimePicker(false);
+    setShowListPicker(false);
     setNewTaskReminder('None');
     setNewTaskSubtasks([]);
     setShowCalendarPicker(false);
@@ -442,24 +446,92 @@ export default function TasksScreen() {
     setNewTaskSubtaskInput('');
   };
 
+  const handleAddDetailSubtask = () => {
+    if (!selectedTask || !detailSubtaskInput.trim()) return;
+    const newSt = { id: `st_${Date.now()}`, text: detailSubtaskInput.trim(), done: false };
+    const updated = [...(selectedTask.subtasks || []), newSt];
+    updateTask(selectedTask.id, { subtasks: updated });
+    setSelectedTask({ ...selectedTask, subtasks: updated });
+    setDetailSubtaskInput('');
+  };
+
+  const openTimePicker = () => {
+    if (newTaskTime && newTaskTime !== 'No Time') {
+      const parts = newTaskTime.trim().split(' ');
+      const period = parts[1]?.toUpperCase() === 'AM' ? 'AM' : 'PM';
+      const timeParts = (parts[0] || '6:00').split(':');
+      setClockHour(parseInt(timeParts[0], 10) || 6);
+      setClockMinute(parseInt(timeParts[1], 10) || 0);
+      setClockPeriod(period);
+    } else {
+      setClockHour(6);
+      setClockMinute(0);
+      setClockPeriod('PM');
+    }
+    setClockMode('hour');
+    setShowTimePicker((prev) => !prev);
+    setShowCalendarPicker(false);
+    setShowListPicker(false);
+  };
+
+  const handleApplyClockTime = (h = clockHour, m = clockMinute, p = clockPeriod) => {
+    const formatted = `${h}:${m.toString().padStart(2, '0')} ${p}`;
+    setNewTaskTime(formatted);
+    setShowTimePicker(false);
+  };
+
+  const handleClearClockTime = () => {
+    setNewTaskTime('No Time');
+    setShowTimePicker(false);
+  };
+
+  const openHabitTimePicker = (initialTime = newHabitReminder) => {
+    const timeStr = initialTime && initialTime !== 'None' ? initialTime : '8:00 AM';
+    const parts = timeStr.trim().split(' ');
+    const period = parts[1]?.toUpperCase() === 'PM' ? 'PM' : 'AM';
+    const timeParts = (parts[0] || '8:00').split(':');
+    setClockHour(parseInt(timeParts[0], 10) || 8);
+    setClockMinute(parseInt(timeParts[1], 10) || 0);
+    setClockPeriod(period);
+    setClockMode('hour');
+    setShowHabitTimePicker((prev) => !prev);
+    setShowHabitIconPicker(false);
+  };
+
+  const handleApplyHabitClockTime = (h = clockHour, m = clockMinute, p = clockPeriod) => {
+    const formatted = `${h}:${m.toString().padStart(2, '0')} ${p}`;
+    setNewHabitReminder(formatted);
+    setNewHabitReminderEnabled(true);
+    setShowHabitTimePicker(false);
+  };
+
+  const handleClearHabitClockTime = () => {
+    setNewHabitReminder('None');
+    setNewHabitReminderEnabled(false);
+    setShowHabitTimePicker(false);
+  };
+
   const handleCreateHabit = () => {
     if (!newHabitName.trim()) return;
     const scheduleStr = newHabitFrequency === 'Custom' ? newHabitDays.join(', ') : newHabitFrequency;
     addHabit({
       name: newHabitName.trim(),
-      category: newHabitCategory,
       icon: newHabitIcon,
       frequency: newHabitFrequency,
       schedule: scheduleStr,
-      reminder: newHabitReminder,
+      reminder: newHabitReminderEnabled ? newHabitReminder : 'None',
       quote: newHabitMotivation.trim() || 'Consistency is quiet power.'
     });
     setNewHabitName('');
     setNewHabitMotivation('');
     setNewHabitFrequency('Daily');
     setNewHabitDays(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
-    setNewHabitTimeOfDay('Any time');
-    setNewHabitReminder('9:00 PM');
+    setNewHabitReminder('8:00 AM');
+    setNewHabitReminderEnabled(false);
+    setNewHabitIcon('plant');
+    setShowHabitWhy(false);
+    setShowHabitIconPicker(false);
+    setShowHabitTimePicker(false);
     setShowAddHabitModal(false);
   };
 
@@ -661,14 +733,6 @@ export default function TasksScreen() {
                         ? 'No upcoming tasks scheduled.'
                         : 'No tasks for today. Tap + to add one.'}
                   </Text>
-                  {activeFilter === 'today' && (
-                    <Pressable
-                      style={styles.emptySetupBtn}
-                      onPress={() => setShowTaskSetupModal(true)}
-                    >
-                      <Text style={[styles.emptySetupBtnText, { fontSize: fs(12) }]}>Task Setup</Text>
-                    </Pressable>
-                  )}
                 </View>
               )}
             </View>
@@ -1014,10 +1078,16 @@ export default function TasksScreen() {
 
       <PullableBottomSheet
         visible={showAddTaskSheet}
-        onClose={() => setShowAddTaskSheet(false)}
+        onClose={() => {
+          setShowAddTaskSheet(false);
+          setShowCalendarPicker(false);
+          setShowTimePicker(false);
+          setShowListPicker(false);
+          setShowMoreAddFields(false);
+        }}
         avoidKeyboard
       >
-        <Text style={[styles.sheetHeading, { fontSize: fs(19) }]}>Add Task</Text>
+        <Text style={[styles.sheetHeading, { fontSize: fs(19) }]}>New Task</Text>
 
         <ScrollView
           style={{ maxHeight: 520 }}
@@ -1025,30 +1095,25 @@ export default function TasksScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <TextInput
-            style={[styles.sheetTitleInput, { fontSize: fs(15) }]}
-            placeholder="Task title..."
+            style={[styles.sheetTitleInput, { fontSize: fs(16), marginBottom: 10 }]}
+            placeholder="What needs doing?"
             placeholderTextColor={Palette.obsidianTextSubtle}
             value={newTaskTitle}
             onChangeText={setNewTaskTitle}
             autoFocus
+            returnKeyType="done"
+            onSubmitEditing={() => {
+              if (newTaskTitle.trim()) {
+                handleSaveTask();
+              }
+            }}
           />
 
-          <TextInput
-            style={[styles.sheetSubtitleInput, { fontSize: fs(13.5) }]}
-            placeholder="Description or notes (optional)..."
-            placeholderTextColor={Palette.obsidianTextSubtle}
-            value={newTaskDescription}
-            onChangeText={setNewTaskDescription}
-            multiline
-          />
-
-          <Text style={[styles.fieldSubLabel, { fontSize: fs(11), marginTop: 8 }]}>DUE DATE</Text>
-          <View style={styles.chipsSelectionRow}>
-            {(['Today', 'Tomorrow', 'This Weekend', 'Pick Date'] as const).map((opt) => {
+          <View style={[styles.chipsSelectionRow, { marginBottom: 10 }]}>
+            {(['Today', 'Tomorrow', 'Pick Date'] as const).map((opt) => {
               const isSelected =
                 (opt === 'Today' && newTaskDueDate === 'Today' && !newTaskExactDate) ||
                 (opt === 'Tomorrow' && newTaskDueDate === 'Tomorrow' && !newTaskExactDate) ||
-                (opt === 'This Weekend' && newTaskDueDate === 'This Weekend') ||
                 (opt === 'Pick Date' && (showCalendarPicker || !!newTaskExactDate));
 
               return (
@@ -1064,26 +1129,21 @@ export default function TasksScreen() {
                       setNewTaskDueDate('Tomorrow');
                       setNewTaskExactDate('');
                       setShowCalendarPicker(false);
-                    } else if (opt === 'This Weekend') {
-                      const now = new Date();
-                      const dayOfWeek = now.getDay();
-                      const daysUntilSat = (6 - dayOfWeek + 7) % 7 || 7;
-                      const sat = new Date(now);
-                      sat.setDate(now.getDate() + daysUntilSat);
-                      setNewTaskDueDate('Upcoming');
-                      setNewTaskExactDate(formatLocalDate(sat));
-                      setShowCalendarPicker(false);
                     } else {
                       setShowCalendarPicker((prev) => !prev);
+                      setShowTimePicker(false);
+                      setShowListPicker(false);
                     }
                   }}
                   accessibilityLabel={opt}
                 >
-                  <CalendarIcon size={sc(14)} color={isSelected ? Palette.warmApricot : Palette.obsidianTextMuted} />
+                  <CalendarIcon size={sc(13)} color={isSelected ? Palette.warmApricot : Palette.obsidianTextMuted} />
                   <Text style={[styles.chipButtonText, isSelected ? { color: Palette.warmApricot } : null, { fontSize: fs(12) }]}>
                     {opt === 'Pick Date' && newTaskExactDate ? newTaskExactDate : opt}
                   </Text>
-                  {opt === 'Pick Date' && <ChevronDown size={sc(12)} color={Palette.obsidianTextMuted} />}
+                  {opt === 'Pick Date' && (
+                    <ChevronDown size={sc(11)} color={isSelected ? Palette.warmApricot : Palette.obsidianTextMuted} />
+                  )}
                 </Pressable>
               );
             })}
@@ -1171,120 +1231,216 @@ export default function TasksScreen() {
             </View>
           )}
 
-          <Text style={[styles.fieldSubLabel, { fontSize: fs(11), marginTop: 14 }]}>TIME</Text>
-          <View style={styles.chipsSelectionRow}>
-            {['No Time', '9:00 AM', '1:00 PM', '6:00 PM', '8:30 PM'].map((tm) => (
-              <Pressable
-                key={tm}
-                style={[styles.chipButton, newTaskTime === tm ? styles.chipButtonActive : null]}
-                onPress={() => setNewTaskTime(tm)}
-              >
-                <Clock size={sc(13)} color={newTaskTime === tm ? Palette.warmApricot : Palette.obsidianTextMuted} />
-                <Text
-                  style={[
-                    styles.chipButtonText,
-                    newTaskTime === tm ? { color: Palette.warmApricot } : null,
-                    { fontSize: fs(11.5) }
-                  ]}
-                >
-                  {tm}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+          <View style={[styles.chipsSelectionRow, { marginBottom: 12 }]}>
+            <Pressable
+              style={[styles.chipButton, newTaskTime !== 'No Time' ? styles.chipButtonActive : null]}
+              onPress={openTimePicker}
+              accessibilityLabel="Select time"
+            >
+              <Clock size={sc(13)} color={newTaskTime !== 'No Time' ? Palette.warmApricot : Palette.obsidianTextMuted} />
+              <Text style={[styles.chipButtonText, newTaskTime !== 'No Time' ? { color: Palette.warmApricot } : null, { fontSize: fs(12) }]}>
+                {newTaskTime !== 'No Time' ? newTaskTime : 'Time'}
+              </Text>
+              <ChevronDown size={sc(11)} color={newTaskTime !== 'No Time' ? Palette.warmApricot : Palette.obsidianTextMuted} />
+            </Pressable>
 
-          <Text style={[styles.fieldSubLabel, { fontSize: fs(11), marginTop: 14 }]}>SET REMINDER</Text>
-          <View style={styles.chipsSelectionRow}>
-            {['None', 'At time', '15m before', '1h before', '1d before'].map((rem) => (
-              <Pressable
-                key={rem}
-                style={[styles.chipButton, newTaskReminder === rem ? styles.chipButtonActive : null]}
-                onPress={() => setNewTaskReminder(rem)}
-              >
-                <Bell size={sc(13)} color={newTaskReminder === rem ? Palette.warmApricot : Palette.obsidianTextMuted} />
-                <Text
-                  style={[
-                    styles.chipButtonText,
-                    newTaskReminder === rem ? { color: Palette.warmApricot } : null,
-                    { fontSize: fs(11.5) }
-                  ]}
-                >
-                  {rem}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          <Text style={[styles.fieldSubLabel, { fontSize: fs(11), marginTop: 14 }]}>CATEGORY / LIST</Text>
-          <View style={styles.chipsSelectionRow}>
-            {(setupLists.length > 0 ? setupLists : ['Personal', 'College', 'Wellness', 'Work']).map((cat) => (
-              <Pressable
-                key={cat}
-                style={[styles.chipButton, newTaskCategory === cat ? styles.chipButtonActive : null]}
-                onPress={() => setNewTaskCategory(cat)}
-              >
-                <Folder size={sc(13)} color={newTaskCategory === cat ? Palette.warmApricot : Palette.obsidianTextMuted} />
-                <Text
-                  style={[
-                    styles.chipButtonText,
-                    newTaskCategory === cat ? { color: Palette.warmApricot } : null,
-                    { fontSize: fs(11.5) }
-                  ]}
-                >
-                  {cat}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          <Text style={[styles.fieldSubLabel, { fontSize: fs(11), marginTop: 14 }]}>PRIORITY</Text>
-          <View style={styles.prioritySelectorRow}>
-            {(['Low', 'Medium', 'High'] as const).map((p) => (
-              <Pressable
-                key={p}
-                style={[styles.priorityPill, newTaskPriority === p ? styles.priorityPillActive : null]}
-                onPress={() => setNewTaskPriority(p)}
-              >
-                <Text
-                  style={[
-                    styles.priorityPillText,
-                    newTaskPriority === p ? styles.priorityPillTextActive : null,
-                    { fontSize: fs(11.5) }
-                  ]}
-                >
-                  {p}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          <Text style={[styles.fieldSubLabel, { fontSize: fs(11), marginTop: 14 }]}>SUBTASKS</Text>
-          <View style={styles.subtaskInputRow}>
-            <TextInput
-              style={[styles.subtaskTextInput, { fontSize: fs(13) }]}
-              placeholder="Add subtask..."
-              placeholderTextColor={Palette.obsidianTextSubtle}
-              value={newTaskSubtaskInput}
-              onChangeText={setNewTaskSubtaskInput}
-              onSubmitEditing={handleAddSubtaskDraft}
-            />
-            <Pressable style={styles.subtaskAddBtn} onPress={handleAddSubtaskDraft}>
-              <Plus size={sc(14)} color="#FAF5EE" />
+            <Pressable
+              style={[styles.chipButton, styles.chipButtonActive]}
+              onPress={() => {
+                setShowListPicker((prev) => !prev);
+                setShowCalendarPicker(false);
+                setShowTimePicker(false);
+              }}
+              accessibilityLabel="Select category list"
+            >
+              <Folder size={sc(13)} color={Palette.warmApricot} />
+              <Text style={[styles.chipButtonText, { color: Palette.warmApricot, fontSize: fs(12) }]}>
+                {newTaskCategory}
+              </Text>
+              <ChevronDown size={sc(11)} color={Palette.warmApricot} />
             </Pressable>
           </View>
 
-          {newTaskSubtasks.map((st, i) => (
-            <View key={st.id} style={styles.draftSubtaskRow}>
-              <Circle size={sc(10)} color={Palette.warmApricot} />
-              <Text style={[styles.draftSubtaskText, { fontSize: fs(12.5) }]}>{st.text}</Text>
-              <Pressable onPress={() => setNewTaskSubtasks((prev) => prev.filter((_, idx) => idx !== i))}>
-                <X size={sc(12)} color={Palette.obsidianTextMuted} />
-              </Pressable>
+          {showTimePicker && (
+            <View style={styles.clockPickerContainer}>
+              <View style={styles.clockDisplayRow}>
+                <Pressable
+                  style={[styles.clockTimeUnitBox, clockMode === 'hour' ? styles.clockTimeUnitBoxActive : null]}
+                  onPress={() => setClockMode('hour')}
+                  accessibilityLabel="Pick hour"
+                >
+                  <Text style={[styles.clockTimeDigits, clockMode === 'hour' ? { color: Palette.warmApricot } : null]}>
+                    {clockHour.toString().padStart(2, '0')}
+                  </Text>
+                </Pressable>
+
+                <Text style={styles.clockColon}>:</Text>
+
+                <Pressable
+                  style={[styles.clockTimeUnitBox, clockMode === 'minute' ? styles.clockTimeUnitBoxActive : null]}
+                  onPress={() => setClockMode('minute')}
+                  accessibilityLabel="Pick minute"
+                >
+                  <Text style={[styles.clockTimeDigits, clockMode === 'minute' ? { color: Palette.warmApricot } : null]}>
+                    {clockMinute.toString().padStart(2, '0')}
+                  </Text>
+                </Pressable>
+
+                <View style={styles.clockAmPmWrapper}>
+                  <Pressable
+                    style={[styles.clockAmPmBtn, clockPeriod === 'AM' ? styles.clockAmPmBtnActive : null]}
+                    onPress={() => setClockPeriod('AM')}
+                  >
+                    <Text style={[styles.clockAmPmText, clockPeriod === 'AM' ? styles.clockAmPmTextActive : null]}>AM</Text>
+                  </Pressable>
+                  <Pressable
+                    style={[styles.clockAmPmBtn, clockPeriod === 'PM' ? styles.clockAmPmBtnActive : null]}
+                    onPress={() => setClockPeriod('PM')}
+                  >
+                    <Text style={[styles.clockAmPmText, clockPeriod === 'PM' ? styles.clockAmPmTextActive : null]}>PM</Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              <Text style={[styles.fieldSubLabel, { fontSize: fs(10.5), marginBottom: 8, textAlign: 'center' }]}>
+                {clockMode === 'hour' ? 'SELECT HOUR' : 'SELECT MINUTE'}
+              </Text>
+
+              {clockMode === 'hour' ? (
+                <View style={styles.clockGrid}>
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((hr) => (
+                    <Pressable
+                      key={hr}
+                      style={[styles.clockGridCell, clockHour === hr ? styles.clockGridCellActive : null]}
+                      onPress={() => {
+                        setClockHour(hr);
+                        setClockMode('minute');
+                      }}
+                    >
+                      <Text style={[styles.clockGridCellText, clockHour === hr ? styles.clockGridCellTextActive : null]}>
+                        {hr}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : (
+                <View style={styles.clockGrid}>
+                  {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((mn) => (
+                    <Pressable
+                      key={mn}
+                      style={[styles.clockGridCell, clockMinute === mn ? styles.clockGridCellActive : null]}
+                      onPress={() => {
+                        setClockMinute(mn);
+                      }}
+                    >
+                      <Text style={[styles.clockGridCellText, clockMinute === mn ? styles.clockGridCellTextActive : null]}>
+                        :{mn.toString().padStart(2, '0')}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+
+              <View style={styles.clockActionsRow}>
+                <Pressable style={styles.clockClearBtn} onPress={handleClearClockTime}>
+                  <Text style={styles.clockClearBtnText}>Clear</Text>
+                </Pressable>
+                <Pressable
+                  style={styles.clockSetBtn}
+                  onPress={() => handleApplyClockTime()}
+                >
+                  <Text style={styles.clockSetBtnText}>Done</Text>
+                </Pressable>
+              </View>
             </View>
-          ))}
+          )}
+
+          {showListPicker && (
+            <View style={[styles.chipsSelectionRow, { marginBottom: 12, flexWrap: 'wrap' }]}>
+              {['Personal', 'Work', 'Wellness', 'College'].map((cat) => (
+                <Pressable
+                  key={cat}
+                  style={[styles.chipButton, newTaskCategory === cat ? styles.chipButtonActive : null]}
+                  onPress={() => {
+                    setNewTaskCategory(cat);
+                    setShowListPicker(false);
+                  }}
+                >
+                  <Text style={[styles.chipButtonText, newTaskCategory === cat ? { color: Palette.warmApricot } : null, { fontSize: fs(11.5) }]}>
+                    {cat}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
 
           <Pressable
-            style={[styles.primarySaveButton, !newTaskTitle.trim() ? styles.primarySaveButtonDisabled : null]}
+            style={styles.moreOptionsToggleRow}
+            onPress={() => setShowMoreAddFields((prev) => !prev)}
+            accessibilityLabel="Toggle more options"
+          >
+            <Plus size={sc(13)} color={Palette.obsidianTextMuted} style={showMoreAddFields ? { transform: [{ rotate: '45deg' }] } : undefined} />
+            <Text style={[styles.moreOptionsToggleText, { fontSize: fs(12) }]}>
+              {showMoreAddFields ? 'Fewer options' : 'More options'}
+            </Text>
+          </Pressable>
+
+          {showMoreAddFields && (
+            <View style={styles.moreOptionsContainer}>
+              <TextInput
+                style={[styles.sheetSubtitleInput, { fontSize: fs(13), minHeight: 44, marginTop: 4 }]}
+                placeholder="Notes or description (optional)..."
+                placeholderTextColor={Palette.obsidianTextSubtle}
+                value={newTaskDescription}
+                onChangeText={setNewTaskDescription}
+                multiline
+              />
+
+              <Text style={[styles.fieldSubLabel, { fontSize: fs(10.5), marginTop: 12 }]}>REMINDER</Text>
+              <View style={[styles.chipsSelectionRow, { flexWrap: 'wrap' }]}>
+                {['None', 'At time', '15m before', '1h before', '1d before'].map((rem) => (
+                  <Pressable
+                    key={rem}
+                    style={[styles.chipButton, newTaskReminder === rem ? styles.chipButtonActive : null]}
+                    onPress={() => setNewTaskReminder(rem)}
+                  >
+                    <Bell size={sc(12)} color={newTaskReminder === rem ? Palette.warmApricot : Palette.obsidianTextMuted} />
+                    <Text style={[styles.chipButtonText, newTaskReminder === rem ? { color: Palette.warmApricot } : null, { fontSize: fs(11.5) }]}>
+                      {rem}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              <Text style={[styles.fieldSubLabel, { fontSize: fs(10.5), marginTop: 12 }]}>SUBTASKS</Text>
+              <View style={styles.subtaskInputRow}>
+                <TextInput
+                  style={[styles.subtaskTextInput, { fontSize: fs(13) }]}
+                  placeholder="Add subtask..."
+                  placeholderTextColor={Palette.obsidianTextSubtle}
+                  value={newTaskSubtaskInput}
+                  onChangeText={setNewTaskSubtaskInput}
+                  onSubmitEditing={handleAddSubtaskDraft}
+                />
+                <Pressable style={styles.subtaskAddBtn} onPress={handleAddSubtaskDraft}>
+                  <Plus size={sc(14)} color="#FAF5EE" />
+                </Pressable>
+              </View>
+
+              {newTaskSubtasks.map((st, i) => (
+                <View key={st.id} style={styles.draftSubtaskRow}>
+                  <Circle size={sc(10)} color={Palette.warmApricot} />
+                  <Text style={[styles.draftSubtaskText, { fontSize: fs(12.5) }]}>{st.text}</Text>
+                  <Pressable onPress={() => setNewTaskSubtasks((prev) => prev.filter((_, idx) => idx !== i))}>
+                    <X size={sc(12)} color={Palette.obsidianTextMuted} />
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          )}
+
+          <Pressable
+            style={[styles.primarySaveButton, !newTaskTitle.trim() ? styles.primarySaveButtonDisabled : null, { marginTop: 16 }]}
             onPress={handleSaveTask}
             accessibilityLabel="Save task"
             disabled={!newTaskTitle.trim()}
@@ -1302,40 +1458,52 @@ export default function TasksScreen() {
           <>
             <Text style={[styles.sheetHeading, { fontSize: fs(18) }]}>{selectedTask.title}</Text>
             <Text style={[styles.sheetSubheading, { fontSize: fs(12) }]}>
-              {selectedTask.list.toUpperCase()} · {formatTaskDueDateDisplay(selectedTask.dueDate)} · {selectedTask.priority} Priority
+              {selectedTask.list.toUpperCase()} · {formatTaskDueDateDisplay(selectedTask.dueDate)}
             </Text>
 
-            {selectedTask.subtasks.length > 0 && (
-              <View style={styles.taskDetailSubtasksBox}>
-                <Text style={[styles.fieldSubLabel, { fontSize: fs(11) }]}>SUBTASKS</Text>
-                {selectedTask.subtasks.map((st) => (
-                  <Pressable
-                    key={st.id}
-                    style={styles.subtaskCheckRow}
-                    onPress={() => {
-                      toggleSubtask(selectedTask.id, st.id);
-                      setSelectedTask((prev) =>
-                        prev
-                          ? {
-                            ...prev,
-                            subtasks: prev.subtasks.map((s) =>
-                              s.id === st.id ? { ...s, done: !s.done } : s
-                            )
-                          }
-                          : null
-                      );
-                    }}
-                  >
-                    <View style={[styles.subtaskCheckbox, st.done ? styles.subtaskCheckboxDone : null]}>
-                      {st.done && <Check size={sc(10)} color="#0C0A09" strokeWidth={3} />}
-                    </View>
-                    <Text style={[styles.subtaskLabel, st.done ? styles.subtaskLabelDone : null, { fontSize: fs(13) }]}>
-                      {st.text}
-                    </Text>
-                  </Pressable>
-                ))}
+            <View style={styles.taskDetailSubtasksBox}>
+              <Text style={[styles.fieldSubLabel, { fontSize: fs(11) }]}>SUBTASKS</Text>
+              {(selectedTask.subtasks || []).map((st) => (
+                <Pressable
+                  key={st.id}
+                  style={styles.subtaskCheckRow}
+                  onPress={() => {
+                    toggleSubtask(selectedTask.id, st.id);
+                    setSelectedTask((prev) =>
+                      prev
+                        ? {
+                          ...prev,
+                          subtasks: prev.subtasks.map((s) =>
+                            s.id === st.id ? { ...s, done: !s.done } : s
+                          )
+                        }
+                        : null
+                    );
+                  }}
+                >
+                  <View style={[styles.subtaskCheckbox, st.done ? styles.subtaskCheckboxDone : null]}>
+                    {st.done && <Check size={sc(10)} color="#0C0A09" strokeWidth={3} />}
+                  </View>
+                  <Text style={[styles.subtaskLabel, st.done ? styles.subtaskLabelDone : null, { fontSize: fs(13) }]}>
+                    {st.text}
+                  </Text>
+                </Pressable>
+              ))}
+
+              <View style={[styles.subtaskInputRow, { marginTop: 8 }]}>
+                <TextInput
+                  style={[styles.subtaskTextInput, { fontSize: fs(12.5) }]}
+                  placeholder="Add subtask..."
+                  placeholderTextColor={Palette.obsidianTextSubtle}
+                  value={detailSubtaskInput}
+                  onChangeText={setDetailSubtaskInput}
+                  onSubmitEditing={handleAddDetailSubtask}
+                />
+                <Pressable style={styles.subtaskAddBtn} onPress={handleAddDetailSubtask}>
+                  <Plus size={sc(14)} color="#FAF5EE" />
+                </Pressable>
               </View>
-            )}
+            </View>
 
             <View style={styles.sheetActionsList}>
               <Pressable
@@ -1572,10 +1740,15 @@ export default function TasksScreen() {
 
       <PullableBottomSheet
         visible={showAddHabitModal}
-        onClose={() => setShowAddHabitModal(false)}
+        onClose={() => {
+          setShowAddHabitModal(false);
+          setShowHabitTimePicker(false);
+          setShowHabitIconPicker(false);
+          setShowHabitWhy(false);
+        }}
         avoidKeyboard
       >
-        <Text style={[styles.sheetHeading, { fontSize: fs(19) }]}>New Habit</Text>
+        <Text style={[styles.sheetHeading, { fontSize: fs(19), marginBottom: 12 }]}>New habit</Text>
 
         <ScrollView
           style={{ maxHeight: 520 }}
@@ -1583,26 +1756,22 @@ export default function TasksScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <TextInput
-            style={[styles.sheetTitleInput, { fontSize: fs(15) }]}
-            placeholder="Habit name (e.g. Read 10 Pages)..."
+            style={[styles.sheetTitleInput, { fontSize: fs(16), marginBottom: 10 }]}
+            placeholder="Habit name (e.g. Read)"
             placeholderTextColor={Palette.obsidianTextSubtle}
             value={newHabitName}
             onChangeText={setNewHabitName}
             autoFocus
+            returnKeyType="done"
+            onSubmitEditing={() => {
+              if (newHabitName.trim()) {
+                handleCreateHabit();
+              }
+            }}
           />
 
-          <TextInput
-            style={[styles.sheetSubtitleInput, { fontSize: fs(13.5) }]}
-            placeholder="Why is this habit important to you? (optional)..."
-            placeholderTextColor={Palette.obsidianTextSubtle}
-            value={newHabitMotivation}
-            onChangeText={setNewHabitMotivation}
-            multiline
-          />
-
-          <Text style={[styles.fieldSubLabel, { fontSize: fs(11), marginTop: 8 }]}>FREQUENCY</Text>
           <View style={styles.chipsSelectionRow}>
-            {['Daily', 'Weekdays', 'Weekends', 'Custom'].map((freq) => (
+            {(['Daily', 'Weekdays', 'Custom'] as const).map((freq) => (
               <Pressable
                 key={freq}
                 style={[styles.chipButton, newHabitFrequency === freq ? styles.chipButtonActive : null]}
@@ -1612,8 +1781,6 @@ export default function TasksScreen() {
                     setNewHabitDays(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
                   } else if (freq === 'Weekdays') {
                     setNewHabitDays(['Mon', 'Tue', 'Wed', 'Thu', 'Fri']);
-                  } else if (freq === 'Weekends') {
-                    setNewHabitDays(['Sat', 'Sun']);
                   }
                 }}
               >
@@ -1621,7 +1788,7 @@ export default function TasksScreen() {
                   style={[
                     styles.chipButtonText,
                     newHabitFrequency === freq ? { color: Palette.warmApricot } : null,
-                    { fontSize: fs(11.5) }
+                    { fontSize: fs(12) }
                   ]}
                 >
                   {freq}
@@ -1630,118 +1797,242 @@ export default function TasksScreen() {
             ))}
           </View>
 
-          <Text style={[styles.fieldSubLabel, { fontSize: fs(11), marginTop: 12 }]}>TARGET DAYS</Text>
-          <View style={styles.habitDaysToggleRow}>
-            {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => {
-              const active = newHabitDays.includes(day);
-              return (
-                <Pressable
-                  key={day}
-                  style={[styles.habitDayPill, active ? styles.habitDayPillActive : null]}
-                  onPress={() => {
-                    setNewHabitFrequency('Custom');
-                    if (active) {
-                      if (newHabitDays.length > 1) {
-                        setNewHabitDays(newHabitDays.filter((d) => d !== day));
+          {newHabitFrequency === 'Custom' && (
+            <View style={[styles.habitDaysToggleRow, { marginTop: 8, marginBottom: 4 }]}>
+              {[
+                { day: 'Mon', label: 'M' },
+                { day: 'Tue', label: 'T' },
+                { day: 'Wed', label: 'W' },
+                { day: 'Thu', label: 'T' },
+                { day: 'Fri', label: 'F' },
+                { day: 'Sat', label: 'S' },
+                { day: 'Sun', label: 'S' }
+              ].map(({ day, label }) => {
+                const active = newHabitDays.includes(day);
+                return (
+                  <Pressable
+                    key={day}
+                    style={[styles.habitDayPill, active ? styles.habitDayPillActive : null]}
+                    onPress={() => {
+                      if (active) {
+                        if (newHabitDays.length > 1) {
+                          setNewHabitDays(newHabitDays.filter((d) => d !== day));
+                        }
+                      } else {
+                        setNewHabitDays([...newHabitDays, day]);
                       }
-                    } else {
-                      setNewHabitDays([...newHabitDays, day]);
-                    }
+                    }}
+                    accessibilityLabel={day}
+                  >
+                    <Text style={[styles.habitDayPillText, active ? styles.habitDayPillTextActive : null]}>
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+
+          <View style={[styles.chipsSelectionRow, { marginTop: 8, marginBottom: 8 }]}>
+            <Pressable
+              style={[
+                styles.chipButton,
+                newHabitReminderEnabled ? styles.chipButtonActive : null
+              ]}
+              onPress={() => {
+                if (!newHabitReminderEnabled) {
+                  setNewHabitReminderEnabled(true);
+                  setNewHabitReminder('8:00 AM');
+                  openHabitTimePicker('8:00 AM');
+                } else {
+                  openHabitTimePicker(newHabitReminder);
+                }
+              }}
+              accessibilityLabel="Habit reminder"
+            >
+              <Bell
+                size={sc(13)}
+                color={newHabitReminderEnabled ? Palette.warmApricot : Palette.obsidianTextMuted}
+              />
+              <Text
+                style={[
+                  styles.chipButtonText,
+                  newHabitReminderEnabled ? { color: Palette.warmApricot } : null,
+                  { fontSize: fs(12) }
+                ]}
+              >
+                {newHabitReminderEnabled ? newHabitReminder : 'Remind me'}
+              </Text>
+              {newHabitReminderEnabled && (
+                <Pressable
+                  hitSlop={6}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    handleClearHabitClockTime();
                   }}
+                  accessibilityLabel="Clear habit reminder"
                 >
-                  <Text style={[styles.habitDayPillText, active ? styles.habitDayPillTextActive : null]}>
-                    {day}
+                  <X size={sc(11)} color={Palette.warmApricot} />
+                </Pressable>
+              )}
+            </Pressable>
+
+            <Pressable
+              style={[styles.chipButton, showHabitIconPicker ? styles.chipButtonActive : null]}
+              onPress={() => {
+                setShowHabitIconPicker((prev) => !prev);
+                setShowHabitTimePicker(false);
+              }}
+              accessibilityLabel="Select habit icon"
+            >
+              {renderHabitIcon(newHabitIcon, sc(13), Palette.warmApricot)}
+              <Text style={[styles.chipButtonText, { color: Palette.warmApricot, fontSize: fs(12) }]}>
+                Icon
+              </Text>
+              <ChevronDown size={sc(11)} color={Palette.warmApricot} />
+            </Pressable>
+          </View>
+
+          {showHabitTimePicker && (
+            <View style={styles.clockPickerContainer}>
+              <View style={styles.clockDisplayRow}>
+                <Pressable
+                  style={[styles.clockTimeUnitBox, clockMode === 'hour' ? styles.clockTimeUnitBoxActive : null]}
+                  onPress={() => setClockMode('hour')}
+                  accessibilityLabel="Pick hour"
+                >
+                  <Text style={[styles.clockTimeDigits, clockMode === 'hour' ? { color: Palette.warmApricot } : null]}>
+                    {clockHour.toString().padStart(2, '0')}
                   </Text>
                 </Pressable>
-              );
-            })}
-          </View>
 
-          <Text style={[styles.fieldSubLabel, { fontSize: fs(11), marginTop: 8 }]}>TIME OF DAY</Text>
-          <View style={styles.chipsSelectionRow}>
-            {['Any time', 'Morning', 'Afternoon', 'Evening'].map((tod) => (
-              <Pressable
-                key={tod}
-                style={[styles.chipButton, newHabitTimeOfDay === tod ? styles.chipButtonActive : null]}
-                onPress={() => setNewHabitTimeOfDay(tod)}
-              >
-                <Clock size={sc(13)} color={newHabitTimeOfDay === tod ? Palette.warmApricot : Palette.obsidianTextMuted} />
-                <Text
-                  style={[
-                    styles.chipButtonText,
-                    newHabitTimeOfDay === tod ? { color: Palette.warmApricot } : null,
-                    { fontSize: fs(11.5) }
-                  ]}
+                <Text style={styles.clockColon}>:</Text>
+
+                <Pressable
+                  style={[styles.clockTimeUnitBox, clockMode === 'minute' ? styles.clockTimeUnitBoxActive : null]}
+                  onPress={() => setClockMode('minute')}
+                  accessibilityLabel="Pick minute"
                 >
-                  {tod}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+                  <Text style={[styles.clockTimeDigits, clockMode === 'minute' ? { color: Palette.warmApricot } : null]}>
+                    {clockMinute.toString().padStart(2, '0')}
+                  </Text>
+                </Pressable>
 
-          <Text style={[styles.fieldSubLabel, { fontSize: fs(11), marginTop: 12 }]}>SET REMINDER</Text>
-          <View style={styles.chipsSelectionRow}>
-            {['None', '7:00 AM', '8:30 AM', '1:00 PM', '6:00 PM', '9:00 PM'].map((rem) => (
-              <Pressable
-                key={rem}
-                style={[styles.chipButton, newHabitReminder === rem ? styles.chipButtonActive : null]}
-                onPress={() => setNewHabitReminder(rem)}
-              >
-                <Bell size={sc(13)} color={newHabitReminder === rem ? Palette.warmApricot : Palette.obsidianTextMuted} />
-                <Text
-                  style={[
-                    styles.chipButtonText,
-                    newHabitReminder === rem ? { color: Palette.warmApricot } : null,
-                    { fontSize: fs(11.5) }
-                  ]}
+                <View style={styles.clockAmPmWrapper}>
+                  <Pressable
+                    style={[styles.clockAmPmBtn, clockPeriod === 'AM' ? styles.clockAmPmBtnActive : null]}
+                    onPress={() => setClockPeriod('AM')}
+                  >
+                    <Text style={[styles.clockAmPmText, clockPeriod === 'AM' ? styles.clockAmPmTextActive : null]}>AM</Text>
+                  </Pressable>
+                  <Pressable
+                    style={[styles.clockAmPmBtn, clockPeriod === 'PM' ? styles.clockAmPmBtnActive : null]}
+                    onPress={() => setClockPeriod('PM')}
+                  >
+                    <Text style={[styles.clockAmPmText, clockPeriod === 'PM' ? styles.clockAmPmTextActive : null]}>PM</Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              <Text style={[styles.fieldSubLabel, { fontSize: fs(10.5), marginBottom: 8, textAlign: 'center' }]}>
+                {clockMode === 'hour' ? 'SELECT HOUR' : 'SELECT MINUTE'}
+              </Text>
+
+              {clockMode === 'hour' ? (
+                <View style={styles.clockGrid}>
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((hr) => (
+                    <Pressable
+                      key={hr}
+                      style={[styles.clockGridCell, clockHour === hr ? styles.clockGridCellActive : null]}
+                      onPress={() => {
+                        setClockHour(hr);
+                        setClockMode('minute');
+                      }}
+                    >
+                      <Text style={[styles.clockGridCellText, clockHour === hr ? styles.clockGridCellTextActive : null]}>
+                        {hr}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : (
+                <View style={styles.clockGrid}>
+                  {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((mn) => (
+                    <Pressable
+                      key={mn}
+                      style={[styles.clockGridCell, clockMinute === mn ? styles.clockGridCellActive : null]}
+                      onPress={() => {
+                        setClockMinute(mn);
+                      }}
+                    >
+                      <Text style={[styles.clockGridCellText, clockMinute === mn ? styles.clockGridCellTextActive : null]}>
+                        :{mn.toString().padStart(2, '0')}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+
+              <View style={styles.clockActionsRow}>
+                <Pressable style={styles.clockClearBtn} onPress={handleClearHabitClockTime}>
+                  <Text style={styles.clockClearBtnText}>Clear</Text>
+                </Pressable>
+                <Pressable
+                  style={styles.clockSetBtn}
+                  onPress={() => handleApplyHabitClockTime()}
                 >
-                  {rem}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+                  <Text style={styles.clockSetBtnText}>Done</Text>
+                </Pressable>
+              </View>
+            </View>
+          )}
 
-          <Text style={[styles.fieldSubLabel, { fontSize: fs(11), marginTop: 12 }]}>CATEGORY</Text>
-          <View style={styles.chipsSelectionRow}>
-            {['Learning', 'Movement', 'Wellness', 'Mind', 'Work'].map((cat) => (
-              <Pressable
-                key={cat}
-                style={[styles.chipButton, newHabitCategory === cat ? styles.chipButtonActive : null]}
-                onPress={() => setNewHabitCategory(cat)}
-              >
-                <Folder size={sc(13)} color={newHabitCategory === cat ? Palette.warmApricot : Palette.obsidianTextMuted} />
-                <Text
-                  style={[
-                    styles.chipButtonText,
-                    newHabitCategory === cat ? { color: Palette.warmApricot } : null,
-                    { fontSize: fs(11.5) }
-                  ]}
+          {showHabitIconPicker && (
+            <View style={[styles.iconSelectionRow, { marginBottom: 10 }]}>
+              {(['plant', 'run', 'water', 'book', 'flame', 'bell', 'calendar', 'clock'] as const).map((ic) => (
+                <Pressable
+                  key={ic}
+                  style={[styles.iconChoiceBtn, newHabitIcon === ic ? styles.iconChoiceBtnActive : null]}
+                  onPress={() => {
+                    setNewHabitIcon(ic);
+                    setShowHabitIconPicker(false);
+                  }}
                 >
-                  {cat}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+                  {renderHabitIcon(ic, sc(18), newHabitIcon === ic ? Palette.ctaBg : '#FAF5EE')}
+                </Pressable>
+              ))}
+            </View>
+          )}
 
-          <Text style={[styles.fieldSubLabel, { fontSize: fs(11), marginTop: 12 }]}>ICON</Text>
-          <View style={[styles.iconSelectionRow, { flexWrap: 'wrap' }]}>
-            {(['plant', 'run', 'water', 'book', 'flame', 'bell', 'calendar', 'clock'] as const).map((ic) => (
-              <Pressable
-                key={ic}
-                style={[styles.iconChoiceBtn, newHabitIcon === ic ? styles.iconChoiceBtnActive : null]}
-                onPress={() => setNewHabitIcon(ic)}
-              >
-                {renderHabitIcon(ic, sc(18), newHabitIcon === ic ? Palette.ctaBg : '#FAF5EE')}
-              </Pressable>
-            ))}
-          </View>
+          <Pressable
+            style={styles.moreOptionsToggleRow}
+            onPress={() => setShowHabitWhy((prev) => !prev)}
+          >
+            <Plus size={sc(13)} color={Palette.obsidianTextMuted} />
+            <Text style={[styles.moreOptionsToggleText, { fontSize: fs(12) }]}>
+              {showHabitWhy ? 'Hide why' : 'Add why'}
+            </Text>
+          </Pressable>
+
+          {showHabitWhy && (
+            <View style={[styles.moreOptionsContainer, { marginBottom: 12 }]}>
+              <TextInput
+                style={[styles.subtaskTextInput, { fontSize: fs(13), minHeight: 40, marginTop: 4 }]}
+                placeholder="Why does this habit matter to you? (optional)..."
+                placeholderTextColor={Palette.obsidianTextSubtle}
+                value={newHabitMotivation}
+                onChangeText={setNewHabitMotivation}
+                multiline
+              />
+            </View>
+          )}
 
           <Pressable
             style={[styles.primarySaveButton, !newHabitName.trim() ? styles.primarySaveButtonDisabled : null]}
             onPress={handleCreateHabit}
             disabled={!newHabitName.trim()}
           >
-            <Text style={[styles.primarySaveButtonText, { fontSize: fs(14) }]}>Save Habit</Text>
+            <Text style={[styles.primarySaveButtonText, { fontSize: fs(14) }]}>Save habit</Text>
           </Pressable>
         </ScrollView>
       </PullableBottomSheet>
@@ -1897,123 +2188,6 @@ export default function TasksScreen() {
           onPress={() => setShowSearchModal(false)}
         >
           <Text style={[styles.primarySaveButtonText, { fontSize: fs(14) }]}>Done</Text>
-        </Pressable>
-      </PullableBottomSheet>
-
-      <PullableBottomSheet
-        visible={showTaskSetupModal}
-        onClose={() => setShowTaskSetupModal(false)}
-        avoidKeyboard
-      >
-        <Text style={[styles.sheetHeading, { fontSize: fs(19) }]}>Task Setup</Text>
-        <Text style={[styles.sheetSubheading, { fontSize: fs(12) }]}>
-          Configure your lists, default priority, and reminders
-        </Text>
-
-        <ScrollView
-          style={{ maxHeight: 380 }}
-          showsVerticalScrollIndicator={false}
-        >
-          <Text style={[styles.fieldSubLabel, { fontSize: fs(11), marginTop: 12 }]}>CATEGORIES & LISTS</Text>
-          <View style={styles.prioritySelectorRow}>
-            {setupLists.map((cat) => (
-              <Pressable
-                key={cat}
-                style={[styles.priorityPill, styles.priorityPillActive]}
-                onPress={() => {
-                  if (setupLists.length > 1) {
-                    setSetupLists(setupLists.filter((c) => c !== cat));
-                  }
-                }}
-              >
-                <Text style={[styles.priorityPillText, styles.priorityPillTextActive, { fontSize: fs(11.5) }]}>
-                  {cat}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          <View style={styles.subtaskInputRow}>
-            <TextInput
-              style={[styles.subtaskTextInput, { fontSize: fs(13) }]}
-              placeholder="Add category list..."
-              placeholderTextColor={Palette.obsidianTextSubtle}
-              value={newCategoryInput}
-              onChangeText={setNewCategoryInput}
-              onSubmitEditing={() => {
-                if (newCategoryInput.trim() && !setupLists.includes(newCategoryInput.trim())) {
-                  setSetupLists([...setupLists, newCategoryInput.trim()]);
-                  setNewCategoryInput('');
-                }
-              }}
-            />
-            <Pressable
-              style={styles.subtaskAddBtn}
-              onPress={() => {
-                if (newCategoryInput.trim() && !setupLists.includes(newCategoryInput.trim())) {
-                  setSetupLists([...setupLists, newCategoryInput.trim()]);
-                  setNewCategoryInput('');
-                }
-              }}
-            >
-              <Plus size={sc(14)} color="#FAF5EE" />
-            </Pressable>
-          </View>
-
-          <Text style={[styles.fieldSubLabel, { fontSize: fs(11), marginTop: 14 }]}>DEFAULT PRIORITY</Text>
-          <View style={styles.prioritySelectorRow}>
-            {(['Low', 'Medium', 'High'] as const).map((pri) => (
-              <Pressable
-                key={pri}
-                style={[
-                  styles.priorityPill,
-                  defaultPriority === pri ? styles.priorityPillActive : null
-                ]}
-                onPress={() => setDefaultPriority(pri)}
-              >
-                <Text
-                  style={[
-                    styles.priorityPillText,
-                    defaultPriority === pri ? styles.priorityPillTextActive : null,
-                    { fontSize: fs(11.5) }
-                  ]}
-                >
-                  {pri}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          <Text style={[styles.fieldSubLabel, { fontSize: fs(11), marginTop: 14 }]}>DEFAULT REMINDER</Text>
-          <View style={styles.prioritySelectorRow}>
-            {['None', 'Morning 9 AM', 'Evening 6 PM'].map((rem) => (
-              <Pressable
-                key={rem}
-                style={[
-                  styles.priorityPill,
-                  defaultReminder === rem ? styles.priorityPillActive : null
-                ]}
-                onPress={() => setDefaultReminder(rem)}
-              >
-                <Text
-                  style={[
-                    styles.priorityPillText,
-                    defaultReminder === rem ? styles.priorityPillTextActive : null,
-                    { fontSize: fs(11.5) }
-                  ]}
-                >
-                  {rem}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        </ScrollView>
-
-        <Pressable
-          style={styles.primarySaveButton}
-          onPress={() => setShowTaskSetupModal(false)}
-        >
-          <Text style={[styles.primarySaveButtonText, { fontSize: fs(14) }]}>Save Setup</Text>
         </Pressable>
       </PullableBottomSheet>
     </View>
@@ -2192,19 +2366,6 @@ const styles = StyleSheet.create({
   emptyListText: {
     ...font('sans', '400'),
     color: Palette.obsidianTextMuted
-  },
-  emptySetupBtn: {
-    marginTop: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 16,
-    backgroundColor: Palette.pillActiveBg,
-    borderWidth: 1,
-    borderColor: Palette.pillActiveBorder
-  },
-  emptySetupBtnText: {
-    ...font('sans', '500'),
-    color: Palette.ctaBg
   },
   fixedTodoIllustrationWrapper: {
     position: 'absolute',
@@ -2574,6 +2735,127 @@ const styles = StyleSheet.create({
     ...font('sans', '500'),
     color: Palette.obsidianText
   },
+  clockPickerContainer: {
+    backgroundColor: Palette.obsidianSurface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Palette.obsidianBorder,
+    padding: 14,
+    marginBottom: 12
+  },
+  clockDisplayRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+    gap: 8
+  },
+  clockTimeUnitBox: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: Palette.obsidianSurfaceElevated,
+    borderWidth: 1.5,
+    borderColor: 'transparent'
+  },
+  clockTimeUnitBoxActive: {
+    borderColor: Palette.warmApricot,
+    backgroundColor: 'rgba(212, 163, 115, 0.12)'
+  },
+  clockTimeDigits: {
+    ...font('mono', '700'),
+    fontSize: 22,
+    color: Palette.obsidianText
+  },
+  clockColon: {
+    ...font('mono', '700'),
+    fontSize: 22,
+    color: Palette.obsidianTextMuted
+  },
+  clockAmPmWrapper: {
+    flexDirection: 'column',
+    gap: 4,
+    marginLeft: 6
+  },
+  clockAmPmBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: Palette.obsidianSurfaceElevated,
+    borderWidth: 1,
+    borderColor: 'transparent'
+  },
+  clockAmPmBtnActive: {
+    borderColor: Palette.warmApricot,
+    backgroundColor: 'rgba(212, 163, 115, 0.16)'
+  },
+  clockAmPmText: {
+    ...font('mono', '600'),
+    fontSize: 11,
+    color: Palette.obsidianTextMuted
+  },
+  clockAmPmTextActive: {
+    color: Palette.warmApricot
+  },
+  clockGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    justifyContent: 'center',
+    marginBottom: 14
+  },
+  clockGridCell: {
+    width: 44,
+    height: 40,
+    borderRadius: 8,
+    backgroundColor: Palette.obsidianSurfaceElevated,
+    borderWidth: 1,
+    borderColor: Palette.obsidianBorderSubtle,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  clockGridCellActive: {
+    borderColor: Palette.warmApricot,
+    backgroundColor: 'rgba(212, 163, 115, 0.16)'
+  },
+  clockGridCellText: {
+    ...font('mono', '500'),
+    fontSize: 13,
+    color: Palette.obsidianText
+  },
+  clockGridCellTextActive: {
+    color: Palette.warmApricot,
+    fontWeight: '700'
+  },
+  clockActionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: Palette.obsidianBorderSubtle
+  },
+  clockClearBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8
+  },
+  clockClearBtnText: {
+    ...font('sans', '500'),
+    fontSize: 12.5,
+    color: Palette.obsidianTextMuted
+  },
+  clockSetBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: Palette.ctaBg
+  },
+  clockSetBtnText: {
+    ...font('sans', '600'),
+    fontSize: 12.5,
+    color: Palette.ctaText
+  },
   moreToggleBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2596,29 +2878,23 @@ const styles = StyleSheet.create({
     color: Palette.obsidianTextMuted,
     marginBottom: 6
   },
-  prioritySelectorRow: {
+  moreOptionsToggleRow: {
     flexDirection: 'row',
-    gap: 8
-  },
-  priorityPill: {
-    flex: 1,
     alignItems: 'center',
+    gap: 6,
     paddingVertical: 8,
-    backgroundColor: Palette.obsidianSurface,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: Palette.obsidianBorder
+    marginTop: 2,
+    marginBottom: 4
   },
-  priorityPillActive: {
-    backgroundColor: Palette.pillActiveBg,
-    borderColor: Palette.pillActiveBorder
-  },
-  priorityPillText: {
+  moreOptionsToggleText: {
     ...font('sans', '500'),
     color: Palette.obsidianTextMuted
   },
-  priorityPillTextActive: {
-    color: Palette.pillActiveText
+  moreOptionsContainer: {
+    paddingTop: 6,
+    paddingBottom: 6,
+    borderTopWidth: 1,
+    borderTopColor: Palette.obsidianBorderSubtle
   },
   subtaskInputRow: {
     flexDirection: 'row',
@@ -2841,11 +3117,13 @@ const styles = StyleSheet.create({
   },
   iconSelectionRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
-    marginTop: 6
+    marginTop: 6,
+    justifyContent: 'center'
   },
   iconChoiceBtn: {
-    flex: 1,
+    width: 44,
     height: 44,
     borderRadius: 12,
     backgroundColor: Palette.obsidianSurface,
