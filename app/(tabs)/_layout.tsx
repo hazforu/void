@@ -1,13 +1,12 @@
 import React from 'react';
-import { Link, Tabs } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Tabs } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
 import {
   Sun,
   BookOpen,
   CheckCircle2,
   Sprout,
-  Compass,
-  Plus
+  Compass
 } from 'lucide-react-native';
 
 import Colors, { Palette } from '@/constants/Colors';
@@ -50,19 +49,6 @@ export default function TabLayout() {
           fontSize: 20,
           color: theme.text,
         },
-        headerRight: () => (
-          <Link href="/modal" asChild>
-            <Pressable
-              style={({ pressed }) => [
-                styles.quickAddButton,
-                { backgroundColor: Palette.warmApricot, opacity: pressed ? 0.75 : 1 }
-              ]}
-              accessibilityLabel="Quick add"
-            >
-              <Plus size={18} color="#0C0A09" strokeWidth={2.5} />
-            </Pressable>
-          </Link>
-        ),
       }}>
       <Tabs.Screen
         name="index"
@@ -134,14 +120,6 @@ export default function TabLayout() {
 }
 
 const styles = StyleSheet.create({
-  quickAddButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    marginRight: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   tabIconWrapper: {
     alignItems: 'center',
     justifyContent: 'center',

@@ -6,9 +6,7 @@ import {
   Lightbulb,
   CheckSquare,
   Feather,
-  BookMarked,
-  Quote,
-  Archive
+  BookMarked
 } from 'lucide-react-native';
 
 import { Palette } from '@/constants/Colors';
@@ -33,10 +31,8 @@ export function FolderIconBadge({
       return <Feather size={size} color={color} strokeWidth={1.6} />;
     case 'stories':
       return <BookMarked size={size} color={color} strokeWidth={1.6} />;
-    case 'lines':
-      return <Quote size={size} color={color} strokeWidth={1.6} />;
     default:
-      return <Archive size={size} color={color} strokeWidth={1.6} />;
+      return <Folder size={size} color={color} strokeWidth={1.6} />;
   }
 }
 
@@ -54,9 +50,6 @@ export function renderNoteFolderIcon(folderName?: string) {
   }
   if (lower.includes('storie') || lower.includes('story')) {
     return <BookMarked size={15} color="#A89E96" strokeWidth={1.5} />;
-  }
-  if (lower.includes('line') || lower.includes('quote')) {
-    return <Quote size={15} color="#A89E96" strokeWidth={1.5} />;
   }
   return <Folder size={15} color="#A89E96" strokeWidth={1.5} />;
 }

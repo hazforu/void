@@ -59,6 +59,8 @@ interface DayBloom {
   mood?: MoodType;
   taskText?: string;
   tasksCompleted?: number;
+  tasksTotal?: number;
+  hasTasks?: boolean;
 }
 
 function FigmaFlower({
@@ -321,19 +323,26 @@ export default function HomeScreen() {
       const isToday = offset === 0;
 
       const tasksOnDay = allTasks.filter((t) => {
-        if (t.completedAt) {
-          return formatDateKey(new Date(t.completedAt)) === dateKey;
+        if (t.completedAt && formatDateKey(new Date(t.completedAt)) === dateKey) {
+          return true;
         }
-        return isToday && t.completed;
+        if (t.dueDate === dateKey || (isToday && t.dueDate === 'Today')) {
+          return true;
+        }
+        return false;
       });
+
+      const completedOnDay = tasksOnDay.filter((t) => t.completed);
 
       list.push({
         day: dayNum,
         weekday: weekdays[d.getDay()],
         dayName: dayNames[d.getDay()],
         mood,
-        tasksCompleted: tasksOnDay.length,
-        taskText: tasksOnDay.length > 0 ? tasksOnDay[0].title : undefined
+        tasksCompleted: completedOnDay.length,
+        tasksTotal: tasksOnDay.length,
+        hasTasks: tasksOnDay.length > 0,
+        taskText: completedOnDay.length > 0 ? completedOnDay[0].title : (tasksOnDay.length > 0 ? tasksOnDay[0].title : undefined)
       });
     }
     return list;
@@ -361,19 +370,26 @@ export default function HomeScreen() {
       const isToday = cur.toDateString() === now.toDateString();
 
       const tasksOnDay = allTasks.filter((t) => {
-        if (t.completedAt) {
-          return formatDateKey(new Date(t.completedAt)) === dateKey;
+        if (t.completedAt && formatDateKey(new Date(t.completedAt)) === dateKey) {
+          return true;
         }
-        return isToday && t.completed;
+        if (t.dueDate === dateKey || (isToday && t.dueDate === 'Today')) {
+          return true;
+        }
+        return false;
       });
+
+      const completedOnDay = tasksOnDay.filter((t) => t.completed);
 
       cells.push({
         day: d,
         weekday: ['S', 'M', 'T', 'W', 'T', 'F', 'S'][cur.getDay()],
         dayName: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][cur.getDay()],
         mood,
-        tasksCompleted: tasksOnDay.length,
-        taskText: tasksOnDay.length > 0 ? tasksOnDay[0].title : undefined
+        tasksCompleted: completedOnDay.length,
+        tasksTotal: tasksOnDay.length,
+        hasTasks: tasksOnDay.length > 0,
+        taskText: completedOnDay.length > 0 ? completedOnDay[0].title : (tasksOnDay.length > 0 ? tasksOnDay[0].title : undefined)
       });
     }
 
@@ -539,30 +555,54 @@ export default function HomeScreen() {
           {weekBlooms.map((wb) => {
             const isSelected = selectedDay === wb.day;
             const flowerColor = wb.mood ? moodConfig[wb.mood].color : Palette.flowerNeutral;
-            const formattedDayNumber = String(wb.day).padStart(2, '0');
+            const isToday = wb.day === new Date().getDate();
 
             return (
               <Pressable
                 key={wb.day}
                 style={[
                   styles.weekdayColumn,
-                  isSelected && styles.weekdayColumnSelected
+                  isSelected && styles.weekdayColumnSelected,
+                  isToday && !isSelected && styles.weekdayColumnToday
                 ]}
                 onPress={() => setSelectedDay(wb.day)}
               >
-                <Text style={[styles.weekdayHeaderLabel, { fontSize: fs(11.5) }]}>
+                <Text
+                  style={[
+                    styles.weekdayHeaderLabel,
+                    isSelected && styles.weekdayHeaderLabelSelected,
+                    { fontSize: fs(11) }
+                  ]}
+                >
                   {wb.weekday}
                 </Text>
 
-                <View style={[styles.flowerBloomSlot, { height: sc(30) }]}>
-                  <FigmaFlower color={flowerColor} size={sc(26)} />
+                <View
+                  style={[
+                    styles.dateNumberCircle,
+                    isSelected && styles.dateNumberCircleSelected,
+                    isToday && !isSelected && styles.dateNumberCircleToday
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.dateNumberText,
+                      isSelected && styles.dateNumberTextSelected,
+                      isToday && !isSelected && styles.dateNumberTextToday,
+                      { fontSize: fs(12.5) }
+                    ]}
+                  >
+                    {wb.day}
+                  </Text>
                 </View>
 
-                <Text style={[styles.dateNumberText, { fontSize: fs(12) }]}>
-                  {formattedDayNumber}
-                </Text>
+                <View style={[styles.flowerBloomSlot, { height: sc(26) }]}>
+                  <FigmaFlower color={flowerColor} size={sc(22)} />
+                </View>
 
-                <View style={styles.taskDotIndicator} />
+                <View style={styles.dotSlot}>
+                  {wb.hasTasks ? <View style={styles.taskDotIndicator} /> : null}
+                </View>
               </Pressable>
             );
           })}
@@ -572,21 +612,48 @@ export default function HomeScreen() {
 
         <View style={styles.selectedDayDetailRow}>
           <Text style={[styles.selectedDayDateTitle, { fontSize: fs(14) }]}>
-            {currentSelectedRecord.dayName}, {String(currentSelectedRecord.day).padStart(2, '0')}
+            {currentSelectedRecord.dayName}, {monthNames[new Date().getMonth()]} {currentSelectedRecord.day}
           </Text>
-          <Text style={[styles.selectedDayMetaLabel, { fontSize: fs(11.5) }]}>
-            {currentSelectedRecord.day === new Date().getDate() ? 'Today' : 'Selected day'}
-          </Text>
+          <View style={styles.selectedDayMetaBadges}>
+            {currentSelectedRecord.mood && (
+              <View style={[styles.moodTagBadge, { backgroundColor: `${moodConfig[currentSelectedRecord.mood].color}22` }]}>
+                <Text style={[styles.moodTagBadgeText, { color: moodConfig[currentSelectedRecord.mood].color }]}>
+                  {moodConfig[currentSelectedRecord.mood].name}
+                </Text>
+              </View>
+            )}
+            <Text style={[styles.selectedDayMetaLabel, { fontSize: fs(11.5) }]}>
+              {currentSelectedRecord.day === new Date().getDate() ? 'Today' : 'Selected day'}
+            </Text>
+          </View>
         </View>
 
         <View style={styles.selectedDayTaskRow}>
-          <View style={[styles.selectedDayTaskCheckCircle, { width: sc(18), height: sc(18), borderRadius: sc(9) }]}>
-            <Check size={sc(10)} color="#D4A373" strokeWidth={2.8} />
+          <View
+            style={[
+              styles.selectedDayTaskCheckCircle,
+              {
+                width: sc(18),
+                height: sc(18),
+                borderRadius: sc(9),
+                borderColor: currentSelectedRecord.hasTasks
+                  ? (currentSelectedRecord.tasksCompleted ?? 0) === (currentSelectedRecord.tasksTotal ?? 0) && (currentSelectedRecord.tasksTotal ?? 0) > 0
+                    ? '#D4A373'
+                    : '#A89E96'
+                  : 'rgba(255, 255, 255, 0.15)'
+              }
+            ]}
+          >
+            {(currentSelectedRecord.tasksCompleted ?? 0) > 0 && (
+              <Check size={sc(10)} color="#D4A373" strokeWidth={2.8} />
+            )}
           </View>
           <Text style={[styles.selectedDayTaskText, { fontSize: fs(13.5) }]}>
-            {currentSelectedRecord.mood
-              ? `${currentSelectedRecord.mood} feeling`
-              : currentSelectedRecord.taskText ?? ((currentSelectedRecord.tasksCompleted ?? 0) > 0 ? `${currentSelectedRecord.tasksCompleted} tasks completed` : 'Rest and quiet day')}
+            {currentSelectedRecord.hasTasks
+              ? (currentSelectedRecord.tasksCompleted ?? 0) > 0
+                ? `${currentSelectedRecord.tasksCompleted} of ${currentSelectedRecord.tasksTotal} task${(currentSelectedRecord.tasksTotal ?? 0) === 1 ? '' : 's'} completed`
+                : `${currentSelectedRecord.tasksTotal} task${(currentSelectedRecord.tasksTotal ?? 0) === 1 ? '' : 's'} scheduled for this day`
+              : 'No tasks scheduled for this day'}
           </Text>
         </View>
       </View>
@@ -726,7 +793,7 @@ export default function HomeScreen() {
                       <Text style={styles.cellDateText}>
                         {md.day}
                       </Text>
-                      {md.tasksCompleted && md.tasksCompleted > 0 ? (
+                      {md.hasTasks ? (
                         <View style={styles.cellTaskDot} />
                       ) : null}
                     </View>
@@ -947,34 +1014,67 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 3,
   },
   weekdayColumn: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
   },
   weekdayColumnSelected: {
     borderWidth: 1,
     borderColor: '#D4A373',
-    borderRadius: 14,
     backgroundColor: 'rgba(212, 163, 115, 0.08)',
   },
+  weekdayColumnToday: {
+    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+  },
   weekdayHeaderLabel: {
-    ...font('sans', '400'),
+    ...font('sans', '500'),
     color: Palette.obsidianTextMuted,
-    marginBottom: 8,
+    marginBottom: 6,
+    textTransform: 'uppercase',
+  },
+  weekdayHeaderLabelSelected: {
+    color: '#D4A373',
+    ...font('sans', '600'),
+  },
+  dateNumberCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  dateNumberCircleSelected: {
+    backgroundColor: '#D4A373',
+  },
+  dateNumberCircleToday: {
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.6)',
+  },
+  dateNumberText: {
+    ...font('sans', '600'),
+    color: '#FAF5EE',
+  },
+  dateNumberTextSelected: {
+    color: '#0C0A09',
+  },
+  dateNumberTextToday: {
+    color: '#D4A373',
   },
   flowerBloomSlot: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
-  },
-  dateNumberText: {
-    ...font('mono', '400'),
-    color: '#FAF5EE',
     marginBottom: 4,
+  },
+  dotSlot: {
+    height: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   taskDotIndicator: {
     width: 4,
@@ -1002,6 +1102,20 @@ const styles = StyleSheet.create({
   selectedDayMetaLabel: {
     ...font('sans', '400'),
     color: Palette.obsidianTextMuted,
+  },
+  selectedDayMetaBadges: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  moodTagBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  moodTagBadgeText: {
+    ...font('sans', '500'),
+    fontSize: 11,
   },
   selectedDayTaskRow: {
     flexDirection: 'row',

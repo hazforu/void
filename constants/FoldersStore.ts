@@ -37,64 +37,17 @@ export interface DumpItem {
   createdAt?: string;
 }
 
-const STORAGE_KEY_FOLDERS = '@void_notes_folders_v2';
-const STORAGE_KEY_NOTES = '@void_notes_items_v2';
-const STORAGE_KEY_DUMPS = '@void_thought_dumps_v2';
+const STORAGE_KEY_FOLDERS = '@void_notes_folders_v4';
+const STORAGE_KEY_NOTES = '@void_notes_items_v4';
+const STORAGE_KEY_DUMPS = '@void_thought_dumps_v4';
 
 export const initialFolders: FolderItem[] = [
   { id: 'f1', name: 'Ideas', icon: 'ideas' },
   { id: 'f2', name: 'Poems', icon: 'poems', isWritingType: true },
-  { id: 'f3', name: 'Plans', icon: 'plans' },
-  { id: 'f4', name: 'Stories', icon: 'stories', isWritingType: true },
-  { id: 'f5', name: 'Favourite lines', icon: 'lines', isWritingType: true },
-  { id: 'f6', name: 'Misc', icon: 'misc' }
+  { id: 'f3', name: 'Plans', icon: 'plans' }
 ];
 
-export const initialNotes: NoteItem[] = [
-  {
-    id: 'n1',
-    folder: 'Ideas',
-    title: 'Minimalist desk setup with natural light',
-    preview: 'A solid walnut surface, single mechanical keyboard, warm brass lamp, and a small ceramic pot with jade plant.',
-    dateTag: 'NOV 8',
-    categoryColor: Palette.moodJoyful
-  },
-  {
-    id: 'n2',
-    folder: 'Poems',
-    title: 'Autumn dusk through rain',
-    preview: 'The street lamps flicker on one by one, casting amber rings across wet slate. We walk slower now that winter is near.',
-    dateTag: 'NOV 6',
-    categoryColor: Palette.moodLoved,
-    isWritingType: true
-  },
-  {
-    id: 'n3',
-    folder: 'Misc',
-    title: 'Evening wind against the terrace',
-    preview: 'Sitting outside with warm tea while the city settles down into night.',
-    dateTag: 'NOV 5',
-    categoryColor: Palette.moodCalm
-  },
-  {
-    id: 'n4',
-    folder: 'Plans',
-    title: 'Weekend garden overhaul',
-    preview: 'Pruning overgrown sage bushes, replenishing potting soil in the terracotta containers, and setting up winter frost covers.',
-    dateTag: 'NOV 4',
-    categoryColor: Palette.moodCalm
-  },
-  {
-    id: 'n5',
-    folder: 'Favourite lines',
-    title: 'On solitude and patience',
-    preview: '"Do not hurry: how could you ever be anywhere else than here?"',
-    dateTag: 'OCT 29',
-    categoryColor: Palette.moodTired,
-    isWritingType: true,
-    dumpSnippets: ['"Do not hurry: how could you ever be anywhere else than here?"']
-  }
-];
+export const initialNotes: NoteItem[] = [];
 
 export const initialDumps: DumpItem[] = [
   {
@@ -206,7 +159,7 @@ export function addFolder(name: string): FolderItem {
     return existing;
   }
 
-  let icon = 'misc';
+  let icon = 'folder';
   let isWritingType = false;
   if (lower.includes('idea')) {
     icon = 'ideas';
@@ -217,9 +170,6 @@ export function addFolder(name: string): FolderItem {
     icon = 'plans';
   } else if (lower.includes('storie') || lower.includes('story')) {
     icon = 'stories';
-    isWritingType = true;
-  } else if (lower.includes('line') || lower.includes('quote')) {
-    icon = 'lines';
     isWritingType = true;
   }
 

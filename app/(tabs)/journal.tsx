@@ -285,7 +285,7 @@ export default function JournalScreen() {
   } = useFolders();
 
   const [selectedFolderFilter, setSelectedFolderFilter] = useState<string | null>(null);
-  const displayFolders = folders.slice(0, 5);
+  const displayFolders = folders.slice(0, 3);
 
   const [dumpModalVisible, setDumpModalVisible] = useState(false);
   const [searchModalVisible, setSearchModalVisible] = useState(false);
@@ -362,9 +362,14 @@ export default function JournalScreen() {
       setEditorFont('serif');
     } else {
       setEditorType('note');
-      setEditorFolder('IDEAS');
+      const targetFolder = selectedFolderFilter || folders[0]?.name || 'Ideas';
+      const targetFolderItem = folders.find(
+        (f) => f.name.trim().toLowerCase() === targetFolder.trim().toLowerCase()
+      );
+      setEditorFolder(targetFolder);
       setEditorThemeColor(Palette.moodCalm);
-      setEditorFont('sans');
+      setEditorFont(targetFolderItem?.isWritingType ? 'serif' : 'sans');
+      setEditorIsWritingType(Boolean(targetFolderItem?.isWritingType));
     }
     setEditorModalVisible(true);
   };
@@ -575,10 +580,10 @@ export default function JournalScreen() {
         showToast('Dream saved');
       }
     } else {
-      const isWriting =
-        editorFolder === 'POEMS' ||
-        editorFolder === 'STORIES' ||
-        editorFolder === 'FAVOURITE LINES';
+      const matchedFolder = folders.find(
+        (f) => f.name.trim().toLowerCase() === (editorFolder || '').trim().toLowerCase()
+      );
+      const isWriting = Boolean(matchedFolder?.isWritingType);
       if (editingId) {
         setNotes((prev) =>
           prev.map((n) =>
@@ -602,7 +607,7 @@ export default function JournalScreen() {
       } else {
         const newNote: NoteItem = {
           id: `note_${Date.now()}`,
-          folder: editorFolder || 'IDEAS',
+          folder: editorFolder || folders[0]?.name || 'Ideas',
           title: finalTitle,
           preview: finalBody,
           dateTag: 'TODAY',
@@ -902,12 +907,14 @@ export default function JournalScreen() {
 
             <View style={styles.sectionHeaderRow}>
               <Text style={styles.sectionHeadingSerif}>Folders</Text>
-              <Pressable
-                onPress={() => router.push('/notes/folders')}
-                accessibilityLabel="See all folders"
-              >
-                <Text style={styles.seeAllText}>See all ({folders.length})</Text>
-              </Pressable>
+              {folders.length > 3 && (
+                <Pressable
+                  onPress={() => router.push('/notes/folders')}
+                  accessibilityLabel="See all folders"
+                >
+                  <Text style={styles.seeAllText}>See all ({folders.length})</Text>
+                </Pressable>
+              )}
             </View>
 
             <View style={styles.folderGrid}>
@@ -971,7 +978,7 @@ export default function JournalScreen() {
                       setEditorType('note');
                       setEditorTitle(note.title);
                       setEditorBody(note.preview);
-                      setEditorFolder(note.folder || 'IDEAS');
+                      setEditorFolder(note.folder || folders[0]?.name || 'Ideas');
                       setEditorIsWritingType(Boolean(note.isWritingType));
                       setEditorThemeColor(note.categoryColor || Palette.moodCalm);
                       setEditorFont(note.fontFamily || (note.isWritingType ? 'serif' : 'sans'));
@@ -1243,7 +1250,7 @@ export default function JournalScreen() {
                       </Text>
                     </Pressable>
                     {folders.map((f) => {
-                      const isSel = editorFolder.toUpperCase() === f.name.toUpperCase();
+                      const isSel = (editorFolder || '').trim().toLowerCase() === f.name.trim().toLowerCase();
                       return (
                         <Pressable
                           key={f.id}
@@ -1252,7 +1259,7 @@ export default function JournalScreen() {
                             isSel ? styles.folderSelectPillActive : null
                           ]}
                           onPress={() => {
-                            setEditorFolder(f.name.toUpperCase());
+                            setEditorFolder(f.name);
                             if (f.isWritingType) {
                               setEditorIsWritingType(true);
                               setEditorFont('serif');

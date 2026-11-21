@@ -102,20 +102,6 @@ function RootLayoutNav() {
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen
-        name="modal"
-        options={{
-          presentation: 'modal',
-          title: 'Quick Add',
-          headerShown: false,
-        }}
-      />
-      <Stack.Screen
-        name="notes/index"
-        options={{
-          title: 'Private Notes',
-        }}
-      />
-      <Stack.Screen
         name="notes/folders"
         options={{
           headerShown: false,
@@ -125,12 +111,6 @@ function RootLayoutNav() {
         name="notes/thought-dump"
         options={{
           title: 'Thought Dump',
-        }}
-      />
-      <Stack.Screen
-        name="create/index"
-        options={{
-          title: 'Creative Writing Studio',
         }}
       />
       <Stack.Screen
