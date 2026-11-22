@@ -1,5 +1,11 @@
 import { useState, useEffect } from 'react';
+import { AppState } from 'react-native';
 import { storage } from '@/services/storage/storageAdapter';
+import {
+  scheduleTaskReminder,
+  scheduleHabitReminder,
+  cancelNotification
+} from '@/services/notifications';
 
 export interface SubTask {
   id: string;
@@ -19,6 +25,7 @@ export interface TaskItem {
   subtasks: SubTask[];
   createdAt: number;
   completedAt?: string;
+  notificationId?: string;
 }
 
 export interface HabitItem {
@@ -35,6 +42,7 @@ export interface HabitItem {
   quote: string;
   completedDates: string[];
   paused: boolean;
+  notificationId?: string;
 }
 
 export interface UrgeRecord {
@@ -145,21 +153,46 @@ export function getPastDate(daysAgo: number): string {
   return formatLocalDate(d);
 }
 
-export function calculateHabitStreak(completedDates: string[]): number {
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+export function isHabitScheduledOn(h: HabitItem, dateStr: string): boolean {
+  if (h.paused) return false;
+  const d = parseDateStringToDate(dateStr);
+  const name = DAY_NAMES[d.getDay()];
+  if (!h.frequency || h.frequency === 'Daily') return true;
+  if (h.frequency === 'Weekdays') return name !== 'Sat' && name !== 'Sun';
+  if (!h.schedule) return true;
+  const scheduleDays = h.schedule.split(',').map((s) => s.trim().substring(0, 3));
+  return scheduleDays.includes(name);
+}
+
+export function calculateHabitStreak(completedDates: string[], habit?: HabitItem): number {
   const set = new Set(completedDates);
-  const today = formatLocalDate(new Date());
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
   let streak = 0;
-  let checkDate = new Date();
-  if (!set.has(today)) {
-    checkDate.setDate(checkDate.getDate() - 1);
-    if (!set.has(formatLocalDate(checkDate))) {
-      return 0;
+  let cursor = new Date(today);
+
+  for (let i = 0; i < 365; i++) {
+    const dStr = formatLocalDate(cursor);
+    const isToday = i === 0;
+    const isDue = habit ? isHabitScheduledOn(habit, dStr) : true;
+
+    if (!isDue) {
+      cursor.setDate(cursor.getDate() - 1);
+      continue;
+    }
+
+    if (set.has(dStr)) {
+      streak++;
+      cursor.setDate(cursor.getDate() - 1);
+    } else if (isToday) {
+      cursor.setDate(cursor.getDate() - 1);
+    } else {
+      break;
     }
   }
-  while (set.has(formatLocalDate(checkDate))) {
-    streak++;
-    checkDate.setDate(checkDate.getDate() - 1);
-  }
+
   return streak;
 }
 
@@ -199,8 +232,6 @@ export function syncGoalMetrics(journey: ResetJourney): ResetJourney {
     }
   }
 
-  const bestStreak = Math.max(journey.bestStreak || 0, currentStreak, totalCleanDays);
-
   const completedDays: string[] = [];
   const startDt = parseDateStringToDate(journey.startDate);
   const todayDt = new Date();
@@ -215,6 +246,21 @@ export function syncGoalMetrics(journey: ResetJourney): ResetJourney {
     }
     cursor.setDate(cursor.getDate() + 1);
   }
+
+  function longestRun(days: string[]) {
+    let best = 0;
+    let run = 0;
+    let prev: Date | null = null;
+    for (const s of days) {
+      const d = parseDateStringToDate(s);
+      run = prev && Math.round((d.getTime() - prev.getTime()) / 86400000) === 1 ? run + 1 : 1;
+      best = Math.max(best, run);
+      prev = d;
+    }
+    return best;
+  }
+
+  const bestStreak = Math.max(journey.bestStreak || 0, currentStreak, longestRun(completedDays));
 
   return {
     ...journey,
@@ -346,6 +392,41 @@ function notify() {
 
 let taskPersistTimeout: any = null;
 
+export function flushTasksPersistence() {
+  if (taskPersistTimeout) {
+    clearTimeout(taskPersistTimeout);
+    taskPersistTimeout = null;
+  }
+  try {
+    storage.setItem(STORAGE_KEY, JSON.stringify(currentState));
+  } catch (err) {
+    if (__DEV__) {
+      console.warn('Failed to flush tasks state:', err);
+    }
+  }
+}
+
+AppState.addEventListener('change', (nextState) => {
+  if (nextState === 'background' || nextState === 'inactive') {
+    flushTasksPersistence();
+  } else if (nextState === 'active') {
+    const todayStr = formatLocalDate(new Date());
+    let habitsChanged = false;
+    const updatedHabits = currentState.habits.map((h) => {
+      const isDone = Array.isArray(h.completedDates) && h.completedDates.includes(todayStr);
+      if (h.completedToday !== isDone) {
+        habitsChanged = true;
+        return { ...h, completedToday: isDone };
+      }
+      return h;
+    });
+    if (habitsChanged) {
+      currentState = { ...currentState, habits: updatedHabits };
+      listeners.forEach((listener) => listener(currentState));
+    }
+  }
+});
+
 function persistState() {
   if (taskPersistTimeout) {
     clearTimeout(taskPersistTimeout);
@@ -370,7 +451,8 @@ function loadPersistedState() {
         const todayStr = formatLocalDate(new Date());
         const habitsWithUpdatedToday = parsed.habits.map((h: HabitItem) => ({
           ...h,
-          completedToday: Array.isArray(h.completedDates) && h.completedDates.includes(todayStr)
+          completedToday: Array.isArray(h.completedDates) && h.completedDates.includes(todayStr),
+          streak: calculateHabitStreak(h.completedDates || [], h)
         }));
         const loadedReset = parsed.reset
           ? syncGoalMetrics({
@@ -412,6 +494,21 @@ export function subscribeTasksState(listener: (state: TasksState) => void) {
 }
 
 export function toggleTaskCompletion(id: string) {
+  const existing = currentState.tasks.find((t) => t.id === id);
+  const willComplete = existing ? !existing.completed : false;
+  if (existing?.notificationId && willComplete) {
+    cancelNotification(existing.notificationId);
+  } else if (existing && !willComplete && existing.reminder && existing.reminder !== 'None') {
+    scheduleTaskReminder(existing.id, existing.title, existing.dueDate, existing.reminder).then((nId) => {
+      if (nId) {
+        currentState = {
+          ...currentState,
+          tasks: currentState.tasks.map((t) => (t.id === id ? { ...t, notificationId: nId } : t))
+        };
+        notify();
+      }
+    });
+  }
   currentState = {
     ...currentState,
     tasks: currentState.tasks.map((task) =>
@@ -419,7 +516,8 @@ export function toggleTaskCompletion(id: string) {
         ? {
           ...task,
           completed: !task.completed,
-          completedAt: !task.completed ? new Date().toISOString() : undefined
+          completedAt: !task.completed ? new Date().toISOString() : undefined,
+          notificationId: willComplete ? undefined : task.notificationId
         }
         : task
     )
@@ -455,10 +553,24 @@ export function addNewTask(taskData: Omit<TaskItem, 'id' | 'createdAt'>): TaskIt
     tasks: [newTask, ...currentState.tasks]
   };
   notify();
+
+  if (newTask.reminder && newTask.reminder !== 'None') {
+    scheduleTaskReminder(newTask.id, newTask.title, newTask.dueDate, newTask.reminder).then((nId) => {
+      if (nId) {
+        currentState = {
+          ...currentState,
+          tasks: currentState.tasks.map((t) => (t.id === newTask.id ? { ...t, notificationId: nId } : t))
+        };
+        notify();
+      }
+    });
+  }
+
   return newTask;
 }
 
 export function updateTaskDetails(id: string, updates: Partial<TaskItem>) {
+  const existing = currentState.tasks.find((t) => t.id === id);
   currentState = {
     ...currentState,
     tasks: currentState.tasks.map((task) =>
@@ -466,9 +578,31 @@ export function updateTaskDetails(id: string, updates: Partial<TaskItem>) {
     )
   };
   notify();
+
+  if (existing && (updates.dueDate !== undefined || updates.reminder !== undefined || updates.title !== undefined)) {
+    const merged = { ...existing, ...updates };
+    if (existing.notificationId) {
+      cancelNotification(existing.notificationId);
+    }
+    if (!merged.completed && merged.reminder && merged.reminder !== 'None') {
+      scheduleTaskReminder(merged.id, merged.title, merged.dueDate, merged.reminder).then((nId) => {
+        if (nId) {
+          currentState = {
+            ...currentState,
+            tasks: currentState.tasks.map((t) => (t.id === id ? { ...t, notificationId: nId } : t))
+          };
+          notify();
+        }
+      });
+    }
+  }
 }
 
 export function removeTask(id: string) {
+  const existing = currentState.tasks.find((t) => t.id === id);
+  if (existing?.notificationId) {
+    cancelNotification(existing.notificationId);
+  }
   currentState = {
     ...currentState,
     tasks: currentState.tasks.filter((task) => task.id !== id)
@@ -490,7 +624,7 @@ export function toggleHabitCompletion(id: string, targetDateStr?: string) {
       } else {
         updatedDates.push(dateToToggle);
       }
-      const newStreak = calculateHabitStreak(updatedDates);
+      const newStreak = calculateHabitStreak(updatedDates, habit);
       const newTotal = wasDone ? Math.max(0, habit.totalDays - 1) : habit.totalDays + 1;
       const isTodayDone = updatedDates.includes(todayStr);
       return {
@@ -506,10 +640,31 @@ export function toggleHabitCompletion(id: string, targetDateStr?: string) {
 }
 
 export function toggleHabitPause(id: string) {
+  const existing = currentState.habits.find((h) => h.id === id);
+  const willPause = existing ? !existing.paused : false;
+  if (existing?.notificationId && willPause) {
+    cancelNotification(existing.notificationId);
+  } else if (existing && !willPause && existing.reminder && existing.reminder !== 'None') {
+    scheduleHabitReminder(existing.id, existing.name, existing.reminder).then((nId) => {
+      if (nId) {
+        currentState = {
+          ...currentState,
+          habits: currentState.habits.map((h) => (h.id === id ? { ...h, notificationId: nId } : h))
+        };
+        notify();
+      }
+    });
+  }
   currentState = {
     ...currentState,
     habits: currentState.habits.map((habit) =>
-      habit.id === id ? { ...habit, paused: !habit.paused } : habit
+      habit.id === id
+        ? {
+          ...habit,
+          paused: !habit.paused,
+          notificationId: willPause ? undefined : habit.notificationId
+        }
+        : habit
     )
   };
   notify();
@@ -530,10 +685,24 @@ export function addNewHabit(habitData: Omit<HabitItem, 'id' | 'streak' | 'totalD
     habits: [...currentState.habits, newHabit]
   };
   notify();
+
+  if (newHabit.reminder && newHabit.reminder !== 'None') {
+    scheduleHabitReminder(newHabit.id, newHabit.name, newHabit.reminder).then((nId) => {
+      if (nId) {
+        currentState = {
+          ...currentState,
+          habits: currentState.habits.map((h) => (h.id === newHabit.id ? { ...h, notificationId: nId } : h))
+        };
+        notify();
+      }
+    });
+  }
+
   return newHabit;
 }
 
 export function updateHabitDetails(id: string, updates: Partial<HabitItem>) {
+  const existing = currentState.habits.find((h) => h.id === id);
   currentState = {
     ...currentState,
     habits: currentState.habits.map((habit) =>
@@ -541,9 +710,31 @@ export function updateHabitDetails(id: string, updates: Partial<HabitItem>) {
     )
   };
   notify();
+
+  if (existing && (updates.reminder !== undefined || updates.name !== undefined)) {
+    const merged = { ...existing, ...updates };
+    if (existing.notificationId) {
+      cancelNotification(existing.notificationId);
+    }
+    if (!merged.paused && merged.reminder && merged.reminder !== 'None') {
+      scheduleHabitReminder(merged.id, merged.name, merged.reminder).then((nId) => {
+        if (nId) {
+          currentState = {
+            ...currentState,
+            habits: currentState.habits.map((h) => (h.id === id ? { ...h, notificationId: nId } : h))
+          };
+          notify();
+        }
+      });
+    }
+  }
 }
 
 export function removeHabit(id: string) {
+  const existing = currentState.habits.find((h) => h.id === id);
+  if (existing?.notificationId) {
+    cancelNotification(existing.notificationId);
+  }
   currentState = {
     ...currentState,
     habits: currentState.habits.filter((h) => h.id !== id)

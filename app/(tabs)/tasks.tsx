@@ -51,7 +51,8 @@ import {
   formatLocalDate,
   getPastDate,
   getMondayOfWeek,
-  getMilestonesForTarget
+  getMilestonesForTarget,
+  isHabitScheduledOn
 } from '@/constants/TasksStore';
 import {
   JarButterflyIllustrationSvg,
@@ -166,7 +167,7 @@ function resolveDueDateToIso(dueSelection: string, exactDate?: string): string {
   }
   if (dueSelection === 'This Weekend') {
     const day = now.getDay();
-    const diff = (6 - day + 7) % 7 || 7;
+    const diff = day === 6 || day === 0 ? 0 : 6 - day;
     const sat = new Date(now);
     sat.setDate(sat.getDate() + diff);
     return formatLocalDate(sat);
@@ -329,7 +330,12 @@ export default function TasksScreen() {
 
   const todayDateStr = formatLocalDate(new Date());
 
-  const todayTasks = useMemo(() => tasks.filter((t) => isTaskDueToday(t.dueDate)), [tasks]);
+  const isTodayItem = (t: TaskItem) =>
+    t.completed
+      ? !!t.completedAt && formatLocalDate(new Date(t.completedAt)) === todayDateStr
+      : isTaskDueToday(t.dueDate);
+
+  const todayTasks = useMemo(() => tasks.filter(isTodayItem), [tasks, todayDateStr]);
   const completedTodayCount = useMemo(() => todayTasks.filter((t) => t.completed).length, [todayTasks]);
   const totalTodayCount = todayTasks.length;
   const progressRatio = totalTodayCount > 0 ? completedTodayCount / totalTodayCount : 0;
@@ -337,7 +343,7 @@ export default function TasksScreen() {
   const filteredTasks = useMemo(() => {
     let list = tasks;
     if (activeFilter === 'today') {
-      list = tasks.filter((t) => isTaskDueToday(t.dueDate));
+      list = tasks.filter(isTodayItem);
     } else if (activeFilter === 'upcoming') {
       list = tasks.filter((t) => !isTaskDueToday(t.dueDate) && !t.completed);
     } else if (activeFilter === 'done') {
@@ -348,7 +354,23 @@ export default function TasksScreen() {
       list = list.filter((t) => t.title.toLowerCase().includes(q) || t.list.toLowerCase().includes(q));
     }
     return list;
-  }, [tasks, activeFilter, searchQuery]);
+  }, [tasks, activeFilter, searchQuery, todayDateStr]);
+
+  const groupedUpcoming = useMemo(() => {
+    if (activeFilter !== 'upcoming') return [];
+    const groups: { dateTitle: string; items: TaskItem[] }[] = [];
+    const sorted = [...filteredTasks].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    sorted.forEach((task) => {
+      const title = formatTaskDueDateDisplay(task.dueDate) || 'Upcoming';
+      let g = groups.find((grp) => grp.dateTitle === title);
+      if (!g) {
+        g = { dateTitle: title, items: [] };
+        groups.push(g);
+      }
+      g.items.push(task);
+    });
+    return groups;
+  }, [activeFilter, filteredTasks]);
 
   const activeHabits = useMemo(() => habits.filter((h) => !h.paused), [habits]);
 
@@ -382,21 +404,35 @@ export default function TasksScreen() {
 
   const weeklyConsistency = useMemo(() => {
     return currentWeekDays.map((day) => {
-      let ratio = 0;
-      if (!day.isFuture && activeHabits.length > 0) {
-        const completedOnDay = activeHabits.filter((h) => h.completedDates && h.completedDates.includes(day.dateStr)).length;
-        ratio = completedOnDay / activeHabits.length;
-      }
+      const scheduledHabits = activeHabits.filter((h) => isHabitScheduledOn(h, day.dateStr));
+      const doneCount = scheduledHabits.filter(
+        (h) => h.completedDates && h.completedDates.includes(day.dateStr)
+      ).length;
+      const isRest = scheduledHabits.length === 0;
+      const ratio = !day.isFuture && scheduledHabits.length > 0 ? doneCount / scheduledHabits.length : 0;
 
       return {
         label: day.label,
         dateStr: day.dateStr,
         ratio,
+        isRest,
         isToday: day.isToday,
         isFuture: day.isFuture
       };
     });
   }, [currentWeekDays, activeHabits]);
+
+  const weeklyProgressSummary = useMemo(() => {
+    const scheduledDays = currentWeekDays.filter(
+      (d) => !d.isFuture && activeHabits.some((h) => isHabitScheduledOn(h, d.dateStr))
+    );
+    if (scheduledDays.length === 0) return 'THIS WEEK';
+    const doneDays = scheduledDays.filter((d) => {
+      const info = weeklyConsistency.find((item) => item.dateStr === d.dateStr);
+      return info && info.ratio >= 1;
+    }).length;
+    return `${doneDays} of ${scheduledDays.length} scheduled days`;
+  }, [currentWeekDays, activeHabits, weeklyConsistency]);
 
   const pastSevenDays = useMemo(() => {
     return currentWeekDays.map((d) => d.dateStr);
@@ -683,59 +719,112 @@ export default function TasksScreen() {
               </View>
             )}
 
-            <View style={styles.taskContainerCard}>
-              {filteredTasks.map((task, idx) => (
-                <View key={task.id}>
-                  {idx > 0 && <View style={styles.taskRowDivider} />}
-                  <Pressable
-                    style={styles.taskItemRow}
-                    onPress={() => setSelectedTask(task)}
-                    accessibilityLabel={task.title}
-                  >
-                    <Pressable
-                      style={[
-                        styles.taskCheckbox,
-                        task.completed ? styles.taskCheckboxCompleted : styles.taskCheckboxIncomplete
-                      ]}
-                      onPress={() => toggleTask(task.id)}
-                      accessibilityLabel="Toggle task completion"
-                    >
-                      {task.completed && <Check size={sc(12)} color="#0C0A09" strokeWidth={3} />}
-                    </Pressable>
-
-                    <View style={{ flex: 1 }}>
-                      <Text
-                        style={[
-                          styles.taskTitleText,
-                          task.completed ? styles.taskTitleCompleted : null,
-                          { fontSize: fs(14.5) }
-                        ]}
-                      >
-                        {task.title}
-                      </Text>
-                      <Text style={[styles.taskMetaText, { fontSize: fs(11) }]}>
-                        {task.list.toUpperCase()} · {task.reminder !== 'None' ? task.reminder : formatTaskDueDateDisplay(task.dueDate)}
-                        {task.subtasks.length > 0
-                          ? ` · ${task.subtasks.filter((s) => s.done).length}/${task.subtasks.length}`
-                          : ''}
-                      </Text>
-                    </View>
-                  </Pressable>
-                </View>
-              ))}
-
-              {filteredTasks.length === 0 && (
-                <View style={styles.emptyListPlaceholder}>
-                  <Text style={[styles.emptyListText, { fontSize: fs(13) }]}>
-                    {activeFilter === 'done'
-                      ? 'No completed tasks yet.'
-                      : activeFilter === 'upcoming'
-                        ? 'No upcoming tasks scheduled.'
-                        : 'No tasks for today. Tap + to add one.'}
+            {activeFilter === 'upcoming' ? (
+              groupedUpcoming.map((group) => (
+                <View key={group.dateTitle} style={styles.upcomingGroupWrapper}>
+                  <Text style={[styles.upcomingGroupHeader, { fontSize: fs(11) }]}>
+                    {group.dateTitle.toUpperCase()}
                   </Text>
+                  <View style={styles.taskContainerCard}>
+                    {group.items.map((task, idx) => (
+                      <View key={task.id}>
+                        {idx > 0 && <View style={styles.taskRowDivider} />}
+                        <Pressable
+                          style={styles.taskItemRow}
+                          onPress={() => setSelectedTask(task)}
+                          accessibilityLabel={task.title}
+                        >
+                          <Pressable
+                            style={[
+                              styles.taskCheckbox,
+                              task.completed ? styles.taskCheckboxCompleted : styles.taskCheckboxIncomplete
+                            ]}
+                            onPress={() => toggleTask(task.id)}
+                            accessibilityLabel="Toggle task completion"
+                          >
+                            {task.completed && <Check size={sc(12)} color="#0C0A09" strokeWidth={3} />}
+                          </Pressable>
+
+                          <View style={{ flex: 1 }}>
+                            <Text
+                              style={[
+                                styles.taskTitleText,
+                                task.completed ? styles.taskTitleCompleted : null,
+                                { fontSize: fs(14.5) }
+                              ]}
+                            >
+                              {task.title}
+                            </Text>
+                            <Text style={[styles.taskMetaText, { fontSize: fs(11) }]}>
+                              {task.list.toUpperCase()} · {formatTaskDueDateDisplay(task.dueDate)}
+                              {task.reminder !== 'None' ? ` · ${task.reminder}` : ''}
+                              {task.subtasks.length > 0
+                                ? ` · ${task.subtasks.filter((s) => s.done).length}/${task.subtasks.length}`
+                                : ''}
+                            </Text>
+                          </View>
+                        </Pressable>
+                      </View>
+                    ))}
+                  </View>
                 </View>
-              )}
-            </View>
+              ))
+            ) : (
+              <View style={styles.taskContainerCard}>
+                {filteredTasks.map((task, idx) => (
+                  <View key={task.id}>
+                    {idx > 0 && <View style={styles.taskRowDivider} />}
+                    <Pressable
+                      style={styles.taskItemRow}
+                      onPress={() => setSelectedTask(task)}
+                      accessibilityLabel={task.title}
+                    >
+                      <Pressable
+                        style={[
+                          styles.taskCheckbox,
+                          task.completed ? styles.taskCheckboxCompleted : styles.taskCheckboxIncomplete
+                        ]}
+                        onPress={() => toggleTask(task.id)}
+                        accessibilityLabel="Toggle task completion"
+                      >
+                        {task.completed && <Check size={sc(12)} color="#0C0A09" strokeWidth={3} />}
+                      </Pressable>
+
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          style={[
+                            styles.taskTitleText,
+                            task.completed ? styles.taskTitleCompleted : null,
+                            { fontSize: fs(14.5) }
+                          ]}
+                        >
+                          {task.title}
+                        </Text>
+                        <Text style={[styles.taskMetaText, { fontSize: fs(11) }]}>
+                          {task.list.toUpperCase()} · {formatTaskDueDateDisplay(task.dueDate)}
+                          {task.reminder !== 'None' ? ` · ${task.reminder}` : ''}
+                          {task.subtasks.length > 0
+                            ? ` · ${task.subtasks.filter((s) => s.done).length}/${task.subtasks.length}`
+                            : ''}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {filteredTasks.length === 0 && (
+              <View style={styles.emptyListPlaceholder}>
+                <Text style={[styles.emptyListText, { fontSize: fs(13) }]}>
+                  {activeFilter === 'done'
+                    ? 'No completed tasks yet.'
+                    : activeFilter === 'upcoming'
+                      ? 'No upcoming tasks scheduled.'
+                      : 'No tasks for today. Tap + to add one.'}
+                </Text>
+              </View>
+            )}
           </ScrollView>
 
           <View
@@ -743,7 +832,7 @@ export default function TasksScreen() {
             style={styles.fixedTodoIllustrationWrapper}
           >
             <Image
-              source={require('@/assets/illustration/todoillustration.png')}
+              source={require('@/assets/illustration/todoillustration.webp')}
               style={styles.fixedTodoIllustration}
               resizeMode="cover"
             />
@@ -784,7 +873,20 @@ export default function TasksScreen() {
                     <View style={styles.habitRightSection}>
                       <View style={styles.habitWeekCirclesRow}>
                         {currentWeekDays.map((day) => {
+                          const isScheduled = isHabitScheduledOn(habit, day.dateStr);
                           const isDone = habit.completedDates && habit.completedDates.includes(day.dateStr);
+
+                          if (!isScheduled) {
+                            return (
+                              <View
+                                key={day.dateStr}
+                                style={styles.habitDotRestWrapper}
+                              >
+                                <View style={styles.habitDotRestDash} />
+                              </View>
+                            );
+                          }
+
                           return (
                             <Pressable
                               key={day.dateStr}
@@ -833,14 +935,16 @@ export default function TasksScreen() {
             <View style={styles.consistencyCard}>
               <View style={styles.consistencyHeaderRow}>
                 <Text style={[styles.consistencyTitle, { fontSize: fs(15) }]}>Consistency</Text>
-                <Text style={[styles.consistencySubTag, { fontSize: fs(11) }]}>THIS WEEK</Text>
+                <Text style={[styles.consistencySubTag, { fontSize: fs(11) }]}>{weeklyProgressSummary}</Text>
               </View>
 
               <View style={styles.consistencyBarsRow}>
                 {weeklyConsistency.map((day) => (
                   <View key={day.dateStr} style={styles.barColumn}>
                     <View style={styles.barTrack}>
-                      {!day.isFuture && day.ratio > 0 && (
+                      {!day.isFuture && day.isRest ? (
+                        <View style={styles.barRestDash} />
+                      ) : !day.isFuture && day.ratio > 0 ? (
                         <View
                           style={[
                             styles.barFill,
@@ -850,7 +954,7 @@ export default function TasksScreen() {
                             }
                           ]}
                         />
-                      )}
+                      ) : null}
                     </View>
                     <Text
                       style={[
@@ -872,7 +976,7 @@ export default function TasksScreen() {
             style={styles.fixedTodoIllustrationWrapper}
           >
             <Image
-              source={require('@/assets/illustration/todoillustration.png')}
+              source={require('@/assets/illustration/todoillustration.webp')}
               style={styles.fixedTodoIllustration}
               resizeMode="cover"
             />
@@ -1603,6 +1707,7 @@ export default function TasksScreen() {
               </View>
               <View style={styles.habitWeekdayDotsRow}>
                 {currentWeekDays.map((day) => {
+                  const isScheduled = isHabitScheduledOn(activeSelectedHabit, day.dateStr);
                   const isDone = activeSelectedHabit.completedDates && activeSelectedHabit.completedDates.includes(day.dateStr);
 
                   return (
@@ -1613,21 +1718,27 @@ export default function TasksScreen() {
                       onPress={() => {
                         toggleHabit(activeSelectedHabit.id, day.dateStr);
                       }}
-                      accessibilityLabel={`${day.fullLabel} ${isDone ? 'completed' : 'incomplete'}`}
+                      accessibilityLabel={`${day.fullLabel} ${!isScheduled ? 'rest day' : isDone ? 'completed' : 'incomplete'}`}
                     >
                       <View
                         style={[
                           styles.habitDetailDot,
-                          isDone
-                            ? styles.habitDotCompleted
-                            : day.isToday
-                              ? styles.habitDotTodayIncomplete
-                              : day.isFuture
-                                ? styles.habitDotFuture
-                                : styles.habitDotIncomplete
+                          !isScheduled
+                            ? styles.habitDotRestDetail
+                            : isDone
+                              ? styles.habitDotCompleted
+                              : day.isToday
+                                ? styles.habitDotTodayIncomplete
+                                : day.isFuture
+                                  ? styles.habitDotFuture
+                                  : styles.habitDotIncomplete
                         ]}
                       >
-                        {isDone && <Check size={sc(10)} color="#0C0A09" strokeWidth={3} />}
+                        {!isScheduled ? (
+                          <View style={styles.habitRestDetailDash} />
+                        ) : isDone ? (
+                          <Check size={sc(10)} color="#0C0A09" strokeWidth={3} />
+                        ) : null}
                       </View>
                     </Pressable>
                   );
@@ -2379,7 +2490,7 @@ const styles = StyleSheet.create({
   },
   fixedTodoIllustration: {
     width: '100%',
-    aspectRatio: 1229 / 345,
+    aspectRatio: 2172 / 610,
     maxHeight: 145
   },
   floatingQuickAddButton: {
@@ -2497,6 +2608,42 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.12)',
     backgroundColor: 'transparent'
   },
+  habitDotRestWrapper: {
+    width: 8,
+    height: 8,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  habitDotRestDash: {
+    width: 5,
+    height: 1.8,
+    borderRadius: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)'
+  },
+  habitDotRestDetail: {
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  habitRestDetailDash: {
+    width: 6,
+    height: 1.8,
+    borderRadius: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)'
+  },
+  upcomingGroupWrapper: {
+    marginBottom: 16
+  },
+  upcomingGroupHeader: {
+    ...font('mono', '400'),
+    fontSize: 11,
+    letterSpacing: 1.2,
+    color: '#A89E96',
+    marginBottom: 8,
+    textTransform: 'uppercase'
+  },
   habitWeekdayLabelTextToday: {
     color: Palette.ctaBg,
     fontWeight: '600'
@@ -2540,6 +2687,14 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
     justifyContent: 'flex-end',
     overflow: 'hidden'
+  },
+  barRestDash: {
+    width: 8,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    alignSelf: 'center',
+    marginVertical: 'auto'
   },
   barFill: {
     width: '100%',
