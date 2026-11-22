@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   StyleSheet,
   ScrollView,
@@ -6,51 +6,109 @@ import {
   Text,
   Pressable,
   Modal,
-  Image,
-  Platform
+  Platform,
+  AppState,
+  AppStateStatus
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Image } from 'expo-image';
+import Animated, { useSharedValue, useAnimatedStyle, withTiming, ReduceMotion } from 'react-native-reanimated';
+import { useRouter, useIsFocused } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { G, Ellipse, Circle, Defs, RadialGradient, Stop, Path } from 'react-native-svg';
 import {
   Check,
   Calendar as CalendarIcon,
   ChevronRight,
+  ChevronLeft,
   X,
   CheckCircle2,
   Wind,
   Feather,
-  User
+  Settings,
+  BookOpen,
+  Flame,
+  Sprout
 } from 'lucide-react-native';
 
 import Colors, { Palette } from '@/constants/Colors';
 import { Typography, Spacing, Radius, font } from '@/constants/Theme';
 import { useColorScheme } from '@/components/useColorScheme';
 import { useScale } from '@/constants/Responsive';
-import { useTasksStore } from '@/constants/TasksStore';
-import { useMoodStore, formatDateKey, MoodType } from '@/constants/MoodStore';
+import { useTasksStore, TaskItem, HabitItem } from '@/constants/TasksStore';
+import { useMoodStore, formatDateKey, MoodType, moodConfig } from '@/constants/MoodStore';
+import { useGardenStore } from '@/constants/GardenStore';
+import { getFirstLaunchDate } from '@/constants/JournalStore';
 import { ThePauseModal } from '@/components/tasks/letgo/ThePauseModal';
 
-interface MoodConfigItem {
-  name: MoodType;
-  color: string;
+interface FocusItem {
+  id: string;
+  kind: 'habit' | 'task';
+  title: string;
+  completed: boolean;
+  streak?: number;
+  icon?: string;
 }
-
-const moodConfig: Record<MoodType, MoodConfigItem> = {
-  Joyful: { name: 'Joyful', color: Palette.moodJoyful },
-  Calm: { name: 'Calm', color: Palette.moodCalm },
-  Loved: { name: 'Loved', color: Palette.moodLoved },
-  Grateful: { name: 'Grateful', color: Palette.moodGrateful },
-  Tired: { name: 'Tired', color: Palette.moodTired },
-  Anxious: { name: 'Anxious', color: Palette.moodAnxious },
-  Heavy: { name: 'Heavy', color: Palette.moodHeavy },
-  Angry: { name: 'Angry', color: Palette.moodAngry },
-};
 
 const moodRows: [MoodType[], MoodType[]] = [
   ['Joyful', 'Calm', 'Loved', 'Grateful'],
   ['Tired', 'Anxious', 'Heavy', 'Angry']
 ];
+
+interface MoodGuidanceItem {
+  line: string;
+  actionText: string;
+  route?: string;
+  actionType?: 'pause' | 'route';
+}
+
+const moodGuidance: Record<MoodType, MoodGuidanceItem> = {
+  Joyful: {
+    line: 'Notice this brightness while it is here.',
+    actionText: 'Write in Journal',
+    route: '/(tabs)/journal',
+    actionType: 'route'
+  },
+  Calm: {
+    line: 'A quiet stillness in your day.',
+    actionText: 'Gentle Read',
+    route: '/(tabs)/discover',
+    actionType: 'route'
+  },
+  Loved: {
+    line: 'Keep this warmth close to you.',
+    actionText: 'Capture in Journal',
+    route: '/(tabs)/journal',
+    actionType: 'route'
+  },
+  Grateful: {
+    line: 'Notice the quiet things supporting you.',
+    actionText: 'Add Reflection',
+    route: '/(tabs)/journal',
+    actionType: 'route'
+  },
+  Tired: {
+    line: 'Rest is part of the growth too.',
+    actionText: '1-Min Pause',
+    actionType: 'pause'
+  },
+  Anxious: {
+    line: 'Anxious is normal. Want to dump it out?',
+    actionText: 'Thought Dump',
+    route: '/notes/thought-dump',
+    actionType: 'route'
+  },
+  Heavy: {
+    line: 'When things feel heavy, breathe with us.',
+    actionText: 'The Pause',
+    actionType: 'pause'
+  },
+  Angry: {
+    line: 'Release the heat onto the page without judgment.',
+    actionText: 'Thought Dump',
+    route: '/notes/thought-dump',
+    actionType: 'route'
+  }
+};
 
 interface DayBloom {
   day: number;
@@ -80,6 +138,58 @@ function FigmaFlower({
         <Ellipse cx="20" cy="10" rx="5.2" ry="8" transform="rotate(288 20 20)" />
       </G>
       <Circle cx="20" cy="20" r="4" fill={Palette.flowerCenterDark} />
+    </Svg>
+  );
+}
+
+function HeroSunSvg({ size = 200 }: { size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 200 200">
+      <Defs>
+        <RadialGradient id="heroSunGrad" cx="38%" cy="32%" r="70%">
+          <Stop offset="0%" stopColor="#F8E5B7" />
+          <Stop offset="65%" stopColor="#E9BE78" />
+          <Stop offset="100%" stopColor="#D99552" />
+        </RadialGradient>
+        <RadialGradient id="heroSunGlow" cx="50%" cy="50%" r="50%">
+          <Stop offset="0%" stopColor="#E8B86D" stopOpacity={0.23} />
+          <Stop offset="100%" stopColor="#E8B86D" stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+
+      <Circle cx="100" cy="100" r="94" fill="url(#heroSunGlow)" />
+
+      <G stroke="#D99B5B" strokeWidth={3} strokeLinecap="round">
+        <Path d="M100 13V25" />
+        <Path d="M100 13V25" transform="rotate(30 100 100)" />
+        <Path d="M100 13V25" transform="rotate(60 100 100)" />
+        <Path d="M100 13V25" transform="rotate(90 100 100)" />
+        <Path d="M100 13V25" transform="rotate(120 100 100)" />
+        <Path d="M100 13V25" transform="rotate(150 100 100)" />
+        <Path d="M100 13V25" transform="rotate(180 100 100)" />
+        <Path d="M100 13V25" transform="rotate(210 100 100)" />
+        <Path d="M100 13V25" transform="rotate(240 100 100)" />
+        <Path d="M100 13V25" transform="rotate(270 100 100)" />
+        <Path d="M100 13V25" transform="rotate(300 100 100)" />
+        <Path d="M100 13V25" transform="rotate(330 100 100)" />
+      </G>
+
+      <Circle cx="100" cy="100" r="65" fill="url(#heroSunGrad)" />
+
+      <Path
+        d="M65 77Q83 52 111 55"
+        fill="none"
+        stroke="#FFF0D0"
+        strokeOpacity={0.48}
+        strokeWidth={3}
+        strokeLinecap="round"
+      />
+
+      <G fill="#A66C3F" opacity={0.3}>
+        <Circle cx="76" cy="116" r="2" />
+        <Circle cx="120" cy="75" r="2" />
+        <Circle cx="131" cy="119" r="2.5" />
+      </G>
     </Svg>
   );
 }
@@ -164,12 +274,11 @@ function MoodCircleSvg({
   );
 }
 
-function getGreetingText(): string {
+function getGreetingHeader(): string {
   const h = new Date().getHours();
-  if (h >= 5 && h < 12) return 'GOOD MORNING';
-  if (h >= 12 && h < 17) return 'GOOD AFTERNOON';
-  if (h >= 17 && h < 22) return 'GOOD EVENING';
-  return 'GOOD NIGHT';
+  if (h >= 5 && h < 12) return 'Good morning';
+  if (h >= 12 && h < 17) return 'Good afternoon';
+  return 'Quiet night';
 }
 
 function formatHeroDateTag(d: Date = new Date()): string {
@@ -178,28 +287,123 @@ function formatHeroDateTag(d: Date = new Date()): string {
   return `${days[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}`;
 }
 
+function isDayTime(d: Date = new Date()): boolean {
+  const h = d.getHours();
+  return h >= 6 && h < 18;
+}
+
+function formatHeroClock(d: Date = new Date()): string {
+  let hours = d.getHours();
+  const minutes = String(d.getMinutes()).padStart(2, '0');
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  hours = hours % 12;
+  const hourStr = String(hours ? hours : 12).padStart(2, '0');
+  return `${hourStr}:${minutes} ${ampm}`;
+}
+
+const HERO_REFLECTIONS: string[] = [
+  'Small steps\ncreate big changes.',
+  'One breath,\none step at a time.',
+  'Quiet the noise,\nfind your ground.',
+  'Begin softly,\nwithout rush.',
+  'Peace begins\nwith a pause.',
+  'Trust the quiet\nrhythm of growth.',
+  'In stillness,\nclarity appears.',
+  'Root deeply\nto reach high.',
+  'Give yourself\nroom to breathe.',
+  'Gently return\nto the present.',
+  'Notice the calm\nalready within.',
+  'Every morning\nis a clean slate.',
+  'Softly now,\none thing at a time.',
+  'Patience is\nprogress in disguise.'
+];
+
+function getDailyReflection(d: Date = new Date()): string {
+  const startOfYear = new Date(d.getFullYear(), 0, 1);
+  const diff = d.getTime() - startOfYear.getTime();
+  const dayOfYear = Math.floor(diff / (1000 * 60 * 60 * 24));
+  return HERO_REFLECTIONS[dayOfYear % HERO_REFLECTIONS.length];
+}
+
 function HeroCard() {
   const { sc, fs } = useScale();
+  const isFocused = useIsFocused();
   const plantWidth = sc(256);
   const plantHeight = plantWidth * (1024 / 1536);
-  const [liveTime, setLiveTime] = useState<string>('');
+
+  const { derived } = useGardenStore();
+  const daysGrown = useMemo(() => {
+    try {
+      const launch = new Date(getFirstLaunchDate());
+      const now = new Date();
+      const diff = Math.floor((now.getTime() - launch.getTime()) / (1000 * 60 * 60 * 24));
+      return Math.max(1, diff + 1);
+    } catch {
+      return Math.max(1, derived.daysGrown);
+    }
+  }, [derived.daysGrown]);
+
+  const initialIsDay = isDayTime();
+  const sunProgress = useSharedValue(initialIsDay ? 1 : 0);
+  const prevIsDayRef = useRef(initialIsDay);
+  const appStateRef = useRef(AppState.currentState);
+
+  const [liveClock, setLiveClock] = useState(() => formatHeroClock());
+  const [dailyReflection, setDailyReflection] = useState(() => getDailyReflection());
   const todayDateTag = useMemo(() => formatHeroDateTag(new Date()), []);
 
   useEffect(() => {
-    const updateTime = () => {
-      const now = new Date();
-      let hours = now.getHours();
-      const minutes = String(now.getMinutes()).padStart(2, '0');
-      const seconds = String(now.getSeconds()).padStart(2, '0');
-      const ampm = hours >= 12 ? 'PM' : 'AM';
-      hours = hours % 12;
-      const hourStr = String(hours ? hours : 12).padStart(2, '0');
-      setLiveTime(`${hourStr}:${minutes}:${seconds} ${ampm}`);
+    const handleAppState = (nextState: AppStateStatus) => {
+      if ((appStateRef.current ?? '').match(/inactive|background/) && nextState === 'active') {
+        const currentIsDay = isDayTime();
+        prevIsDayRef.current = currentIsDay;
+        sunProgress.value = currentIsDay ? 1 : 0;
+        setLiveClock(formatHeroClock());
+        setDailyReflection(getDailyReflection());
+      }
+      appStateRef.current = nextState;
     };
-    updateTime();
-    const timer: ReturnType<typeof setInterval> = setInterval(updateTime, 1000);
-    return () => clearInterval(timer);
-  }, []);
+
+    const sub = AppState.addEventListener('change', handleAppState);
+    return () => sub.remove();
+  }, [sunProgress]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const now = new Date();
+      setLiveClock(formatHeroClock(now));
+      setDailyReflection(getDailyReflection(now));
+
+      const currentIsDay = isDayTime(now);
+      if (currentIsDay !== prevIsDayRef.current) {
+        prevIsDayRef.current = currentIsDay;
+        if (isFocused && appStateRef.current === 'active') {
+          sunProgress.value = withTiming(currentIsDay ? 1 : 0, {
+            duration: 700,
+            reduceMotion: ReduceMotion.System
+          });
+        } else {
+          sunProgress.value = currentIsDay ? 1 : 0;
+        }
+      }
+    }, 60000);
+
+    return () => clearInterval(interval);
+  }, [isFocused, sunProgress]);
+
+  const sunAnimatedStyle = useAnimatedStyle(() => {
+    return {
+      opacity: sunProgress.value,
+      transform: [{ scale: 0.95 + 0.05 * sunProgress.value }]
+    };
+  });
+
+  const moonAnimatedStyle = useAnimatedStyle(() => {
+    return {
+      opacity: 1 - sunProgress.value,
+      transform: [{ scale: 1 - 0.05 * sunProgress.value }]
+    };
+  });
 
   return (
     <View style={[styles.heroCard, { height: sc(156), borderRadius: sc(20), marginBottom: sc(18) }]}>
@@ -208,8 +412,11 @@ function HeroCard() {
           flex: 1,
           paddingLeft: sc(18),
           paddingTop: sc(15),
+          paddingBottom: sc(14),
           zIndex: 2,
-          maxWidth: '56%',
+          maxWidth: '60%',
+          justifyContent: 'space-between',
+
         }}
       >
         <View>
@@ -218,7 +425,6 @@ function HeroCard() {
               styles.heroDateTag,
               { fontSize: fs(11), letterSpacing: sc(1.0), marginBottom: sc(6) },
             ]}
-            allowFontScaling={false}
           >
             {todayDateTag}
           </Text>
@@ -227,23 +433,33 @@ function HeroCard() {
               styles.heroQuoteSerif,
               { fontSize: fs(21), lineHeight: fs(26), letterSpacing: -0.2 },
             ]}
-            allowFontScaling={false}
           >
-            Small steps{'\n'}create big changes.
+            {dailyReflection}
           </Text>
         </View>
 
-        {liveTime ? (
-          <View style={[styles.heroClockWrapper, { marginTop: sc(20) }]}>
+        {liveClock ? (
+          <View style={[styles.heroClockWrapper, { marginTop: sc(12) }]}>
             <Text
               style={[
                 styles.heroClockText,
                 { fontSize: fs(18), letterSpacing: sc(0.5) },
               ]}
-              allowFontScaling={false}
             >
-              {liveTime}
+              {liveClock}
             </Text>
+            <View style={[styles.heroGrowingRow, { marginTop: sc(6) }]}>
+              <Sprout size={sc(11)} color="#A89E96" strokeWidth={1.8} style={{ marginRight: sc(5) }} />
+              <Text
+                style={[
+                  styles.heroGrowingText,
+                  { fontSize: fs(9), letterSpacing: sc(0.8) },
+                ]}
+                numberOfLines={1}
+              >
+                DAY {daysGrown} OF BECOMING BETTER
+              </Text>
+            </View>
           </View>
         ) : null}
       </View>
@@ -255,19 +471,37 @@ function HeroCard() {
           right: sc(2),
           top: 0,
           bottom: 0,
-          width: sc(195),
+          width: sc(205),
           alignItems: 'center',
           justifyContent: 'flex-end',
           overflow: 'hidden',
           zIndex: 1,
         }}
       >
-        <View style={{ position: 'absolute', top: sc(-18), transform: [{ translateX: sc(22) }] }}>
-          <HeroMoonSvg size={sc(205)} />
+        <View
+          style={{
+            position: 'absolute',
+            top: sc(-18),
+            transform: [{ translateX: sc(28) }]
+          }}
+        >
+          <Animated.View style={sunAnimatedStyle}>
+            <HeroSunSvg size={sc(205)} />
+          </Animated.View>
+
+          <Animated.View
+            style={[
+              { position: 'absolute', top: 0, left: 0 },
+              moonAnimatedStyle
+            ]}
+          >
+            <HeroMoonSvg size={sc(205)} />
+          </Animated.View>
         </View>
+
         <Image
           source={require('@/assets/illustration/flower.webp')}
-          resizeMode="cover"
+          contentFit="cover"
           style={{
             width: plantWidth,
             height: plantHeight,
@@ -279,6 +513,50 @@ function HeroCard() {
   );
 }
 
+function buildDayBloom(
+  d: Date,
+  allTasks: TaskItem[],
+  allHabits: HabitItem[],
+  allMoods: Record<string, MoodType>
+): DayBloom {
+  const dateKey = formatDateKey(d);
+  const now = new Date();
+  const isToday = d.toDateString() === now.toDateString();
+  const mood = allMoods[dateKey] || undefined;
+  const weekdays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+  const tasksOnDay = allTasks.filter((t) => {
+    if (t.completedAt && formatDateKey(new Date(t.completedAt)) === dateKey) {
+      return true;
+    }
+    if (t.dueDate === dateKey || (isToday && t.dueDate === 'Today')) {
+      return true;
+    }
+    return false;
+  });
+
+  const completedTasksOnDay = tasksOnDay.filter((t) => t.completed).length;
+  const completedHabitsOnDay = allHabits.filter((h) => h.completedDates && h.completedDates.includes(dateKey)).length;
+  const completedCount = completedTasksOnDay + completedHabitsOnDay;
+  const totalCount = tasksOnDay.length + (isToday ? allHabits.filter((h) => !h.paused).length : completedHabitsOnDay);
+
+  const hasItems = totalCount > 0;
+  const firstCompletedTask = tasksOnDay.find((t) => t.completed);
+  const firstHabit = allHabits.find((h) => h.completedDates && h.completedDates.includes(dateKey));
+
+  return {
+    day: d.getDate(),
+    weekday: weekdays[d.getDay()],
+    dayName: dayNames[d.getDay()],
+    mood,
+    tasksCompleted: completedCount,
+    tasksTotal: totalCount,
+    hasTasks: hasItems,
+    taskText: firstCompletedTask ? firstCompletedTask.title : (firstHabit ? firstHabit.name : undefined)
+  };
+}
+
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -286,74 +564,72 @@ export default function HomeScreen() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme];
 
-  const { todayMood, setDailyMood, getMoodForDate, allMoods } = useMoodStore();
-  const [selectedMood, setSelectedMood] = useState<MoodType | null>(() => todayMood);
+  const { todayMood, setDailyMood, allMoods } = useMoodStore();
   const [selectedDay, setSelectedDay] = useState<number>(() => new Date().getDate());
   const [calendarVisible, setCalendarVisible] = useState(false);
+  const [calendarViewDate, setCalendarViewDate] = useState(() => new Date());
   const [showPauseModal, setShowPauseModal] = useState(false);
   const [modalSelectedRecord, setModalSelectedRecord] = useState<DayBloom | null>(null);
 
-  useEffect(() => {
-    setSelectedMood(todayMood);
-  }, [todayMood]);
+  const {
+    tasks: allTasks,
+    habits: allHabits,
+    toggleTask,
+    toggleHabit,
+    recordUrgeResisted
+  } = useTasksStore();
 
-  const { tasks: allTasks, toggleTask, recordUrgeResisted } = useTasksStore();
-  const tasks = useMemo(() => {
+  const { displayItems, totalFocusCount, completedFocusCount } = useMemo(() => {
     const todayStr = formatDateKey(new Date());
-    const todayList = allTasks.filter(
-      (t) => t.dueDate === 'Today' || t.dueDate <= todayStr
-    );
-    return (todayList.length > 0 ? todayList : allTasks.filter((t) => !t.completed)).slice(0, 4);
-  }, [allTasks]);
 
-  const completedCount = tasks.filter((t) => t.completed).length;
+    const habitItems: FocusItem[] = allHabits
+      .filter((h) => !h.paused)
+      .map((h) => ({
+        id: h.id,
+        kind: 'habit',
+        title: h.name,
+        completed: h.completedToday,
+        streak: h.streak,
+        icon: h.icon
+      }));
+
+    const taskItems: FocusItem[] = allTasks
+      .filter((t) => t.dueDate === 'Today' || t.dueDate === todayStr || (t.completedAt && formatDateKey(new Date(t.completedAt)) === todayStr))
+      .map((t) => ({
+        id: t.id,
+        kind: 'task',
+        title: t.title,
+        completed: t.completed
+      }));
+
+    const combined = [...habitItems, ...taskItems];
+    combined.sort((a, b) => (a.completed === b.completed ? 0 : a.completed ? 1 : -1));
+
+    const completedCount = combined.filter((item) => item.completed).length;
+
+    return {
+      displayItems: combined.slice(0, 4),
+      totalFocusCount: combined.length,
+      completedFocusCount: completedCount
+    };
+  }, [allHabits, allTasks]);
 
   const weekBlooms = useMemo(() => {
     const now = new Date();
-    const weekdays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-
     const list: DayBloom[] = [];
     for (let offset = 6; offset >= 0; offset--) {
       const d = new Date(now);
       d.setDate(now.getDate() - offset);
-      const dateKey = formatDateKey(d);
-      const dayNum = d.getDate();
-      const mood = allMoods[dateKey] || undefined;
-      const isToday = offset === 0;
-
-      const tasksOnDay = allTasks.filter((t) => {
-        if (t.completedAt && formatDateKey(new Date(t.completedAt)) === dateKey) {
-          return true;
-        }
-        if (t.dueDate === dateKey || (isToday && t.dueDate === 'Today')) {
-          return true;
-        }
-        return false;
-      });
-
-      const completedOnDay = tasksOnDay.filter((t) => t.completed);
-
-      list.push({
-        day: dayNum,
-        weekday: weekdays[d.getDay()],
-        dayName: dayNames[d.getDay()],
-        mood,
-        tasksCompleted: completedOnDay.length,
-        tasksTotal: tasksOnDay.length,
-        hasTasks: tasksOnDay.length > 0,
-        taskText: completedOnDay.length > 0 ? completedOnDay[0].title : (tasksOnDay.length > 0 ? tasksOnDay[0].title : undefined)
-      });
+      list.push(buildDayBloom(d, allTasks, allHabits, allMoods));
     }
     return list;
-  }, [allTasks, allMoods]);
+  }, [allTasks, allHabits, allMoods]);
 
   const currentSelectedRecord = weekBlooms.find((w) => w.day === selectedDay) ?? weekBlooms[weekBlooms.length - 1];
 
   const monthCells = useMemo(() => {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = now.getMonth();
+    const year = calendarViewDate.getFullYear();
+    const month = calendarViewDate.getMonth();
     const firstDay = new Date(year, month, 1);
     const startDayOfWeek = firstDay.getDay();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -365,42 +641,27 @@ export default function HomeScreen() {
 
     for (let d = 1; d <= daysInMonth; d++) {
       const cur = new Date(year, month, d);
-      const dateKey = formatDateKey(cur);
-      const mood = allMoods[dateKey] || undefined;
-      const isToday = cur.toDateString() === now.toDateString();
-
-      const tasksOnDay = allTasks.filter((t) => {
-        if (t.completedAt && formatDateKey(new Date(t.completedAt)) === dateKey) {
-          return true;
-        }
-        if (t.dueDate === dateKey || (isToday && t.dueDate === 'Today')) {
-          return true;
-        }
-        return false;
-      });
-
-      const completedOnDay = tasksOnDay.filter((t) => t.completed);
-
-      cells.push({
-        day: d,
-        weekday: ['S', 'M', 'T', 'W', 'T', 'F', 'S'][cur.getDay()],
-        dayName: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][cur.getDay()],
-        mood,
-        tasksCompleted: completedOnDay.length,
-        tasksTotal: tasksOnDay.length,
-        hasTasks: tasksOnDay.length > 0,
-        taskText: completedOnDay.length > 0 ? completedOnDay[0].title : (tasksOnDay.length > 0 ? tasksOnDay[0].title : undefined)
-      });
+      cells.push(buildDayBloom(cur, allTasks, allHabits, allMoods));
     }
 
     return cells;
-  }, [allTasks, allMoods]);
+  }, [calendarViewDate, allTasks, allHabits, allMoods]);
 
   const monthNames = [
     'January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December'
   ];
-  const currentMonthTitle = `${monthNames[new Date().getMonth()]} ${new Date().getFullYear()}`;
+  const calendarMonthTitle = `${monthNames[calendarViewDate.getMonth()]} ${calendarViewDate.getFullYear()}`;
+
+  const handlePrevMonth = () => {
+    setCalendarViewDate((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
+    setModalSelectedRecord(null);
+  };
+
+  const handleNextMonth = () => {
+    setCalendarViewDate((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));
+    setModalSelectedRecord(null);
+  };
 
   return (
     <ScrollView
@@ -409,84 +670,119 @@ export default function HomeScreen() {
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.headerRow}>
-        <View style={styles.greetingColumn}>
-          <Text style={[styles.greetingSmallText, { fontSize: fs(11.5) }]} allowFontScaling={false}>
-            {getGreetingText()}
-          </Text>
-          <Text style={[styles.greetingLargeText, { fontSize: fs(22) }]} allowFontScaling={false}>
-            You're doing great
-          </Text>
-        </View>
+        <Text style={[styles.greetingLargeText, { fontSize: fs(24) }]}>
+          {getGreetingHeader()}
+        </Text>
 
         <Pressable
           style={[styles.avatarButton, { width: sc(40), height: sc(40), borderRadius: sc(20) }]}
-          onPress={() => router.push('/settings' as any)}
+          onPress={() => router.push('/settings')}
           accessibilityLabel="Open settings"
         >
-          <User size={sc(18)} color="#FAF5EE" strokeWidth={1.8} />
+          <Settings size={sc(18)} color="#FAF5EE" strokeWidth={1.8} />
         </Pressable>
       </View>
 
       <HeroCard />
 
       <View style={styles.sectionHeaderRow}>
-        <Text style={[styles.sectionTitle, { fontSize: fs(19) }]}>Today's Overview</Text>
+        <Text style={[styles.sectionTitle, { fontSize: fs(19) }]}>
+          Daily Focus
+        </Text>
         <Pressable
-          onPress={() => router.push('/tasks' as any)}
+          onPress={() => router.push('/tasks')}
           style={styles.taskCounterPill}
-          accessibilityLabel="View all tasks"
+          accessibilityLabel="View all daily items"
         >
           <Text style={styles.taskCounterPillText}>
-            {completedCount} / {tasks.length}
+            {completedFocusCount} / {totalFocusCount}
           </Text>
           <ChevronRight size={13} color={Palette.warmApricot} style={{ marginLeft: 3 }} />
         </Pressable>
       </View>
 
       <View style={[styles.cardSurface, { borderRadius: sc(20), paddingHorizontal: sc(16), paddingVertical: sc(12), marginBottom: sc(18) }]}>
-        {tasks.length === 0 ? (
+        {displayItems.length === 0 ? (
           <Pressable
             style={{ alignItems: 'center', paddingVertical: sc(10) }}
-            onPress={() => router.push('/tasks' as any)}
+            onPress={() => router.push('/tasks')}
           >
-            <Text style={{ ...font('sans', '400'), color: Palette.obsidianTextMuted, fontSize: fs(13.5) }}>
-              No tasks scheduled for today. Tap to plan your day.
+            <Text style={{ ...font('sans', '400'), color: Palette.obsidianTextMuted, fontSize: fs(13.5), textAlign: 'center' }}>
+              No habits or tasks scheduled for today. Tap to set your intentions.
             </Text>
           </Pressable>
         ) : (
-          tasks.map((task, index) => (
-            <React.Fragment key={task.id}>
-              {index > 0 && <View style={styles.taskDivider} />}
-              <Pressable
-                style={[styles.taskItemRow, { paddingVertical: sc(9) }]}
-                onPress={() => toggleTask(task.id)}
-              >
-                <View
-                  style={[
-                    styles.taskCircleButton,
-                    {
-                      width: sc(22),
-                      height: sc(22),
-                      borderRadius: sc(11),
-                      marginRight: sc(14),
-                      borderColor: Palette.warmApricot,
-                      backgroundColor: task.completed ? Palette.warmApricot : 'transparent'
+          <>
+            {displayItems.map((item, index) => (
+              <React.Fragment key={`${item.kind}_${item.id}`}>
+                {index > 0 && <View style={styles.taskDivider} />}
+                <Pressable
+                  style={[styles.taskItemRow, { paddingVertical: sc(9) }]}
+                  onPress={() => {
+                    if (item.kind === 'habit') {
+                      toggleHabit(item.id);
+                    } else {
+                      toggleTask(item.id);
                     }
-                  ]}
+                  }}
                 >
-                  {task.completed && <Check size={sc(13)} color="#0C0A09" strokeWidth={3} />}
-                </View>
+                  <View
+                    style={[
+                      styles.taskCircleButton,
+                      {
+                        width: sc(22),
+                        height: sc(22),
+                        borderRadius: sc(11),
+                        marginRight: sc(14),
+                        borderColor: Palette.warmApricot,
+                        backgroundColor: item.completed ? Palette.warmApricot : 'transparent'
+                      }
+                    ]}
+                  >
+                    {item.completed && <Check size={sc(13)} color="#0C0A09" strokeWidth={3} />}
+                  </View>
 
-                <Text style={[styles.taskLabelText, { fontSize: fs(14.5) }, task.completed && styles.taskLabelDone]}>
-                  {task.title}
+                  <Text
+                    style={[styles.taskLabelText, { fontSize: fs(14.5), flex: 1 }, item.completed && styles.taskLabelDone]}
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                  >
+                    {item.title}
+                  </Text>
+
+                  {item.kind === 'habit' ? (
+                    item.streak && item.streak > 0 ? (
+                      <View style={styles.focusStreakBadge}>
+                        <Flame size={sc(11)} color={Palette.warmApricot} />
+                        <Text style={[styles.focusStreakText, { fontSize: fs(10.5) }]}>
+                          {item.streak}d
+                        </Text>
+                      </View>
+                    ) : (
+                      <View style={styles.focusKindBadge}>
+                        <Text style={[styles.focusKindText, { fontSize: fs(9.5) }]}>HABIT</Text>
+                      </View>
+                    )
+                  ) : (
+                    <View style={styles.focusKindBadgeTask}>
+                      <Text style={[styles.focusKindTextTask, { fontSize: fs(9.5) }]}>TASK</Text>
+                    </View>
+                  )}
+                </Pressable>
+              </React.Fragment>
+            ))}
+            {totalFocusCount > 4 && (
+              <Pressable
+                style={styles.viewMoreTasksRow}
+                onPress={() => router.push('/tasks')}
+              >
+                <Text style={styles.viewMoreTasksText}>
+                  View all {totalFocusCount} items
                 </Text>
-
-                {!task.completed && (
-                  <ChevronRight size={sc(17)} color={Palette.obsidianTextMuted} style={{ marginLeft: 'auto' }} />
-                )}
+                <ChevronRight size={14} color={Palette.warmApricot} />
               </Pressable>
-            </React.Fragment>
-          ))
+            )}
+          </>
         )}
       </View>
 
@@ -500,15 +796,12 @@ export default function HomeScreen() {
           <View key={rowIdx} style={styles.moodRow}>
             {row.map((mood) => {
               const cfg = moodConfig[mood];
-              const isSelected = selectedMood === mood;
+              const isSelected = todayMood === mood;
               return (
                 <Pressable
                   key={mood}
                   style={styles.moodItemContainer}
-                  onPress={() => {
-                    setSelectedMood(mood);
-                    setDailyMood(mood);
-                  }}
+                  onPress={() => setDailyMood(mood)}
                   accessibilityLabel={cfg.name}
                 >
                   <View style={[styles.moodSvgWrapper, { width: sc(40), height: sc(40) }]}>
@@ -532,6 +825,49 @@ export default function HomeScreen() {
             })}
           </View>
         ))}
+
+        {todayMood && moodGuidance[todayMood] ? (
+          <View style={styles.moodGuidanceBox}>
+            <View style={styles.moodGuidanceContent}>
+              <Text style={styles.moodGuidanceLine}>
+                {moodGuidance[todayMood].line}
+              </Text>
+              <Pressable
+                style={styles.moodGuidanceButton}
+                onPress={() => {
+                  const item = moodGuidance[todayMood];
+                  if (item.actionType === 'pause') {
+                    setShowPauseModal(true);
+                  } else if (item.route) {
+                    router.push(item.route as any);
+                  }
+                }}
+              >
+                <Text style={styles.moodGuidanceButtonText}>
+                  {moodGuidance[todayMood].actionText}
+                </Text>
+                <ChevronRight size={13} color="#0C0A09" />
+              </Pressable>
+            </View>
+          </View>
+        ) : (
+          <View style={styles.quickReadLinkRow}>
+            <Pressable
+              style={styles.quickNavPill}
+              onPress={() => router.push('/journal')}
+            >
+              <Feather size={12} color="#C8B89E" />
+              <Text style={styles.quickNavPillText}>Continue writing</Text>
+            </Pressable>
+            <Pressable
+              style={styles.quickNavPill}
+              onPress={() => router.push('/discover')}
+            >
+              <BookOpen size={12} color="#C8B89E" />
+              <Text style={styles.quickNavPillText}>Today's gentle read</Text>
+            </Pressable>
+          </View>
+        )}
       </View>
 
       <View style={styles.sectionHeaderRow}>
@@ -651,9 +987,9 @@ export default function HomeScreen() {
           <Text style={[styles.selectedDayTaskText, { fontSize: fs(13.5) }]}>
             {currentSelectedRecord.hasTasks
               ? (currentSelectedRecord.tasksCompleted ?? 0) > 0
-                ? `${currentSelectedRecord.tasksCompleted} of ${currentSelectedRecord.tasksTotal} task${(currentSelectedRecord.tasksTotal ?? 0) === 1 ? '' : 's'} completed`
-                : `${currentSelectedRecord.tasksTotal} task${(currentSelectedRecord.tasksTotal ?? 0) === 1 ? '' : 's'} scheduled for this day`
-              : 'No tasks scheduled for this day'}
+                ? `${currentSelectedRecord.tasksCompleted} of ${currentSelectedRecord.tasksTotal} completed`
+                : `${currentSelectedRecord.tasksTotal} item${(currentSelectedRecord.tasksTotal ?? 0) === 1 ? '' : 's'} scheduled for this day`
+              : 'No habits or tasks for this day'}
           </Text>
         </View>
       </View>
@@ -686,7 +1022,7 @@ export default function HomeScreen() {
           <View style={styles.sanctuaryCardBottomBlock}>
             <Text style={[styles.sanctuaryCardTitle, { fontSize: fs(15) }]}>The Pause</Text>
             <Text style={[styles.sanctuaryCardDesc, { fontSize: fs(11.5), lineHeight: fs(16) }]}>
-              1-min calm breath when urges arise
+              1-min calm breath when things feel loud
             </Text>
           </View>
         </Pressable>
@@ -741,13 +1077,31 @@ export default function HomeScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
-              <View>
-                <Text style={styles.modalMonthTitle}>
-                  {currentMonthTitle}
-                </Text>
-                <Text style={styles.modalMonthDesc}>
-                  Every flower reflects your authentic emotional path
-                </Text>
+              <View style={styles.modalMonthNavRow}>
+                <View>
+                  <Text style={styles.modalMonthTitle}>
+                    {calendarMonthTitle}
+                  </Text>
+                  <Text style={styles.modalMonthDesc}>
+                    Every flower reflects your authentic emotional path
+                  </Text>
+                </View>
+                <View style={styles.monthNavButtons}>
+                  <Pressable
+                    onPress={handlePrevMonth}
+                    style={styles.monthNavButton}
+                    accessibilityLabel="Previous month"
+                  >
+                    <ChevronLeft size={18} color="#FAF5EE" />
+                  </Pressable>
+                  <Pressable
+                    onPress={handleNextMonth}
+                    style={styles.monthNavButton}
+                    accessibilityLabel="Next month"
+                  >
+                    <ChevronRight size={18} color="#FAF5EE" />
+                  </Pressable>
+                </View>
               </View>
               <Pressable
                 onPress={() => {
@@ -812,7 +1166,7 @@ export default function HomeScreen() {
                     />
                     <View style={{ marginLeft: 10 }}>
                       <Text style={styles.summaryDateHeading}>
-                        {currentMonthTitle.split(' ')[0]} {modalSelectedRecord.day}, {currentMonthTitle.split(' ')[1]}
+                        {calendarMonthTitle.split(' ')[0]} {modalSelectedRecord.day}, {calendarMonthTitle.split(' ')[1]}
                       </Text>
                       <Text style={styles.summaryEmotionName}>
                         {modalSelectedRecord.mood
@@ -830,7 +1184,7 @@ export default function HomeScreen() {
                   <View style={styles.metaPill}>
                     <CheckCircle2 size={13} color={Palette.warmApricot} />
                     <Text style={styles.metaPillText}>
-                      {modalSelectedRecord.tasksCompleted ?? 0} tasks completed
+                      {modalSelectedRecord.tasksCompleted ?? 0} completed
                     </Text>
                   </View>
                 </View>
@@ -903,6 +1257,14 @@ const styles = StyleSheet.create({
   heroClockText: {
     ...font('mono', '400'),
     color: '#EAE2D7',
+  },
+  heroGrowingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  heroGrowingText: {
+    ...font('mono', '400'),
+    color: '#A89E96',
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -1334,5 +1696,142 @@ const styles = StyleSheet.create({
     ...font('sans', '400'),
     fontSize: 11.5,
     color: Palette.obsidianText,
+  },
+  viewMoreTasksRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingTop: 10,
+    marginTop: 4,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.05)',
+  },
+  viewMoreTasksText: {
+    ...font('sans', '500'),
+    fontSize: 12.5,
+    color: Palette.warmApricot,
+  },
+  moodGuidanceBox: {
+    marginTop: 10,
+    marginHorizontal: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: Radius.md,
+    backgroundColor: 'rgba(212, 163, 115, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.18)',
+  },
+  moodGuidanceContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  moodGuidanceLine: {
+    ...font('sans', '400'),
+    fontSize: 12,
+    color: '#FAF5EE',
+    flex: 1,
+  },
+  moodGuidanceButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.full,
+    backgroundColor: Palette.warmApricot,
+  },
+  moodGuidanceButtonText: {
+    ...font('sans', '600'),
+    fontSize: 11,
+    color: '#0C0A09',
+  },
+  quickReadLinkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.05)',
+  },
+  quickNavPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.full,
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  quickNavPillText: {
+    ...font('sans', '500'),
+    fontSize: 11.5,
+    color: '#C8B89E',
+  },
+  modalMonthNavRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingRight: 12,
+  },
+  monthNavButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  monthNavButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Palette.obsidianSurfaceElevated,
+    borderWidth: 1,
+    borderColor: Palette.obsidianBorder,
+  },
+  focusStreakBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: Radius.sm,
+    backgroundColor: 'rgba(212, 163, 115, 0.12)',
+    marginLeft: 'auto',
+  },
+  focusStreakText: {
+    ...font('mono', '600'),
+    color: Palette.warmApricot,
+  },
+  focusKindBadge: {
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: Radius.sm,
+    backgroundColor: 'rgba(143, 162, 135, 0.12)',
+    marginLeft: 'auto',
+  },
+  focusKindText: {
+    ...font('mono', '600'),
+    color: Palette.flowerSage,
+    letterSpacing: 0.5,
+  },
+  focusKindBadgeTask: {
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: Radius.sm,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    marginLeft: 'auto',
+  },
+  focusKindTextTask: {
+    ...font('mono', '600'),
+    color: Palette.obsidianTextMuted,
+    letterSpacing: 0.5,
   },
 });

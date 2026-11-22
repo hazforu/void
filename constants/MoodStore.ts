@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { storage } from '@/services/storage/storageAdapter';
+import { Palette } from './Colors';
 
 export type MoodType =
   | 'Joyful'
@@ -10,6 +11,22 @@ export type MoodType =
   | 'Anxious'
   | 'Heavy'
   | 'Angry';
+
+export interface MoodConfigItem {
+  name: MoodType;
+  color: string;
+}
+
+export const moodConfig: Record<MoodType, MoodConfigItem> = {
+  Joyful: { name: 'Joyful', color: Palette.moodJoyful },
+  Calm: { name: 'Calm', color: Palette.moodCalm },
+  Loved: { name: 'Loved', color: Palette.moodLoved },
+  Grateful: { name: 'Grateful', color: Palette.moodGrateful },
+  Tired: { name: 'Tired', color: Palette.moodTired },
+  Anxious: { name: 'Anxious', color: Palette.moodAnxious },
+  Heavy: { name: 'Heavy', color: Palette.moodHeavy },
+  Angry: { name: 'Angry', color: Palette.moodAngry },
+};
 
 export interface MoodRecord {
   dateKey: string;

@@ -1,15 +1,18 @@
 import { useState, useEffect } from 'react';
+import { AppState } from 'react-native';
 import { Palette } from './Colors';
 import { FormatRange } from '@/components/richText';
 import { storage } from '@/services/storage/storageAdapter';
+import { MoodType } from './MoodStore';
 
 export interface JournalEntry {
   id: string;
   title: string;
   preview: string;
-  time: string;
-  dateTag: string;
-  createdAt?: string;
+  time?: string;
+  dateTag?: string;
+  createdAt: string;
+  mood?: MoodType;
   moodColor?: string;
   photos?: (number | string)[];
   fontFamily?: 'serif' | 'sans' | 'mono';
@@ -24,9 +27,10 @@ export interface DreamEntry {
   id: string;
   title: string;
   preview: string;
-  dateTag: string;
-  createdAt?: string;
+  dateTag?: string;
+  createdAt: string;
   theme: 'lucid' | 'happy' | 'nightmare' | 'recurring' | 'memories' | 'surreal';
+  mood?: MoodType;
   moodColor?: string;
   photos?: (number | string)[];
   fontFamily?: 'serif' | 'sans' | 'mono';
@@ -67,21 +71,37 @@ function notifyJournal() {
 
 let journalPersistTimeout: any = null;
 
+export function flushJournalPersistence() {
+  if (journalPersistTimeout) {
+    clearTimeout(journalPersistTimeout);
+    journalPersistTimeout = null;
+  }
+  try {
+    storage.setItem(STORAGE_KEY_JOURNAL, JSON.stringify(globalJournalEntries));
+    storage.setItem(STORAGE_KEY_DREAMS, JSON.stringify(globalDreamEntries));
+  } catch (err) {
+    if (__DEV__) {
+      console.warn('Failed to persist journal/dream entries:', err);
+    }
+  }
+}
+
 function persistJournal() {
   if (journalPersistTimeout) {
     clearTimeout(journalPersistTimeout);
   }
   journalPersistTimeout = setTimeout(() => {
-    try {
-      storage.setItem(STORAGE_KEY_JOURNAL, JSON.stringify(globalJournalEntries));
-      storage.setItem(STORAGE_KEY_DREAMS, JSON.stringify(globalDreamEntries));
-    } catch (err) {
-      if (__DEV__) {
-        console.warn('Failed to persist journal/dream entries:', err);
-      }
-    }
+    flushJournalPersistence();
   }, 300);
 }
+
+try {
+  AppState.addEventListener('change', (nextState) => {
+    if (nextState.match(/inactive|background/)) {
+      flushJournalPersistence();
+    }
+  });
+} catch {}
 
 function loadPersistedJournal() {
   try {
@@ -134,6 +154,68 @@ export function setGlobalJournalEntries(updater: (prev: JournalEntry[]) => Journ
 export function setGlobalDreamEntries(updater: (prev: DreamEntry[]) => DreamEntry[]) {
   globalDreamEntries = updater(globalDreamEntries);
   notifyJournal();
+}
+
+export function formatEntryTime(isoString?: string): string {
+  if (!isoString) return '';
+  const d = new Date(isoString);
+  if (isNaN(d.getTime())) return '';
+  const now = new Date();
+  const diffMs = now.getTime() - d.getTime();
+  if (diffMs >= 0 && diffMs < 120000) {
+    return 'Just now';
+  }
+  let hours = d.getHours();
+  const minutes = String(d.getMinutes()).padStart(2, '0');
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  hours = hours % 12;
+  const hourStr = String(hours ? hours : 12);
+  return `${hourStr}:${minutes} ${ampm}`;
+}
+
+export function formatEntryDateGroup(isoString?: string): string {
+  if (!isoString) return 'OLDER';
+  const d = new Date(isoString);
+  if (isNaN(d.getTime())) return 'OLDER';
+  const now = new Date();
+  const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+  const isToday = d.toDateString() === now.toDateString();
+  if (isToday) {
+    return `TODAY, ${months[d.getMonth()]} ${d.getDate()}`;
+  }
+
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (d.toDateString() === yesterday.toDateString()) {
+    return `YESTERDAY, ${months[d.getMonth()]} ${d.getDate()}`;
+  }
+
+  const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  const isSameYear = d.getFullYear() === now.getFullYear();
+  if (isSameYear) {
+    return `${days[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}`;
+  }
+  return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+}
+
+export function groupEntriesByDate<T extends { createdAt?: string }>(
+  entries: T[]
+): { dateTitle: string; items: T[] }[] {
+  const groups: { [key: string]: { dateTitle: string; items: T[] } } = {};
+  const order: string[] = [];
+
+  for (const entry of entries) {
+    const key = entry.createdAt ? entry.createdAt.slice(0, 10) : 'unknown';
+    if (!groups[key]) {
+      const title = formatEntryDateGroup(entry.createdAt);
+      groups[key] = { dateTitle: title, items: [] };
+      order.push(key);
+    }
+    groups[key].items.push(entry);
+  }
+
+  return order.map((key) => groups[key]);
 }
 
 export function useJournalStore() {
