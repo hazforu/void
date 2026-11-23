@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { AppState } from 'react-native';
 import { Palette } from './Colors';
 import { FormatRange } from '@/components/richText';
 import { storage } from '@/services/storage/storageAdapter';
@@ -78,22 +79,38 @@ const listeners = new Set<() => void>();
 
 let persistTimeout: any = null;
 
+function flushFoldersPersistence() {
+  if (persistTimeout) {
+    clearTimeout(persistTimeout);
+    persistTimeout = null;
+  }
+  try {
+    storage.setItem(STORAGE_KEY_FOLDERS, JSON.stringify(currentFolders));
+    storage.setItem(STORAGE_KEY_NOTES, JSON.stringify(currentNotes));
+    storage.setItem(STORAGE_KEY_DUMPS, JSON.stringify(currentDumps));
+  } catch (err) {
+    if (__DEV__) {
+      console.warn('Failed to persist notes and folders:', err);
+    }
+  }
+}
+
 function persistAll() {
   if (persistTimeout) {
     clearTimeout(persistTimeout);
   }
   persistTimeout = setTimeout(() => {
-    try {
-      storage.setItem(STORAGE_KEY_FOLDERS, JSON.stringify(currentFolders));
-      storage.setItem(STORAGE_KEY_NOTES, JSON.stringify(currentNotes));
-      storage.setItem(STORAGE_KEY_DUMPS, JSON.stringify(currentDumps));
-    } catch (err) {
-      if (__DEV__) {
-        console.warn('Failed to persist notes and folders:', err);
-      }
-    }
+    flushFoldersPersistence();
   }, 300);
 }
+
+try {
+  AppState.addEventListener('change', (nextState) => {
+    if (nextState.match(/inactive|background/)) {
+      flushFoldersPersistence();
+    }
+  });
+} catch {}
 
 function loadPersistedData() {
   try {

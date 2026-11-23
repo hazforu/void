@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { AppState } from 'react-native';
 import { storage } from '@/services/storage/storageAdapter';
 import { Palette } from './Colors';
 
@@ -54,20 +55,36 @@ loadMoodsFromStorage();
 
 let moodPersistTimeout: any = null;
 
+function flushMoodPersistence() {
+  if (moodPersistTimeout) {
+    clearTimeout(moodPersistTimeout);
+    moodPersistTimeout = null;
+  }
+  try {
+    storage.setItem(STORAGE_KEY_MOODS, JSON.stringify(memoryMoods));
+  } catch (err) {
+    if (__DEV__) {
+      console.warn('Failed to persist daily moods:', err);
+    }
+  }
+}
+
 function persistMoods() {
   if (moodPersistTimeout) {
     clearTimeout(moodPersistTimeout);
   }
   moodPersistTimeout = setTimeout(() => {
-    try {
-      storage.setItem(STORAGE_KEY_MOODS, JSON.stringify(memoryMoods));
-    } catch (err) {
-      if (__DEV__) {
-        console.warn('Failed to persist daily moods:', err);
-      }
-    }
+    flushMoodPersistence();
   }, 300);
 }
+
+try {
+  AppState.addEventListener('change', (nextState) => {
+    if (nextState.match(/inactive|background/)) {
+      flushMoodPersistence();
+    }
+  });
+} catch {}
 
 const listeners = new Set<() => void>();
 

@@ -1,5 +1,5 @@
 import { getTasksState, formatLocalDate, MONTH_NAMES } from '@/constants/TasksStore';
-import { getJournalEntries, getFirstLaunchDate } from '@/constants/JournalStore';
+import { syncActivityLog, getActivityLog, ActivityLogEntry } from './activityLog';
 
 export interface DayActivity {
   dayNumber: number;
@@ -11,6 +11,7 @@ export interface DayActivity {
   urgesResisted: number;
   dayTitle: string;
   reflectionQuote: string;
+  itemLabels?: string[];
 }
 
 export interface ActivitySummary {
@@ -54,9 +55,9 @@ function resolveDayTitle(activity: {
 }
 
 export function extractActivitySummary(): ActivitySummary {
+  syncActivityLog();
+  const log = getActivityLog();
   const tasksState = getTasksState();
-  const journalEntries = getJournalEntries();
-  const fallbackLaunch = getFirstLaunchDate();
 
   const now = new Date();
   const currentMonthIdx = now.getMonth();
@@ -64,54 +65,54 @@ export function extractActivitySummary(): ActivitySummary {
 
   const dateMap = new Map<
     string,
-    { tasksDone: number; habitsChecked: number; journalWritten: boolean; urgesResisted: number; rawDate: Date }
+    {
+      tasksDone: number;
+      habitsChecked: number;
+      journalWritten: boolean;
+      urgesResisted: number;
+      rawDate: Date;
+      itemLabels: string[];
+    }
   >();
 
-  tasksState.tasks.forEach((t) => {
-    if (t.completed) {
-      const d = t.completedAt
-        ? new Date(t.completedAt)
-        : t.createdAt
-        ? new Date(t.createdAt)
-        : now;
-      const key = formatLocalDate(d);
-      const existing = dateMap.get(key) || { tasksDone: 0, habitsChecked: 0, journalWritten: false, urgesResisted: 0, rawDate: d };
+  let totalTasks = 0;
+  let totalHabits = 0;
+  let totalJournals = 0;
+  let totalUrges = 0;
+
+  log.forEach((entry) => {
+    const key = entry.dateKey;
+    const parts = key.split('-');
+    const d = parts.length === 3 ? new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])) : new Date(entry.timestamp);
+    const existing = dateMap.get(key) || {
+      tasksDone: 0,
+      habitsChecked: 0,
+      journalWritten: false,
+      urgesResisted: 0,
+      rawDate: d,
+      itemLabels: []
+    };
+
+    if (entry.type === 'task') {
       existing.tasksDone += 1;
-      dateMap.set(key, existing);
-    }
-  });
-
-  tasksState.habits.forEach((h) => {
-    (h.completedDates || []).forEach((dateStr) => {
-      const parts = dateStr.split('-');
-      const d = parts.length === 3 ? new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])) : now;
-      const existing = dateMap.get(dateStr) || { tasksDone: 0, habitsChecked: 0, journalWritten: false, urgesResisted: 0, rawDate: d };
+      totalTasks += 1;
+      if (entry.label) existing.itemLabels.push(entry.label);
+    } else if (entry.type === 'habit') {
       existing.habitsChecked += 1;
-      dateMap.set(dateStr, existing);
-    });
-  });
+      totalHabits += 1;
+      if (entry.label) existing.itemLabels.push(entry.label);
+    } else if (entry.type === 'journal') {
+      existing.journalWritten = true;
+      totalJournals += 1;
+      if (entry.label) existing.itemLabels.push(entry.label);
+    } else if (entry.type === 'urge') {
+      existing.urgesResisted += 1;
+      totalUrges += 1;
+      if (entry.label) existing.itemLabels.push(entry.label);
+    } else if (entry.type === 'reset_day') {
+      if (entry.label) existing.itemLabels.push(entry.label);
+    }
 
-  (tasksState.reset?.completedDays || []).forEach((dateStr) => {
-    const parts = dateStr.split('-');
-    const d = parts.length === 3 ? new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])) : now;
-    const existing = dateMap.get(dateStr) || { tasksDone: 0, habitsChecked: 0, journalWritten: false, urgesResisted: 0, rawDate: d };
-    dateMap.set(dateStr, existing);
-  });
-
-  (tasksState.reset?.urgesResisted || []).forEach((u) => {
-    const d = u.timestamp ? new Date(u.timestamp) : now;
-    const key = u.date || formatLocalDate(d);
-    const existing = dateMap.get(key) || { tasksDone: 0, habitsChecked: 0, journalWritten: false, urgesResisted: 0, rawDate: d };
-    existing.urgesResisted += 1;
-    dateMap.set(key, existing);
-  });
-
-  journalEntries.forEach((j) => {
-    const iso = j.createdAt || fallbackLaunch;
-    const d = new Date(iso);
-    const key = formatLocalDate(d);
-    const existing = dateMap.get(key) || { tasksDone: 0, habitsChecked: 0, journalWritten: false, urgesResisted: 0, rawDate: d };
-    existing.journalWritten = true;
     dateMap.set(key, existing);
   });
 
@@ -134,7 +135,8 @@ export function extractActivitySummary(): ActivitySummary {
       journalWritten: data.journalWritten,
       urgesResisted: data.urgesResisted,
       dayTitle: title,
-      reflectionQuote: quote
+      reflectionQuote: quote,
+      itemLabels: data.itemLabels
     };
   });
 
@@ -152,22 +154,17 @@ export function extractActivitySummary(): ActivitySummary {
   });
 
   let hasGapFollowedByReturn = false;
-  if (activeDays.length >= 2) {
-    for (let i = 1; i < activeDays.length; i++) {
-      const prevDate = new Date(activeDays[i - 1].dateKey).getTime();
-      const currDate = new Date(activeDays[i].dateKey).getTime();
-      if (currDate - prevDate > 86400000 * 1.5) {
-        hasGapFollowedByReturn = true;
-        break;
-      }
+  const todayKey = formatLocalDate(now);
+  const todayIdx = activeDays.findIndex((a) => a.dateKey === todayKey);
+  if (todayIdx > 0) {
+    const prevKey = activeDays[todayIdx - 1].dateKey;
+    const prevTime = new Date(prevKey).getTime();
+    const todayTime = new Date(todayKey).getTime();
+    const diffDays = Math.round((todayTime - prevTime) / (1000 * 60 * 60 * 24));
+    if (diffDays > 1) {
+      hasGapFollowedByReturn = true;
     }
   }
-
-  const completedTasksCount = tasksState.tasks.filter((t) => t.completed).length;
-  let totalHabitCheckIns = 0;
-  tasksState.habits.forEach((h) => {
-    totalHabitCheckIns += (h.completedDates || []).length;
-  });
 
   return {
     totalActiveDays: activeDays.length,
@@ -177,11 +174,11 @@ export function extractActivitySummary(): ActivitySummary {
     currentMonthTasksFinished: currentMonthTasks,
     currentMonthDiaryPagesWritten: currentMonthDiary,
     hasGapFollowedByReturn,
-    totalCompletedTasks: completedTasksCount,
-    totalHabitCheckIns,
+    totalCompletedTasks: totalTasks,
+    totalHabitCheckIns: totalHabits,
     activeHabitsCount: tasksState.habits.length,
     cleanStreakDays: tasksState.reset?.cleanStreakDays || 0,
-    urgesResistedCount: tasksState.reset?.urgesResisted?.length || 0,
-    journalEntriesCount: journalEntries.length
+    urgesResistedCount: totalUrges,
+    journalEntriesCount: totalJournals
   };
 }

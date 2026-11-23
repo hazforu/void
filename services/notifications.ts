@@ -1,43 +1,59 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false
-  })
-});
+try {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false
+    })
+  });
+} catch {}
 
 let channelConfigured = false;
 
 async function configureAndroidChannel() {
   if (Platform.OS === 'android' && !channelConfigured) {
-    await Notifications.setNotificationChannelAsync('default', {
-      name: 'Default',
-      importance: Notifications.AndroidImportance.HIGH,
-      vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#D4A373'
-    });
-    channelConfigured = true;
+    try {
+      if (typeof Notifications.setNotificationChannelAsync === 'function') {
+        await Notifications.setNotificationChannelAsync('default', {
+          name: 'Default',
+          importance: Notifications.AndroidImportance.HIGH,
+          vibrationPattern: [0, 250, 250, 250],
+          lightColor: '#D4A373'
+        });
+        channelConfigured = true;
+      }
+    } catch {}
   }
 }
 
 export async function requestNotificationPermissions(): Promise<boolean> {
-  await configureAndroidChannel();
-  const settings = await Notifications.getPermissionsAsync();
-  if (settings.granted || settings.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL) {
-    return true;
-  }
-  const request = await Notifications.requestPermissionsAsync({
-    ios: {
-      allowAlert: true,
-      allowBadge: true,
-      allowSound: true
+  try {
+    await configureAndroidChannel();
+    if (typeof Notifications.getPermissionsAsync !== 'function') {
+      return false;
     }
-  });
-  return request.granted || request.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL || false;
+    const settings = await Notifications.getPermissionsAsync();
+    if (settings.granted || settings.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL) {
+      return true;
+    }
+    if (typeof Notifications.requestPermissionsAsync !== 'function') {
+      return false;
+    }
+    const request = await Notifications.requestPermissionsAsync({
+      ios: {
+        allowAlert: true,
+        allowBadge: true,
+        allowSound: true
+      }
+    });
+    return request.granted || request.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL || false;
+  } catch {
+    return false;
+  }
 }
 
 export function parseReminderDateTime(dueDate: string, reminderTime: string): Date | null {
@@ -101,13 +117,17 @@ export async function scheduleTaskReminder(
   dueDate: string,
   reminderTime: string
 ): Promise<string | null> {
-  const triggerDate = parseReminderDateTime(dueDate, reminderTime);
-  if (!triggerDate) return null;
-
-  const granted = await requestNotificationPermissions();
-  if (!granted) return null;
-
   try {
+    const triggerDate = parseReminderDateTime(dueDate, reminderTime);
+    if (!triggerDate) return null;
+
+    const granted = await requestNotificationPermissions();
+    if (!granted) return null;
+
+    if (typeof Notifications.scheduleNotificationAsync !== 'function') {
+      return null;
+    }
+
     const notificationId = await Notifications.scheduleNotificationAsync({
       content: {
         title: 'Task Reminder',
@@ -131,13 +151,17 @@ export async function scheduleHabitReminder(
   name: string,
   reminderTime: string
 ): Promise<string | null> {
-  const time = parseTimeOfDay(reminderTime);
-  if (!time) return null;
-
-  const granted = await requestNotificationPermissions();
-  if (!granted) return null;
-
   try {
+    const time = parseTimeOfDay(reminderTime);
+    if (!time) return null;
+
+    const granted = await requestNotificationPermissions();
+    if (!granted) return null;
+
+    if (typeof Notifications.scheduleNotificationAsync !== 'function') {
+      return null;
+    }
+
     const notificationId = await Notifications.scheduleNotificationAsync({
       content: {
         title: 'Habit Reminder',
