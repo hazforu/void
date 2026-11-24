@@ -12,6 +12,7 @@ import {
   Alert
 } from 'react-native';
 import { Image } from 'expo-image';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
 import {
   X,
@@ -347,12 +348,35 @@ export function JournalEditor({
         quality: 0.8
       });
       if (!res.canceled && res.assets && res.assets.length > 0) {
-        const uri = res.assets[0].uri;
-        if (uri && photos.length < 4) {
-          setPhotos((prev) => [...prev, uri]);
+        const sourceUri = res.assets[0].uri;
+        if (sourceUri && photos.length < 4) {
+          let persistentUri = sourceUri;
+          try {
+            if (FileSystem.documentDirectory) {
+              const dir = `${FileSystem.documentDirectory}journal_photos/`;
+              const dirInfo = await FileSystem.getInfoAsync(dir);
+              if (!dirInfo.exists) {
+                await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+              }
+              const ext = sourceUri.split('.').pop() || 'jpg';
+              const filename = `journal_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+              const targetUri = `${dir}${filename}`;
+              await FileSystem.copyAsync({ from: sourceUri, to: targetUri });
+              persistentUri = targetUri;
+            }
+          } catch (copyErr) {
+            if (__DEV__) {
+              console.warn('Failed to copy journal photo to document directory:', copyErr);
+            }
+          }
+          setPhotos((prev) => [...prev, persistentUri]);
         }
       }
-    } catch {}
+    } catch (pickerErr) {
+      if (__DEV__) {
+        console.warn('Image picker error:', pickerErr);
+      }
+    }
   };
 
   const handleBodyChange = (nextText: string) => {

@@ -22,6 +22,7 @@ import {
   ChevronLeft,
   X,
   CheckCircle2,
+  PauseCircle,
   Wind,
   Feather,
   Settings,
@@ -29,6 +30,8 @@ import {
   Flame,
   Sprout
 } from 'lucide-react-native';
+
+import { SPRITES } from '@/constants/DiscoverArt';
 
 import Colors, { Palette } from '@/constants/Colors';
 import { Typography, Spacing, Radius, font } from '@/constants/Theme';
@@ -854,14 +857,14 @@ export default function HomeScreen() {
           <View style={styles.quickReadLinkRow}>
             <Pressable
               style={styles.quickNavPill}
-              onPress={() => router.push('/journal')}
+              onPress={() => router.navigate('/journal')}
             >
               <Feather size={12} color="#C8B89E" />
               <Text style={styles.quickNavPillText}>Continue writing</Text>
             </Pressable>
             <Pressable
               style={styles.quickNavPill}
-              onPress={() => router.push('/discover')}
+              onPress={() => router.navigate('/discover')}
             >
               <BookOpen size={12} color="#C8B89E" />
               <Text style={styles.quickNavPillText}>Today's gentle read</Text>
@@ -994,67 +997,87 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      <View style={styles.sectionHeaderRow}>
-        <Text style={[styles.sectionTitle, { fontSize: fs(19) }]}>Mindful Sanctuary</Text>
+      <View style={{ marginBottom: sc(10) }}>
+        <Text style={[styles.takeMomentLabel, { fontSize: fs(11.5) }]}>TAKE A MOMENT</Text>
       </View>
 
-      <View style={[styles.sanctuaryGrid, { gap: sc(12), marginBottom: sc(28) }]}>
+      <View style={[styles.momentPillsRow, { gap: sc(8) }]}>
         <Pressable
           style={({ pressed }) => [
-            styles.sanctuaryCard,
-            pressed && styles.sanctuaryCardPressed,
-            { borderRadius: sc(20), padding: sc(15) }
+            styles.momentPill,
+            { height: sc(56), borderRadius: sc(16), paddingHorizontal: sc(10) },
+            pressed && styles.momentPillPressed,
           ]}
           onPress={() => setShowPauseModal(true)}
-          accessibilityLabel="The Pause - 1-minute calm breath"
+          accessibilityLabel="The Pause (1 min breath)"
         >
-          <View style={styles.sanctuaryCardTopRow}>
-            <View style={[styles.sanctuaryIconBox, styles.sanctuaryIconBoxPause, { width: sc(36), height: sc(36), borderRadius: sc(12) }]}>
-              <Wind size={sc(18)} color={Palette.warmApricot} strokeWidth={1.9} />
-            </View>
-            <View style={[styles.sanctuaryPillTag, styles.sanctuaryPillTagPause]}>
-              <Text style={[styles.sanctuaryPillTagText, { color: Palette.warmApricot, fontSize: fs(9.5) }]}>
-                BREATHE
-              </Text>
-            </View>
+          <View style={styles.momentIconWrap}>
+            <Wind size={sc(17)} color={Palette.warmApricot} strokeWidth={1.8} />
           </View>
-
-          <View style={styles.sanctuaryCardBottomBlock}>
-            <Text style={[styles.sanctuaryCardTitle, { fontSize: fs(15) }]}>The Pause</Text>
-            <Text style={[styles.sanctuaryCardDesc, { fontSize: fs(11.5), lineHeight: fs(16) }]}>
-              1-min calm breath when things feel loud
+          <View style={styles.momentTextCol}>
+            <Text style={[styles.momentTitle, { fontSize: fs(13), lineHeight: fs(16) }]} numberOfLines={1}>
+              The Pause
+            </Text>
+            <Text style={[styles.momentSubtitle, { fontSize: fs(10), lineHeight: fs(13) }]} numberOfLines={1}>
+              (1 min breath)
             </Text>
           </View>
         </Pressable>
 
         <Pressable
           style={({ pressed }) => [
-            styles.sanctuaryCard,
-            pressed && styles.sanctuaryCardPressed,
-            { borderRadius: sc(20), padding: sc(15) }
+            styles.momentPill,
+            { height: sc(56), borderRadius: sc(16), paddingHorizontal: sc(10) },
+            pressed && styles.momentPillPressed,
           ]}
           onPress={() => router.push('/notes/thought-dump' as any)}
-          accessibilityLabel="Thought Dump - Empty your mind"
+          accessibilityLabel="Thought Dump (free your mind)"
         >
-          <View style={styles.sanctuaryCardTopRow}>
-            <View style={[styles.sanctuaryIconBox, styles.sanctuaryIconBoxDump, { width: sc(36), height: sc(36), borderRadius: sc(12) }]}>
-              <Feather size={sc(18)} color={Palette.flowerSage} strokeWidth={1.9} />
-            </View>
-            <View style={[styles.sanctuaryPillTag, styles.sanctuaryPillTagDump]}>
-              <Text style={[styles.sanctuaryPillTagText, { color: Palette.flowerSage, fontSize: fs(9.5) }]}>
-                WRITE
-              </Text>
-            </View>
+          <View style={styles.momentIconWrap}>
+            <Feather size={sc(17)} color={Palette.flowerSage} strokeWidth={1.8} />
           </View>
-
-          <View style={styles.sanctuaryCardBottomBlock}>
-            <Text style={[styles.sanctuaryCardTitle, { fontSize: fs(15) }]}>Thought Dump</Text>
-            <Text style={[styles.sanctuaryCardDesc, { fontSize: fs(11.5), lineHeight: fs(16) }]}>
-              Unburden your mind without judgment
+          <View style={styles.momentTextCol}>
+            <Text style={[styles.momentTitle, { fontSize: fs(13), lineHeight: fs(16) }]} numberOfLines={1}>
+              Thought Dump
+            </Text>
+            <Text style={[styles.momentSubtitle, { fontSize: fs(10), lineHeight: fs(13) }]} numberOfLines={1}>
+              (free your mind)
             </Text>
           </View>
         </Pressable>
       </View>
+
+      <Pressable
+        style={({ pressed }) => [
+          styles.discoverStripCard,
+          {
+            height: sc(64),
+            borderRadius: sc(16),
+            paddingHorizontal: sc(12),
+            marginTop: sc(16),
+            marginBottom: sc(24),
+          },
+          pressed && { opacity: 0.88, transform: [{ scale: 0.99 }] },
+        ]}
+        onPress={() => router.navigate('/discover')}
+        accessibilityLabel="Explore quiet perspectives on being human"
+      >
+        <View style={[styles.discoverStripThumbWrap, { width: sc(44), height: sc(44), borderRadius: sc(10) }]}>
+          <Image
+            source={SPRITES.aster}
+            style={styles.discoverStripThumb}
+            contentFit="contain"
+          />
+        </View>
+        <View style={styles.discoverStripTextCol}>
+          <Text style={[styles.discoverStripTitle, { fontSize: fs(13), lineHeight: fs(17) }]}>
+            {'Explore quiet perspectives\non being human'}
+          </Text>
+        </View>
+        <View style={[styles.discoverOutlinePill, { paddingHorizontal: sc(12), paddingVertical: sc(6) }]}>
+          <Text style={[styles.discoverOutlineText, { fontSize: fs(12) }]}>Explore</Text>
+        </View>
+      </Pressable>
 
       <ThePauseModal
         visible={showPauseModal}
@@ -1496,69 +1519,92 @@ const styles = StyleSheet.create({
     ...font('sans', '400'),
     color: '#FAF5EE',
   },
-  sanctuaryGrid: {
-    flexDirection: 'row',
+  takeMomentLabel: {
+    ...font('sans', '600'),
+    letterSpacing: 1.4,
+    color: Palette.obsidianTextMuted,
   },
-  sanctuaryCard: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: Palette.obsidianBorder,
-    backgroundColor: Palette.obsidianSurface,
-    justifyContent: 'space-between',
-    minHeight: 136,
-  },
-  sanctuaryCardPressed: {
-    opacity: 0.88,
-    transform: [{ scale: 0.985 }],
-  },
-  sanctuaryCardTopRow: {
+  momentPillsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
   },
-  sanctuaryIconBox: {
+  momentPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: Palette.obsidianSurface,
+    borderWidth: 1,
+    borderColor: Palette.obsidianBorder,
+  },
+  momentPillPressed: {
+    opacity: 0.85,
+    transform: [{ scale: 0.985 }],
+  },
+  momentIconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.035)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.05)',
+  },
+  momentTextCol: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  momentTitle: {
+    ...font('serif', '500'),
+    color: Palette.obsidianText,
+  },
+  momentSubtitle: {
+    ...font('sans', '400'),
+    color: Palette.obsidianTextMuted,
+    marginTop: 1,
+  },
+  discoverStripCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: Palette.obsidianSurface,
+    borderWidth: 1,
+    borderColor: Palette.obsidianBorder,
+    overflow: 'hidden',
+  },
+  discoverStripThumbWrap: {
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    padding: 2,
+  },
+  discoverStripThumb: {
+    width: '100%',
+    height: '100%',
+  },
+  discoverStripTextCol: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  discoverStripTitle: {
+    ...font('serif', '400'),
+    color: '#FAF5EE',
+  },
+  discoverOutlinePill: {
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: Palette.warmApricot,
+    backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sanctuaryIconBoxPause: {
-    backgroundColor: 'rgba(212, 163, 115, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(212, 163, 115, 0.24)',
-  },
-  sanctuaryIconBoxDump: {
-    backgroundColor: 'rgba(143, 162, 135, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(143, 162, 135, 0.24)',
-  },
-  sanctuaryPillTag: {
-    paddingHorizontal: 7,
-    paddingVertical: 3.5,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-  },
-  sanctuaryPillTagPause: {
-    backgroundColor: 'rgba(212, 163, 115, 0.08)',
-    borderColor: 'rgba(212, 163, 115, 0.22)',
-  },
-  sanctuaryPillTagDump: {
-    backgroundColor: 'rgba(143, 162, 135, 0.08)',
-    borderColor: 'rgba(143, 162, 135, 0.22)',
-  },
-  sanctuaryPillTagText: {
-    ...font('mono', '600'),
-    letterSpacing: 0.8,
-  },
-  sanctuaryCardBottomBlock: {
-    marginTop: 18,
-  },
-  sanctuaryCardTitle: {
-    ...font('serif', '600'),
-    color: Palette.obsidianText,
-    marginBottom: 4,
-  },
-  sanctuaryCardDesc: {
-    ...font('sans', '400'),
-    color: Palette.obsidianTextMuted,
+  discoverOutlineText: {
+    ...font('sans', '500'),
+    color: Palette.warmApricot,
   },
   modalOverlay: {
     flex: 1,

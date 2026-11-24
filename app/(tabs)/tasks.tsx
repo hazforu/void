@@ -71,6 +71,7 @@ import { MilestoneCelebrationModal } from '@/components/tasks/letgo/MilestoneCel
 import { GoalDetailsModal } from '@/components/tasks/letgo/GoalDetailsModal';
 import { FireflyJarModal } from '@/components/tasks/letgo/FireflyJarModal';
 import { PullableBottomSheet } from '@/components/PullableBottomSheet';
+import { TimePickerInline } from '@/components/tasks/TimePickerInline';
 
 type PrimaryTab = 'todos' | 'habits' | 'letgo';
 type SecondaryFilter = 'today' | 'upcoming' | 'done';
@@ -276,10 +277,6 @@ export default function TasksScreen() {
   const [calendarMonth, setCalendarMonth] = useState(new Date().getMonth());
   const [newTaskTime, setNewTaskTime] = useState('No Time');
   const [showTimePicker, setShowTimePicker] = useState(false);
-  const [clockHour, setClockHour] = useState(6);
-  const [clockMinute, setClockMinute] = useState(0);
-  const [clockPeriod, setClockPeriod] = useState<'AM' | 'PM'>('PM');
-  const [clockMode, setClockMode] = useState<'hour' | 'minute'>('hour');
   const [newTaskCategory, setNewTaskCategory] = useState('Personal');
   const [showListPicker, setShowListPicker] = useState(false);
   const [newTaskReminder, setNewTaskReminder] = useState('None');
@@ -295,6 +292,7 @@ export default function TasksScreen() {
     return habits.find((h) => h.id === selectedHabit.id) || selectedHabit;
   }, [selectedHabit, habits]);
   const [showHabitHistoryModal, setShowHabitHistoryModal] = useState(false);
+  const [showEditHabitReminderPicker, setShowEditHabitReminderPicker] = useState(false);
 
   const [showAddHabitModal, setShowAddHabitModal] = useState(false);
   const [newHabitName, setNewHabitName] = useState('');
@@ -492,53 +490,14 @@ export default function TasksScreen() {
   };
 
   const openTimePicker = () => {
-    if (newTaskTime && newTaskTime !== 'No Time') {
-      const parts = newTaskTime.trim().split(' ');
-      const period = parts[1]?.toUpperCase() === 'AM' ? 'AM' : 'PM';
-      const timeParts = (parts[0] || '6:00').split(':');
-      setClockHour(parseInt(timeParts[0], 10) || 6);
-      setClockMinute(parseInt(timeParts[1], 10) || 0);
-      setClockPeriod(period);
-    } else {
-      setClockHour(6);
-      setClockMinute(0);
-      setClockPeriod('PM');
-    }
-    setClockMode('hour');
     setShowTimePicker((prev) => !prev);
     setShowCalendarPicker(false);
     setShowListPicker(false);
   };
 
-  const handleApplyClockTime = (h = clockHour, m = clockMinute, p = clockPeriod) => {
-    const formatted = `${h}:${m.toString().padStart(2, '0')} ${p}`;
-    setNewTaskTime(formatted);
-    setShowTimePicker(false);
-  };
-
-  const handleClearClockTime = () => {
-    setNewTaskTime('No Time');
-    setShowTimePicker(false);
-  };
-
-  const openHabitTimePicker = (initialTime = newHabitReminder) => {
-    const timeStr = initialTime && initialTime !== 'None' ? initialTime : '8:00 AM';
-    const parts = timeStr.trim().split(' ');
-    const period = parts[1]?.toUpperCase() === 'PM' ? 'PM' : 'AM';
-    const timeParts = (parts[0] || '8:00').split(':');
-    setClockHour(parseInt(timeParts[0], 10) || 8);
-    setClockMinute(parseInt(timeParts[1], 10) || 0);
-    setClockPeriod(period);
-    setClockMode('hour');
+  const openHabitTimePicker = () => {
     setShowHabitTimePicker((prev) => !prev);
     setShowHabitIconPicker(false);
-  };
-
-  const handleApplyHabitClockTime = (h = clockHour, m = clockMinute, p = clockPeriod) => {
-    const formatted = `${h}:${m.toString().padStart(2, '0')} ${p}`;
-    setNewHabitReminder(formatted);
-    setNewHabitReminderEnabled(true);
-    setShowHabitTimePicker(false);
   };
 
   const handleClearHabitClockTime = () => {
@@ -854,7 +813,10 @@ export default function TasksScreen() {
                   <Pressable
                     key={habit.id}
                     style={[styles.habitCard, habit.paused ? styles.habitCardPaused : null]}
-                    onPress={() => setSelectedHabit(habit)}
+                    onPress={() => {
+                      setSelectedHabit(habit);
+                      setShowEditHabitReminderPicker(false);
+                    }}
                     accessibilityLabel={habit.name}
                   >
                     <View style={styles.habitIconBox}>
@@ -1194,7 +1156,7 @@ export default function TasksScreen() {
         <Text style={[styles.sheetHeading, { fontSize: fs(19) }]}>New Task</Text>
 
         <ScrollView
-          style={{ maxHeight: 520 }}
+          style={{ flexShrink: 1 }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -1366,97 +1328,17 @@ export default function TasksScreen() {
           </View>
 
           {showTimePicker && (
-            <View style={styles.clockPickerContainer}>
-              <View style={styles.clockDisplayRow}>
-                <Pressable
-                  style={[styles.clockTimeUnitBox, clockMode === 'hour' ? styles.clockTimeUnitBoxActive : null]}
-                  onPress={() => setClockMode('hour')}
-                  accessibilityLabel="Pick hour"
-                >
-                  <Text style={[styles.clockTimeDigits, clockMode === 'hour' ? { color: Palette.warmApricot } : null]}>
-                    {clockHour.toString().padStart(2, '0')}
-                  </Text>
-                </Pressable>
-
-                <Text style={styles.clockColon}>:</Text>
-
-                <Pressable
-                  style={[styles.clockTimeUnitBox, clockMode === 'minute' ? styles.clockTimeUnitBoxActive : null]}
-                  onPress={() => setClockMode('minute')}
-                  accessibilityLabel="Pick minute"
-                >
-                  <Text style={[styles.clockTimeDigits, clockMode === 'minute' ? { color: Palette.warmApricot } : null]}>
-                    {clockMinute.toString().padStart(2, '0')}
-                  </Text>
-                </Pressable>
-
-                <View style={styles.clockAmPmWrapper}>
-                  <Pressable
-                    style={[styles.clockAmPmBtn, clockPeriod === 'AM' ? styles.clockAmPmBtnActive : null]}
-                    onPress={() => setClockPeriod('AM')}
-                  >
-                    <Text style={[styles.clockAmPmText, clockPeriod === 'AM' ? styles.clockAmPmTextActive : null]}>AM</Text>
-                  </Pressable>
-                  <Pressable
-                    style={[styles.clockAmPmBtn, clockPeriod === 'PM' ? styles.clockAmPmBtnActive : null]}
-                    onPress={() => setClockPeriod('PM')}
-                  >
-                    <Text style={[styles.clockAmPmText, clockPeriod === 'PM' ? styles.clockAmPmTextActive : null]}>PM</Text>
-                  </Pressable>
-                </View>
-              </View>
-
-              <Text style={[styles.fieldSubLabel, { fontSize: fs(10.5), marginBottom: 8, textAlign: 'center' }]}>
-                {clockMode === 'hour' ? 'SELECT HOUR' : 'SELECT MINUTE'}
-              </Text>
-
-              {clockMode === 'hour' ? (
-                <View style={styles.clockGrid}>
-                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((hr) => (
-                    <Pressable
-                      key={hr}
-                      style={[styles.clockGridCell, clockHour === hr ? styles.clockGridCellActive : null]}
-                      onPress={() => {
-                        setClockHour(hr);
-                        setClockMode('minute');
-                      }}
-                    >
-                      <Text style={[styles.clockGridCellText, clockHour === hr ? styles.clockGridCellTextActive : null]}>
-                        {hr}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              ) : (
-                <View style={styles.clockGrid}>
-                  {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((mn) => (
-                    <Pressable
-                      key={mn}
-                      style={[styles.clockGridCell, clockMinute === mn ? styles.clockGridCellActive : null]}
-                      onPress={() => {
-                        setClockMinute(mn);
-                      }}
-                    >
-                      <Text style={[styles.clockGridCellText, clockMinute === mn ? styles.clockGridCellTextActive : null]}>
-                        :{mn.toString().padStart(2, '0')}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              )}
-
-              <View style={styles.clockActionsRow}>
-                <Pressable style={styles.clockClearBtn} onPress={handleClearClockTime}>
-                  <Text style={styles.clockClearBtnText}>Clear</Text>
-                </Pressable>
-                <Pressable
-                  style={styles.clockSetBtn}
-                  onPress={() => handleApplyClockTime()}
-                >
-                  <Text style={styles.clockSetBtnText}>Done</Text>
-                </Pressable>
-              </View>
-            </View>
+            <TimePickerInline
+              initialTime={newTaskTime}
+              onApply={(formatted) => {
+                setNewTaskTime(formatted);
+                setShowTimePicker(false);
+              }}
+              onClear={() => {
+                setNewTaskTime('No Time');
+                setShowTimePicker(false);
+              }}
+            />
           )}
 
           {showListPicker && (
@@ -1672,11 +1554,14 @@ export default function TasksScreen() {
 
       <PullableBottomSheet
         visible={!!selectedHabit}
-        onClose={() => setSelectedHabit(null)}
+        onClose={() => {
+          setSelectedHabit(null);
+          setShowEditHabitReminderPicker(false);
+        }}
       >
         {activeSelectedHabit && (
           <ScrollView
-            style={{ maxHeight: 580 }}
+            style={{ flexShrink: 1 }}
             showsVerticalScrollIndicator={false}
           >
             <View style={styles.habitDetailsHeaderCenter}>
@@ -1783,21 +1668,39 @@ export default function TasksScreen() {
 
               <Pressable
                 style={styles.habitGroupRow}
-                onPress={() => {
-                  const reminders = ['7:00 AM', '8:30 AM', '1:00 PM', '6:00 PM', '9:00 PM', 'None'];
-                  const nextIdx = (reminders.indexOf(activeSelectedHabit.reminder) + 1) % reminders.length;
-                  const nextRem = reminders[nextIdx];
-                  updateHabit(activeSelectedHabit.id, { reminder: nextRem });
-                  setSelectedHabit((prev) => (prev ? { ...prev, reminder: nextRem } : null));
-                }}
+                onPress={() => setShowEditHabitReminderPicker((prev) => !prev)}
+                accessibilityLabel="Edit habit reminder"
               >
                 <Bell size={sc(18)} color={Palette.obsidianTextMuted} />
                 <Text style={[styles.habitGroupRowLabel, { fontSize: fs(14) }]}>Reminder</Text>
                 <Text style={[styles.habitGroupRowValue, { fontSize: fs(13) }]}>
-                  {activeSelectedHabit.reminder || '9:00 PM'}
+                  {activeSelectedHabit.reminder && activeSelectedHabit.reminder !== 'None' ? activeSelectedHabit.reminder : 'Off'}
                 </Text>
-                <ChevronRight size={sc(16)} color={Palette.obsidianTextMuted} />
+                <ChevronRight
+                  size={sc(16)}
+                  color={Palette.obsidianTextMuted}
+                  style={showEditHabitReminderPicker ? { transform: [{ rotate: '90deg' }] } : undefined}
+                />
               </Pressable>
+
+              {showEditHabitReminderPicker && (
+                <View style={{ marginTop: 10, marginBottom: 4 }}>
+                  <TimePickerInline
+                    initialTime={activeSelectedHabit.reminder && activeSelectedHabit.reminder !== 'None' ? activeSelectedHabit.reminder : '9:00 PM'}
+                    clearLabel="Turn Off"
+                    onApply={(newTime) => {
+                      updateHabit(activeSelectedHabit.id, { reminder: newTime });
+                      setSelectedHabit((prev) => (prev ? { ...prev, reminder: newTime } : null));
+                      setShowEditHabitReminderPicker(false);
+                    }}
+                    onClear={() => {
+                      updateHabit(activeSelectedHabit.id, { reminder: 'None' });
+                      setSelectedHabit((prev) => (prev ? { ...prev, reminder: 'None' } : null));
+                      setShowEditHabitReminderPicker(false);
+                    }}
+                  />
+                </View>
+              )}
             </View>
 
             <View style={styles.habitDetailsGroupCard}>
@@ -1837,6 +1740,7 @@ export default function TasksScreen() {
                 onPress={() => {
                   deleteHabit(activeSelectedHabit.id);
                   setSelectedHabit(null);
+                  setShowEditHabitReminderPicker(false);
                 }}
               >
                 <Trash2 size={sc(18)} color={Palette.destructiveText} />
@@ -1862,7 +1766,7 @@ export default function TasksScreen() {
         <Text style={[styles.sheetHeading, { fontSize: fs(19), marginBottom: 12 }]}>New habit</Text>
 
         <ScrollView
-          style={{ maxHeight: 520 }}
+          style={{ flexShrink: 1 }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -1954,10 +1858,8 @@ export default function TasksScreen() {
                 if (!newHabitReminderEnabled) {
                   setNewHabitReminderEnabled(true);
                   setNewHabitReminder('8:00 AM');
-                  openHabitTimePicker('8:00 AM');
-                } else {
-                  openHabitTimePicker(newHabitReminder);
                 }
+                openHabitTimePicker();
               }}
               accessibilityLabel="Habit reminder"
             >
@@ -2005,97 +1907,20 @@ export default function TasksScreen() {
           </View>
 
           {showHabitTimePicker && (
-            <View style={styles.clockPickerContainer}>
-              <View style={styles.clockDisplayRow}>
-                <Pressable
-                  style={[styles.clockTimeUnitBox, clockMode === 'hour' ? styles.clockTimeUnitBoxActive : null]}
-                  onPress={() => setClockMode('hour')}
-                  accessibilityLabel="Pick hour"
-                >
-                  <Text style={[styles.clockTimeDigits, clockMode === 'hour' ? { color: Palette.warmApricot } : null]}>
-                    {clockHour.toString().padStart(2, '0')}
-                  </Text>
-                </Pressable>
-
-                <Text style={styles.clockColon}>:</Text>
-
-                <Pressable
-                  style={[styles.clockTimeUnitBox, clockMode === 'minute' ? styles.clockTimeUnitBoxActive : null]}
-                  onPress={() => setClockMode('minute')}
-                  accessibilityLabel="Pick minute"
-                >
-                  <Text style={[styles.clockTimeDigits, clockMode === 'minute' ? { color: Palette.warmApricot } : null]}>
-                    {clockMinute.toString().padStart(2, '0')}
-                  </Text>
-                </Pressable>
-
-                <View style={styles.clockAmPmWrapper}>
-                  <Pressable
-                    style={[styles.clockAmPmBtn, clockPeriod === 'AM' ? styles.clockAmPmBtnActive : null]}
-                    onPress={() => setClockPeriod('AM')}
-                  >
-                    <Text style={[styles.clockAmPmText, clockPeriod === 'AM' ? styles.clockAmPmTextActive : null]}>AM</Text>
-                  </Pressable>
-                  <Pressable
-                    style={[styles.clockAmPmBtn, clockPeriod === 'PM' ? styles.clockAmPmBtnActive : null]}
-                    onPress={() => setClockPeriod('PM')}
-                  >
-                    <Text style={[styles.clockAmPmText, clockPeriod === 'PM' ? styles.clockAmPmTextActive : null]}>PM</Text>
-                  </Pressable>
-                </View>
-              </View>
-
-              <Text style={[styles.fieldSubLabel, { fontSize: fs(10.5), marginBottom: 8, textAlign: 'center' }]}>
-                {clockMode === 'hour' ? 'SELECT HOUR' : 'SELECT MINUTE'}
-              </Text>
-
-              {clockMode === 'hour' ? (
-                <View style={styles.clockGrid}>
-                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((hr) => (
-                    <Pressable
-                      key={hr}
-                      style={[styles.clockGridCell, clockHour === hr ? styles.clockGridCellActive : null]}
-                      onPress={() => {
-                        setClockHour(hr);
-                        setClockMode('minute');
-                      }}
-                    >
-                      <Text style={[styles.clockGridCellText, clockHour === hr ? styles.clockGridCellTextActive : null]}>
-                        {hr}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              ) : (
-                <View style={styles.clockGrid}>
-                  {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((mn) => (
-                    <Pressable
-                      key={mn}
-                      style={[styles.clockGridCell, clockMinute === mn ? styles.clockGridCellActive : null]}
-                      onPress={() => {
-                        setClockMinute(mn);
-                      }}
-                    >
-                      <Text style={[styles.clockGridCellText, clockMinute === mn ? styles.clockGridCellTextActive : null]}>
-                        :{mn.toString().padStart(2, '0')}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              )}
-
-              <View style={styles.clockActionsRow}>
-                <Pressable style={styles.clockClearBtn} onPress={handleClearHabitClockTime}>
-                  <Text style={styles.clockClearBtnText}>Clear</Text>
-                </Pressable>
-                <Pressable
-                  style={styles.clockSetBtn}
-                  onPress={() => handleApplyHabitClockTime()}
-                >
-                  <Text style={styles.clockSetBtnText}>Done</Text>
-                </Pressable>
-              </View>
-            </View>
+            <TimePickerInline
+              initialTime={newHabitReminder}
+              clearLabel="No Reminder"
+              onApply={(formatted) => {
+                setNewHabitReminder(formatted);
+                setNewHabitReminderEnabled(true);
+                setShowHabitTimePicker(false);
+              }}
+              onClear={() => {
+                setNewHabitReminder('None');
+                setNewHabitReminderEnabled(false);
+                setShowHabitTimePicker(false);
+              }}
+            />
           )}
 
           {showHabitIconPicker && (
@@ -2960,7 +2785,7 @@ const styles = StyleSheet.create({
     marginBottom: 14
   },
   clockGridCell: {
-    width: 44,
+    width: '13.5%',
     height: 40,
     borderRadius: 8,
     backgroundColor: Palette.obsidianSurfaceElevated,
@@ -3527,3 +3352,4 @@ const styles = StyleSheet.create({
     color: Palette.ctaText
   }
 });
+

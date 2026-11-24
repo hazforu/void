@@ -30,6 +30,7 @@ import Svg, { Path, Circle } from 'react-native-svg';
 
 import { Palette } from '@/constants/Colors';
 import { font, Radius, Spacing } from '@/constants/Theme';
+import { useScale } from '@/constants/Responsive';
 import { useMoodStore, moodConfig } from '@/constants/MoodStore';
 import {
   useJournalStore,
@@ -87,12 +88,13 @@ const HERO = {
 } as const;
 
 function HeroImage({ hero }: { hero: any }) {
+  const { contentWidth } = useScale();
   return (
-    <View style={styles.heroFrame}>
+    <View style={[styles.heroFrame, { width: contentWidth }]}>
       <Image
         source={hero}
         style={StyleSheet.absoluteFill}
-        contentFit="fill"
+        contentFit="cover"
         transition={150}
       />
     </View>
@@ -934,13 +936,14 @@ const styles = StyleSheet.create({
   },
   segmentTabBar: {
     flexDirection: 'row',
+    justifyContent: 'space-around',
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255,255,255,0.06)',
     marginBottom: 18,
   },
   segmentTabItem: {
     paddingVertical: 10,
-    marginRight: 24,
+    alignItems: 'center',
     position: 'relative',
   },
   segmentTabText: {
@@ -962,10 +965,8 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.warmApricot,
   },
   heroFrame: {
-    marginHorizontal: -Spacing.base,
+    alignSelf: 'center',
     aspectRatio: 1536 / 600,
-    minHeight: 145,
-    maxHeight: 165,
     overflow: 'hidden',
     marginBottom: 18,
   },

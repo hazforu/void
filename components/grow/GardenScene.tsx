@@ -384,11 +384,12 @@ export function GardenScene({
             x={P.x + m[0]}
             y={y}
             scale={perspective(y) * m[2]}
-            windAmp={family === 'tulip' ? 1.6 : 2.3}
+            windAmp={h.isPaused ? 0.6 : family === 'tulip' ? 1.6 : 2.3}
             windK={mi === 1 ? 2 : 1}
             phase={slot * 1.7 + mi * 2.3}
             delay={700 + mi * 350 + slot * 180}
             duration={3600}
+            opacity={h.isPaused ? 0.72 : 1}
           />
         )
       });

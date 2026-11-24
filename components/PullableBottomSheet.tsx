@@ -147,8 +147,8 @@ export function PullableBottomSheet({
   const handleCloseRef = useRef(handleClose);
   handleCloseRef.current = handleClose;
 
-  const canExpand = () =>
-    expandedRef.current || restHeightRef.current >= collapsedMaxRef.current - 2;
+  // Always allow pulling up, even when the content is short.
+  const canExpand = () => true;
 
   const panResponder = useMemo(
     () =>
@@ -297,6 +297,7 @@ const sheetStyles = StyleSheet.create({
   },
   card: {
     width: '100%',
+    overflow: 'hidden',
     backgroundColor: '#18120E',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
@@ -319,3 +320,4 @@ const sheetStyles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.24)'
   }
 });
+

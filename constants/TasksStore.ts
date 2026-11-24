@@ -507,7 +507,7 @@ export function toggleTaskCompletion(id: string) {
         };
         notify();
       }
-    });
+    }).catch(() => {});
   }
   currentState = {
     ...currentState,
@@ -563,7 +563,7 @@ export function addNewTask(taskData: Omit<TaskItem, 'id' | 'createdAt'>): TaskIt
         };
         notify();
       }
-    });
+    }).catch(() => {});
   }
 
   return newTask;
@@ -593,7 +593,7 @@ export function updateTaskDetails(id: string, updates: Partial<TaskItem>) {
           };
           notify();
         }
-      });
+      }).catch(() => {});
     }
   }
 }
@@ -653,7 +653,7 @@ export function toggleHabitPause(id: string) {
         };
         notify();
       }
-    });
+    }).catch(() => {});
   }
   currentState = {
     ...currentState,
@@ -695,7 +695,7 @@ export function addNewHabit(habitData: Omit<HabitItem, 'id' | 'streak' | 'totalD
         };
         notify();
       }
-    });
+    }).catch(() => {});
   }
 
   return newHabit;
@@ -725,7 +725,7 @@ export function updateHabitDetails(id: string, updates: Partial<HabitItem>) {
           };
           notify();
         }
-      });
+      }).catch(() => {});
     }
   }
 }

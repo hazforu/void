@@ -113,6 +113,8 @@ function RootLayoutNav() {
           title: 'Thought Dump',
         }}
       />
+      <Stack.Screen name="topics/index" options={{ headerShown: false }} />
+      <Stack.Screen name="topics/[id]" options={{ headerShown: false }} />
       <Stack.Screen
         name="settings/index"
         options={{

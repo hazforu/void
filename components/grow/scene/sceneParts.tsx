@@ -149,6 +149,7 @@ interface GrowSpriteProps {
   delay?: number;
   duration?: number;
   shadowWidth?: number;
+  opacity?: number;
 }
 
 export function GrowSprite({
@@ -165,7 +166,8 @@ export function GrowSprite({
   phase = 0,
   delay = 0,
   duration = 3200,
-  shadowWidth
+  shadowWidth,
+  opacity = 1
 }: GrowSpriteProps) {
   const progress = useSharedValue(from);
   const lo = useRef(Math.min(from, to));
@@ -225,7 +227,7 @@ export function GrowSprite({
       <Animated.View
         pointerEvents="none"
         style={[
-          { position: 'absolute', left, top, width: boxW, height: boxH, transformOrigin: '50% 100%' },
+          { position: 'absolute', left, top, width: boxW, height: boxH, transformOrigin: '50% 100%', opacity },
           sway
         ]}
       >

@@ -14,7 +14,6 @@ import {
   ChevronLeft,
   Footprints,
   Droplets,
-  Sparkles,
   CheckCircle2,
   RotateCcw
 } from 'lucide-react-native';
@@ -201,45 +200,7 @@ export function ThePauseModal({
               <Droplets size={20} color={Palette.warmApricot} />
               <Text style={styles.alternativeText}>Drink water</Text>
             </Pressable>
-
-            <Pressable
-              style={[
-                styles.alternativeCard,
-                selectedTip === 'grounding' && styles.alternativeCardActive
-              ]}
-              onPress={() => setSelectedTip(selectedTip === 'grounding' ? null : 'grounding')}
-            >
-              <Sparkles size={20} color={Palette.warmApricot} />
-              <Text style={styles.alternativeText}>5-4-3-2-1 grounding</Text>
-            </Pressable>
           </View>
-
-          {selectedTip === 'walk' && (
-            <View style={styles.tipDetailCard}>
-              <Text style={styles.tipDetailTitle}>Take a short walk</Text>
-              <Text style={styles.tipDetailBody}>
-                Step outside or move around the room for two minutes. A shift in physical environment immediately softens sensory triggers.
-              </Text>
-            </View>
-          )}
-
-          {selectedTip === 'water' && (
-            <View style={styles.tipDetailCard}>
-              <Text style={styles.tipDetailTitle}>Drink a glass of water</Text>
-              <Text style={styles.tipDetailBody}>
-                Take three slow, mindful sips of cool water. Notice the physical sensation of cool hydration easing bodily tension.
-              </Text>
-            </View>
-          )}
-
-          {selectedTip === 'grounding' && (
-            <View style={styles.tipDetailCard}>
-              <Text style={styles.tipDetailTitle}>5-4-3-2-1 Grounding</Text>
-              <Text style={styles.tipDetailBody}>
-                Notice 5 things you can see, 4 you can touch, 3 you can hear, 2 you can smell, and 1 slow breath you can feel.
-              </Text>
-            </View>
-          )}
 
           {isCompleted && (
             <View style={styles.completionCard}>
@@ -382,11 +343,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     width: '100%',
-    gap: 8
+    gap: 12
   },
   alternativeCard: {
     flex: 1,
-    height: 84,
+    height: 76,
     backgroundColor: Palette.obsidianSurface,
     borderRadius: 14,
     borderWidth: 1,
@@ -402,31 +363,10 @@ const styles = StyleSheet.create({
   },
   alternativeText: {
     ...font('sans', '400'),
-    fontSize: 11.5,
+    fontSize: 12,
     color: Palette.obsidianText,
     textAlign: 'center',
-    lineHeight: 14
-  },
-  tipDetailCard: {
-    width: '100%',
-    backgroundColor: Palette.obsidianSurface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 163, 115, 0.2)',
-    padding: 14,
-    marginTop: 14
-  },
-  tipDetailTitle: {
-    ...font('serif', '500'),
-    fontSize: 14,
-    color: Palette.obsidianText,
-    marginBottom: 4
-  },
-  tipDetailBody: {
-    ...font('sans', '400'),
-    fontSize: 12.5,
-    color: Palette.obsidianTextMuted,
-    lineHeight: 18
+    lineHeight: 16
   },
   completionCard: {
     width: '100%',

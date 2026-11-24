@@ -1,10 +1,11 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { StyleSheet, View, Text, ScrollView, Pressable, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RotateCcw, X, Sprout, ChevronRight } from 'lucide-react-native';
 import { useGardenStore } from '@/constants/GardenStore';
 import { GardenDiscoveryItem } from '@/services/garden/deriveGarden';
 import { getTreeStageForDays } from '@/services/garden/growthRules';
+import { getTasksState } from '@/constants/TasksStore';
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 
@@ -44,6 +45,7 @@ export default function GardenScreen() {
   const [isReplaying, setIsReplaying] = useState(false);
   const [replayDay, setReplayDay] = useState(1);
   const [sliderWidth, setSliderWidth] = useState(0);
+  const trackPageXRef = useRef(0);
 
   const maxDays = Math.max(1, derived.daysGrown);
   const effectiveDays = isReplaying ? replayDay : derived.daysGrown;
@@ -55,6 +57,47 @@ export default function GardenScreen() {
   const effectiveStageName = effectiveStageInfo.currentStage.name;
   const effectiveNextStage = effectiveStageInfo.nextStage;
   const effectiveDaysToNext = effectiveStageInfo.daysToNext;
+
+  const effectiveDiscoveries = useMemo(() => {
+    if (!isReplaying) return derived.unlockedDiscoveries;
+    const targetDateKey = derived.pathDays[replayDay - 1]?.dateKey;
+    if (!targetDateKey) return derived.unlockedDiscoveries;
+    return derived.unlockedDiscoveries.filter((d) => d.unlockedAt <= targetDateKey);
+  }, [isReplaying, replayDay, derived.unlockedDiscoveries, derived.pathDays]);
+
+  const effectiveCompletedTasks = useMemo(() => {
+    if (!isReplaying) return derived.summary.totalCompletedTasks;
+    let count = 0;
+    for (let i = 0; i < replayDay && i < derived.pathDays.length; i++) {
+      count += derived.pathDays[i].tasksDone;
+    }
+    return count;
+  }, [isReplaying, replayDay, derived.summary.totalCompletedTasks, derived.pathDays]);
+
+  const effectiveHabitFlowers = useMemo(() => {
+    if (!isReplaying) return derived.habitFlowers;
+    const targetDateKey = derived.pathDays[replayDay - 1]?.dateKey;
+    if (!targetDateKey) return derived.habitFlowers;
+    const tasksState = getTasksState();
+    return tasksState.habits.map((h) => {
+      const pastDates = (h.completedDates || []).filter((d) => d <= targetDateKey);
+      const checkIns = pastDates.length;
+      let stage: 'seed' | 'sprout' | 'bud' | 'bloom' = 'seed';
+      if (checkIns >= 21) stage = 'bloom';
+      else if (checkIns >= 7) stage = 'bud';
+      else if (checkIns >= 3) stage = 'sprout';
+
+      const found = derived.habitFlowers.find((hf) => hf.habitId === h.id);
+      return {
+        habitId: h.id,
+        habitName: h.name,
+        stage,
+        checkIns,
+        flowerType: found?.flowerType || 'white',
+        isPaused: Boolean(h.paused)
+      };
+    });
+  }, [isReplaying, replayDay, derived.habitFlowers, derived.pathDays]);
 
   useEffect(() => {
     if (newDiscovery) {
@@ -70,13 +113,22 @@ export default function GardenScreen() {
       setSelectedItem(found);
       setIsNewDiscovery(false);
     } else {
+      const habitFlower = derived.habitFlowers.find(
+        (hf) => `flower_${hf.flowerType}` === elementId || hf.habitId === elementId
+      );
       setSelectedItem({
         id: elementId,
-        title: elementId === 'tree' ? effectiveStageName : 'Garden Blossom',
+        title: habitFlower
+          ? `${habitFlower.habitName}${habitFlower.isPaused ? ' (Resting)' : ''}`
+          : elementId === 'tree'
+          ? effectiveStageName
+          : 'Garden Blossom',
         category: 'flower',
         isUnlocked: true,
-        unlockedAt: 'Growing with you',
-        story: effectiveStageInfo.currentStage.subtitle,
+        unlockedAt: habitFlower?.isPaused ? 'Resting in your garden' : 'Growing with you',
+        story: habitFlower?.isPaused
+          ? 'This habit is currently resting. Its blossom remains peacefully in your soil.'
+          : effectiveStageInfo.currentStage.subtitle,
         unlockRequirement: 'Living in your garden',
         iconName: elementId
       });
@@ -96,20 +148,17 @@ export default function GardenScreen() {
 
           <ScrollView
             style={styles.mainScrollView}
-            contentContainerStyle={[
-              styles.mainScrollContent,
-              { paddingBottom: insets.bottom + 60 }
-            ]}
+            contentContainerStyle={styles.mainScrollContent}
             showsVerticalScrollIndicator={false}
           >
             <View style={[styles.heroCardWrapper, { minHeight: calculatedHeroHeight }]}>
               <GardenScene
                 atmosphere={atmosphere}
-                unlockedDiscoveries={derived.unlockedDiscoveries}
-                habitFlowers={derived.habitFlowers}
+                unlockedDiscoveries={effectiveDiscoveries}
+                habitFlowers={effectiveHabitFlowers}
                 stageIndex={effectiveStageInfo.stageIndex}
                 daysGrown={effectiveDays}
-                totalCompletedTasks={derived.summary.totalCompletedTasks}
+                totalCompletedTasks={effectiveCompletedTasks}
                 onSelectElement={handleSelectElement}
                 cardHeight={calculatedHeroHeight}
               />
@@ -162,20 +211,24 @@ export default function GardenScreen() {
                   onMoveShouldSetResponder={() => true}
                   onResponderGrant={(e) => {
                     if (sliderWidth <= 0) return;
-                    const ratio = Math.max(0, Math.min(1, e.nativeEvent.locationX / sliderWidth));
+                    trackPageXRef.current = e.nativeEvent.pageX - e.nativeEvent.locationX;
+                    const relX = Math.max(0, Math.min(sliderWidth, e.nativeEvent.pageX - trackPageXRef.current));
+                    const ratio = relX / sliderWidth;
                     const picked = Math.max(1, Math.round(1 + ratio * (maxDays - 1)));
                     setReplayDay(picked);
                   }}
                   onResponderMove={(e) => {
                     if (sliderWidth <= 0) return;
-                    const ratio = Math.max(0, Math.min(1, e.nativeEvent.locationX / sliderWidth));
+                    const relX = Math.max(0, Math.min(sliderWidth, e.nativeEvent.pageX - trackPageXRef.current));
+                    const ratio = relX / sliderWidth;
                     const picked = Math.max(1, Math.round(1 + ratio * (maxDays - 1)));
                     setReplayDay(picked);
                   }}
                   onLayout={(e) => setSliderWidth(e.nativeEvent.layout.width)}
                 >
-                  <View style={styles.sliderTrackBg} />
+                  <View pointerEvents="none" style={styles.sliderTrackBg} />
                   <View
+                    pointerEvents="none"
                     style={[
                       styles.sliderTrackFill,
                       {
@@ -184,6 +237,7 @@ export default function GardenScreen() {
                     ]}
                   />
                   <View
+                    pointerEvents="none"
                     style={[
                       styles.sliderThumb,
                       {
