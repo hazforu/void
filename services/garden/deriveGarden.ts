@@ -2,25 +2,12 @@ import { storage } from '@/services/storage/storageAdapter';
 import {
   TREE_STAGES,
   getTreeStageForDays,
-  DISCOVERY_RULES,
-  DiscoveryRule,
   HABIT_FLOWER_STAGES,
   WATER_STAGES
 } from './growthRules';
 import { extractActivitySummary, ActivitySummary, DayActivity } from './activityAdapter';
 import { getTasksState, formatLocalDate } from '@/constants/TasksStore';
 import { getJournalEntries, JournalEntry, getFirstLaunchDate } from '@/constants/JournalStore';
-
-export interface GardenDiscoveryItem {
-  id: string;
-  title: string;
-  category: 'flower' | 'water' | 'fauna' | 'stone' | 'light';
-  isUnlocked: boolean;
-  unlockedAt: string;
-  story: string;
-  unlockRequirement: string;
-  iconName: string;
-}
 
 export interface GardenHabitFlower {
   habitId: string;
@@ -64,10 +51,6 @@ export interface DerivedGardenState {
   stageIndex: number;
   nextStageName: string | null;
   daysToNextStage: number;
-  unlockedDiscoveries: GardenDiscoveryItem[];
-  lockedDiscoveries: GardenDiscoveryItem[];
-  totalDiscoveriesCount: number;
-  unlockedCount: number;
   habitFlowers: GardenHabitFlower[];
   waterStageName: string;
   pathDays: DayActivity[];
@@ -79,87 +62,38 @@ export interface DerivedGardenState {
 
 export interface GardenUnlockData {
   unlockedAtMap: Record<string, string>;
-  stickyUnlockedIds: Record<string, boolean>;
 }
 
 const STORAGE_KEY_UNLOCKED_AT = '@void_garden_unlocked_at_v1';
-const STORAGE_KEY_STICKY_DISCOVERIES = '@void_sticky_discoveries_v1';
 
 let cachedUnlockedAtMap: Record<string, string> | null = null;
-let cachedStickyUnlockedIds: Record<string, boolean> | null = null;
 
 export function getGardenUnlockData(): GardenUnlockData {
-  if (cachedUnlockedAtMap && cachedStickyUnlockedIds) {
+  if (cachedUnlockedAtMap) {
     return {
-      unlockedAtMap: { ...cachedUnlockedAtMap },
-      stickyUnlockedIds: { ...cachedStickyUnlockedIds }
+      unlockedAtMap: { ...cachedUnlockedAtMap }
     };
   }
   let unlockedAtMap: Record<string, string> = {};
-  let stickyUnlockedIds: Record<string, boolean> = {};
   try {
     const raw = storage.getItem(STORAGE_KEY_UNLOCKED_AT);
     if (raw) {
       unlockedAtMap = JSON.parse(raw);
     }
-    const stickyRaw = storage.getItem(STORAGE_KEY_STICKY_DISCOVERIES);
-    if (stickyRaw) {
-      stickyUnlockedIds = JSON.parse(stickyRaw);
-    }
   } catch {}
   cachedUnlockedAtMap = unlockedAtMap;
-  cachedStickyUnlockedIds = stickyUnlockedIds;
   return {
-    unlockedAtMap: { ...unlockedAtMap },
-    stickyUnlockedIds: { ...stickyUnlockedIds }
+    unlockedAtMap: { ...unlockedAtMap }
   };
 }
 
-export function detectAndPersistGardenUnlocks(
+export function persistStageUnlocks(
   summary: ActivitySummary,
-  unlockedAtMapArg?: Record<string, string>,
-  stickyUnlockedIdsArg?: Record<string, boolean>
-): { hasNewUnlock: boolean; newlyUnlockedItem: GardenDiscoveryItem | null } {
+  unlockedAtMapArg?: Record<string, string>
+): Record<string, string> {
   const current = getGardenUnlockData();
   const unlockedAtMap = unlockedAtMapArg ? { ...unlockedAtMapArg } : current.unlockedAtMap;
-  const stickyUnlockedIds = stickyUnlockedIdsArg ? { ...stickyUnlockedIdsArg } : current.stickyUnlockedIds;
-
   let changed = false;
-  let newlyUnlockedItem: GardenDiscoveryItem | null = null;
-
-  const context = {
-    totalTasks: summary.totalCompletedTasks,
-    totalHabitCheckIns: summary.totalHabitCheckIns,
-    activeHabitsCount: summary.activeHabitsCount,
-    cleanStreakDays: summary.cleanStreakDays,
-    urgesResistedCount: summary.urgesResistedCount,
-    journalCount: summary.journalEntriesCount,
-    activeDaysCount: summary.totalActiveDays
-  };
-
-  DISCOVERY_RULES.forEach((rule) => {
-    const conditionMet = rule.condition(context);
-    const wasUnlocked = Boolean(stickyUnlockedIds[rule.id]);
-    if (conditionMet && !wasUnlocked) {
-      stickyUnlockedIds[rule.id] = true;
-      changed = true;
-      const activeLast = summary.activeDays[summary.activeDays.length - 1];
-      const unlockDate = activeLast ? activeLast.dateKey : formatLocalDate(new Date());
-      unlockedAtMap[`discovery_${rule.id}`] = unlockDate;
-      if (!newlyUnlockedItem) {
-        newlyUnlockedItem = {
-          id: rule.id,
-          title: rule.title,
-          category: rule.category,
-          isUnlocked: true,
-          unlockedAt: unlockDate,
-          story: rule.story,
-          unlockRequirement: rule.unlockRequirement,
-          iconName: rule.id
-        };
-      }
-    }
-  });
 
   summary.activeDays.forEach((day, idx) => {
     const plantStage = getTreeStageForDays(day.dayNumber);
@@ -174,17 +108,12 @@ export function detectAndPersistGardenUnlocks(
 
   if (changed) {
     cachedUnlockedAtMap = { ...unlockedAtMap };
-    cachedStickyUnlockedIds = { ...stickyUnlockedIds };
     try {
       storage.setItem(STORAGE_KEY_UNLOCKED_AT, JSON.stringify(unlockedAtMap));
-      storage.setItem(STORAGE_KEY_STICKY_DISCOVERIES, JSON.stringify(stickyUnlockedIds));
     } catch {}
   }
 
-  return {
-    hasNewUnlock: changed,
-    newlyUnlockedItem
-  };
+  return unlockedAtMap;
 }
 
 function hashHabitId(id: string): number {
@@ -203,46 +132,10 @@ export function deriveGarden(unlockData?: GardenUnlockData): DerivedGardenState 
   const fallbackLaunch = getFirstLaunchDate();
 
   const data = unlockData || getGardenUnlockData();
-  const unlockedAtMap = data.unlockedAtMap;
-  const stickyUnlockedIds = data.stickyUnlockedIds;
+  const unlockedAtMap = persistStageUnlocks(summary, data.unlockedAtMap);
 
   const daysGrown = summary.totalActiveDays;
   const stageInfo = getTreeStageForDays(daysGrown);
-
-  const context = {
-    totalTasks: summary.totalCompletedTasks,
-    totalHabitCheckIns: summary.totalHabitCheckIns,
-    activeHabitsCount: summary.activeHabitsCount,
-    cleanStreakDays: summary.cleanStreakDays,
-    urgesResistedCount: summary.urgesResistedCount,
-    journalCount: summary.journalEntriesCount,
-    activeDaysCount: daysGrown
-  };
-
-  const unlockedDiscoveries: GardenDiscoveryItem[] = [];
-  const lockedDiscoveries: GardenDiscoveryItem[] = [];
-
-  DISCOVERY_RULES.forEach((rule) => {
-    const conditionMet = rule.condition(context);
-    const isUnlocked = Boolean(stickyUnlockedIds[rule.id]) || conditionMet;
-    const itemKey = `discovery_${rule.id}`;
-
-    const item: GardenDiscoveryItem = {
-      id: rule.id,
-      title: rule.title,
-      category: rule.category,
-      isUnlocked,
-      unlockedAt: isUnlocked ? (unlockedAtMap[itemKey] || 'Unlocked') : rule.unlockRequirement,
-      story: rule.story,
-      unlockRequirement: rule.unlockRequirement,
-      iconName: rule.id
-    };
-    if (isUnlocked) {
-      unlockedDiscoveries.push(item);
-    } else {
-      lockedDiscoveries.push(item);
-    }
-  });
 
   const habitFlowers: GardenHabitFlower[] = tasksState.habits.map((h) => {
     const checkIns = (h.completedDates || []).length;
@@ -286,13 +179,6 @@ export function deriveGarden(unlockData?: GardenUnlockData): DerivedGardenState 
     let unlockedToday: string | null = null;
     if (isStageStart && unlockedAtMap[stageKey] === day.dateKey) {
       unlockedToday = plantStage.currentStage.name;
-    } else {
-      for (const disc of unlockedDiscoveries) {
-        if (unlockedAtMap[`discovery_${disc.id}`] === day.dateKey) {
-          unlockedToday = disc.title;
-          break;
-        }
-      }
     }
 
     const items: DiaryDayItem[] = [];
@@ -384,7 +270,7 @@ export function deriveGarden(unlockData?: GardenUnlockData): DerivedGardenState 
       pageNumber: idx + 1,
       totalPages: diaryDays.length || 1,
       dateLabel: dd.dateLabel,
-      momentTitle: dd.unlockedToday ? `Unlocked ${dd.unlockedToday}` : primaryItem,
+      momentTitle: dd.unlockedToday ? `Reached ${dd.unlockedToday}` : primaryItem,
       reflectionQuote: dd.isStageStart
         ? `A new season begins: ${dd.plantStage.currentStage.subtitle}`
         : 'Every little step becomes part of your story.',
@@ -399,10 +285,6 @@ export function deriveGarden(unlockData?: GardenUnlockData): DerivedGardenState 
     stageIndex: stageInfo.stageIndex,
     nextStageName: stageInfo.nextStage?.name || null,
     daysToNextStage: stageInfo.daysToNext,
-    unlockedDiscoveries,
-    lockedDiscoveries,
-    totalDiscoveriesCount: DISCOVERY_RULES.length,
-    unlockedCount: unlockedDiscoveries.length,
     habitFlowers,
     waterStageName,
     pathDays: summary.activeDays,

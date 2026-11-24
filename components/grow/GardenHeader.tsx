@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View, Text, Pressable } from 'react-native';
-import { Sun, Sunrise, Moon, CloudRain, Flower2 } from 'lucide-react-native';
+import { Sun, Sunrise, Moon, CloudRain } from 'lucide-react-native';
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 import { AtmosphereType } from '@/constants/GardenStore';
@@ -8,10 +8,9 @@ import { AtmosphereType } from '@/constants/GardenStore';
 interface GardenHeaderProps {
   atmosphere: AtmosphereType;
   onOpenAtmosphere: () => void;
-  onOpenCollection: () => void;
 }
 
-export function GardenHeader({ atmosphere, onOpenAtmosphere, onOpenCollection }: GardenHeaderProps) {
+export function GardenHeader({ atmosphere, onOpenAtmosphere }: GardenHeaderProps) {
   const getAtmosphereIcon = () => {
     switch (atmosphere) {
       case 'morning':
@@ -37,16 +36,6 @@ export function GardenHeader({ atmosphere, onOpenAtmosphere, onOpenCollection }:
       </View>
 
       <View style={styles.headerRightActions}>
-        <Pressable
-          style={styles.actionButton}
-          onPress={onOpenCollection}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          accessibilityLabel="Open collection"
-          accessibilityRole="button"
-        >
-          <Flower2 size={20} color={Palette.warmApricot} strokeWidth={2} />
-        </Pressable>
-
         <Pressable
           style={styles.actionButton}
           onPress={onOpenAtmosphere}

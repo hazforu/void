@@ -10,7 +10,7 @@ import Animated, {
   withTiming
 } from 'react-native-reanimated';
 import { AtmosphereType } from '@/constants/GardenStore';
-import { GardenDiscoveryItem, GardenHabitFlower } from '@/services/garden/deriveGarden';
+import { GardenHabitFlower } from '@/services/garden/deriveGarden';
 import { storage } from '@/services/storage/storageAdapter';
 import {
   AtmosphereLayer,
@@ -52,16 +52,17 @@ import {
 
 interface GardenSceneProps {
   atmosphere?: AtmosphereType;
-  unlockedDiscoveries: GardenDiscoveryItem[];
   stageIndex: number;
   habitFlowers: GardenHabitFlower[];
-  onSelectElement: (elementId: string) => void;
+  onSelectElement?: (elementId: string) => void;
   cardHeight?: number;
-
   daysGrown?: number;
-
   totalTasks?: number;
   totalCompletedTasks?: number;
+  cleanStreakDays?: number;
+  urgesResistedCount?: number;
+  releasedFirefliesCount?: number;
+  firefliesCount?: number;
 }
 
 function stagePos(v: number, keys: number[]) {
@@ -128,14 +129,17 @@ interface Layer {
 
 export function GardenScene({
   atmosphere = 'moonlit',
-  unlockedDiscoveries,
   stageIndex,
   habitFlowers,
   onSelectElement,
   cardHeight,
   daysGrown,
   totalTasks,
-  totalCompletedTasks
+  totalCompletedTasks,
+  cleanStreakDays,
+  urgesResistedCount,
+  releasedFirefliesCount,
+  firefliesCount
 }: GardenSceneProps) {
   const window = useWindowDimensions();
   const [size, setSize] = useState({ w: window.width - 40, h: cardHeight ?? 400 });
@@ -149,10 +153,8 @@ export function GardenScene({
   const px = (x: number) => cam.ox + x * s;
   const py = (y: number) => cam.oy + y * s;
 
-  const has = (id: string) => unlockedDiscoveries.some((d) => d.id === id);
-
   const days = daysGrown ?? [1, 3, 7, 30, 90, 180][stageIndex] ?? 1;
-  const tasks = totalTasks ?? totalCompletedTasks ?? (has('lily_pad') ? 8 : has('stone_pond') ? 4 : 0);
+  const tasks = totalTasks ?? totalCompletedTasks ?? 0;
   const treeTo = stagePos(Math.max(1, days), TREE_DAYS);
   const levelTo = waterLevel(tasks);
 
@@ -408,8 +410,22 @@ export function GardenScene({
   items.sort((a, b) => a.y - b.y);
 
   const treeH = 130 + (390 * clamp01(treeTo / 8));
-  const fireflyCount = Math.min(cfg.fireflies, 2 + (has('fireflies') ? 6 : 0));
-  const showButterflies = cfg.butterflies > 0 && has('butterflies');
+  const earnedFireflies = firefliesCount ?? (releasedFirefliesCount ?? 0);
+  const isDay = atmosphere === 'daylight' || atmosphere === 'morning' || atmosphere === 'rainy';
+  const fireflyCount = isDay
+    ? Math.min(2, earnedFireflies)
+    : Math.min(8, Math.max(atmosphere === 'moonlit' ? 2 : 0, earnedFireflies));
+
+  const streak = cleanStreakDays ?? 0;
+  const urges = urgesResistedCount ?? 0;
+  let butterflyCount = 0;
+  if (cfg.butterflies > 0) {
+    if (streak >= 7) {
+      butterflyCount = 2;
+    } else if (urges >= 1) {
+      butterflyCount = 1;
+    }
+  }
 
   return (
     <Animated.View
@@ -452,13 +468,13 @@ export function GardenScene({
       <RainLayer w={size.w} h={size.h} rain={rain} />
 
       {FIREFLY_SPOTS.slice(0, fireflyCount).map(([x, y], i) => (
-        <Firefly key={`ff${i}`} left={px(x)} top={py(y)} duration={FIREFLY_MS[i]} />
+        <Firefly key={`ff${i}`} left={px(x)} top={py(y)} duration={FIREFLY_MS[i]} faint={isDay} />
       ))}
-      {showButterflies && (
-        <>
-          <Butterfly left={px(330)} top={py(760)} color="#E8B868" duration={4200} />
-          <Butterfly left={px(640)} top={py(720)} color="#FFE294" duration={5200} />
-        </>
+      {butterflyCount >= 1 && (
+        <Butterfly left={px(330)} top={py(760)} color="#E8B868" duration={4200} />
+      )}
+      {butterflyCount >= 2 && (
+        <Butterfly left={px(640)} top={py(720)} color="#FFE294" duration={5200} />
       )}
 
       <Pressable
@@ -466,37 +482,15 @@ export function GardenScene({
           styles.hotspot,
           { left: px(TREE_POS.x - 200), top: py(TREE_POS.y - treeH), width: 400 * s, height: treeH * s }
         ]}
-        onPress={() => onSelectElement('tree')}
+        onPress={() => onSelectElement?.('tree')}
         accessibilityRole="button"
         accessibilityLabel="Explore garden"
       />
-      {has('stone_pond') && (
-        <Pressable
-          style={[
-            styles.hotspot,
-            { left: px(STREAM_BOX.x), top: py(STREAM_BOX.y), width: STREAM_BOX.w * s, height: STREAM_BOX.h * s }
-          ]}
-          onPress={() => onSelectElement('stone_pond')}
-          accessibilityRole="button"
-          accessibilityLabel="Stream"
-        />
-      )}
-      {has('lily_pad') && (
-        <Pressable
-          style={[
-            styles.hotspot,
-            { left: px(POND_BOX.x), top: py(POND_BOX.y), width: POND_BOX.w * s, height: POND_BOX.h * s }
-          ]}
-          onPress={() => onSelectElement('lily_pad')}
-          accessibilityRole="button"
-          accessibilityLabel="Pond"
-        />
-      )}
       {patchBoxes.map((b) => (
         <Pressable
           key={`hit_${b.key}`}
           style={[styles.hotspot, { left: px(b.x), top: py(b.y), width: b.w * s, height: b.h * s }]}
-          onPress={() => onSelectElement(b.id)}
+          onPress={() => onSelectElement?.(b.id)}
           accessibilityRole="button"
           accessibilityLabel="Habit flowers"
         />

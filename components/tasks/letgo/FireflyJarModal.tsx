@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   StyleSheet,
   View,
@@ -10,7 +10,8 @@ import {
   Image,
   AccessibilityInfo,
   Easing,
-  Platform
+  Platform,
+  ScrollView
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, Sparkles, X } from 'lucide-react-native';
@@ -400,7 +401,26 @@ function CollectedFireflyItem({
   isReleasing: boolean;
   isReducedMotion: boolean;
 }) {
-  const slot = INSIDE_SLOTS[index % INSIDE_SLOTS.length];
+  const waypoints = useMemo<{ x: number; y: number }[]>(() => {
+    const pts: { x: number; y: number }[] = [];
+    let s = ((index + 1) * 9301 + 49297) % 233280;
+    const nextR = () => {
+      s = (s * 9301 + 49297) % 233280;
+      return s / 233280;
+    };
+    const startX = 26 + nextR() * 115;
+    const startY = 32 + nextR() * 148;
+    pts.push({ x: startX, y: startY });
+    for (let i = 0; i < 5; i++) {
+      pts.push({
+        x: 24 + nextR() * 120,
+        y: 30 + nextR() * 152
+      });
+    }
+    pts.push({ x: startX, y: startY });
+    return pts;
+  }, [index]);
+
   const flight = useRef(new Animated.Value(0)).current;
   const pulse = useRef(new Animated.Value(0)).current;
   const flutter = useRef(new Animated.Value(0)).current;
@@ -408,7 +428,7 @@ function CollectedFireflyItem({
   useEffect(() => {
     if (isReducedMotion || isReleasing) return;
 
-    const durFlight = slot.dur + ((index * 260) % 800);
+    const durFlight = 6200 + ((index * 1350) % 3600);
     const durPulse = 1900 + ((index * 520) % 1300);
     const durFlutter = 190 + ((index * 18) % 50);
 
@@ -416,7 +436,7 @@ function CollectedFireflyItem({
       Animated.timing(flight, {
         toValue: 1,
         duration: durFlight,
-        easing: Easing.linear,
+        easing: Easing.inOut(Easing.sin),
         useNativeDriver: USE_NATIVE_DRIVER
       })
     );
@@ -466,14 +486,14 @@ function CollectedFireflyItem({
     };
   }, [index, isReducedMotion, isReleasing]);
 
-  const driftX = flight.interpolate({
-    inputRange: [0, 0.25, 0.5, 0.75, 1],
-    outputRange: [0, slot.rx, 0, -slot.rx, 0]
+  const wanderX = flight.interpolate({
+    inputRange: [0, 0.16, 0.33, 0.5, 0.66, 0.83, 1],
+    outputRange: waypoints.map((p: { x: number; y: number }) => p.x)
   });
 
-  const driftY = flight.interpolate({
-    inputRange: [0, 0.25, 0.5, 0.75, 1],
-    outputRange: [-slot.ry, 0, slot.ry, 0, -slot.ry]
+  const wanderY = flight.interpolate({
+    inputRange: [0, 0.16, 0.33, 0.5, 0.66, 0.83, 1],
+    outputRange: waypoints.map((p: { x: number; y: number }) => p.y)
   });
 
   const wingFlapScale = flutter.interpolate({
@@ -493,35 +513,39 @@ function CollectedFireflyItem({
 
   const baseScale = 0.94 + ((index * 7) % 15) * 0.01;
 
+  const startX = waypoints[0].x;
+  const startY = waypoints[0].y;
   const spreadOffset = -60 + ((index * 37) % 120);
   const destX = NECK_OPENING_X + spreadOffset * 1.5;
-  const destY = NECK_OPENING_Y - 180 - ((index * 32) % 90);
+  const destY = NECK_OPENING_Y - 140 - ((index * 28) % 80);
+  const neckFunnelX = NECK_OPENING_X + (((index % 3) - 1) * 6);
+  const neckFunnelY = NECK_OPENING_Y + 12;
 
   const releaseFlightX = releaseAnim.interpolate({
-    inputRange: [0, 0.38, 1],
-    outputRange: [0, NECK_OPENING_X - slot.x, destX - slot.x]
+    inputRange: [0, 0.42, 1],
+    outputRange: [startX, neckFunnelX, destX]
   });
 
   const releaseFlightY = releaseAnim.interpolate({
-    inputRange: [0, 0.38, 1],
-    outputRange: [0, NECK_OPENING_Y - slot.y, destY - slot.y]
+    inputRange: [0, 0.42, 1],
+    outputRange: [startY, neckFunnelY, destY]
   });
 
   const releaseScale = releaseAnim.interpolate({
-    inputRange: [0, 0.38, 0.7, 1],
-    outputRange: [baseScale, 1.15, 0.9, 0.62]
+    inputRange: [0, 0.42, 0.7, 1],
+    outputRange: [baseScale, 0.78, 1.15, 0.4]
   });
 
   const releaseOpacity = releaseAnim.interpolate({
-    inputRange: [0, 0.38, 0.75, 1],
-    outputRange: [1, 1, 0.75, 0]
+    inputRange: [0, 0.42, 0.75, 1],
+    outputRange: [1, 1, 0.85, 0]
   });
 
   const releaseRotate = releaseAnim.interpolate({
-    inputRange: [0, 0.38, 1],
+    inputRange: [0, 0.42, 1],
     outputRange: [
       '0deg',
-      spreadOffset >= 0 ? '12deg' : '-12deg',
+      '0deg',
       spreadOffset >= 0 ? '22deg' : '-22deg'
     ]
   });
@@ -531,11 +555,11 @@ function CollectedFireflyItem({
       style={[
         styles.insideFireflyAnchor,
         {
-          left: slot.x - 17,
-          top: slot.y - 17,
+          left: -17,
+          top: -17,
           transform: [
-            { translateX: isReleasing ? releaseFlightX : driftX },
-            { translateY: isReleasing ? releaseFlightY : driftY },
+            { translateX: isReleasing ? releaseFlightX : wanderX },
+            { translateY: isReleasing ? releaseFlightY : wanderY },
             { scale: isReleasing ? releaseScale : baseScale },
             { rotate: isReleasing ? releaseRotate : '0deg' }
           ],
@@ -608,11 +632,14 @@ export function FireflyJarModal({
   const neckGlow = useRef(new Animated.Value(0)).current;
   const neckParticlesAnim = useRef(new Animated.Value(0)).current;
 
+  const unreleasedFireflies = fireflies.filter((f) => !f.released);
+  const releasedFireflies = fireflies.filter((f) => f.released);
+
   const fireflyReleaseAnims = useRef<Animated.Value[]>([]).current;
 
-  if (fireflyReleaseAnims.length !== fireflies.length) {
+  if (fireflyReleaseAnims.length !== unreleasedFireflies.length) {
     fireflyReleaseAnims.length = 0;
-    for (let i = 0; i < fireflies.length; i++) {
+    for (let i = 0; i < unreleasedFireflies.length; i++) {
       fireflyReleaseAnims.push(new Animated.Value(0));
     }
   }
@@ -669,7 +696,7 @@ export function FireflyJarModal({
   }, [visible, newFireflyId]);
 
   const handleRelease = () => {
-    if (fireflies.length === 0 || isReleasing) return;
+    if (unreleasedFireflies.length === 0 || isReleasing) return;
     setIsReleasing(true);
     setSelectedFirefly(null);
 
@@ -811,8 +838,10 @@ export function FireflyJarModal({
             <View style={styles.headerTitleWrap}>
               <Text style={styles.headerTitle}>Milestone Fireflies</Text>
               <Text style={styles.headerSubtitle}>
-                {fireflies.length > 0
-                  ? `${fireflies.length} ${fireflies.length === 1 ? 'memory' : 'memories'} collected`
+                {unreleasedFireflies.length > 0
+                  ? `${unreleasedFireflies.length} glowing in jar`
+                  : releasedFireflies.length > 0
+                  ? `${releasedFireflies.length} lighting the garden`
                   : 'A quiet vessel of light'}
               </Text>
             </View>
@@ -864,7 +893,7 @@ export function FireflyJarModal({
                 ]}
                 pointerEvents="box-none"
               >
-                {fireflies.map((firefly, index) => (
+                {unreleasedFireflies.map((firefly, index) => (
                   <CollectedFireflyItem
                     key={firefly.id}
                     firefly={firefly}
@@ -931,6 +960,7 @@ export function FireflyJarModal({
                 </View>
                 <Text style={styles.memoryCardDate}>
                   Earned on {selectedFirefly?.earnedDate}
+                  {selectedFirefly?.released ? ' · Lighting your garden' : ''}
                 </Text>
                 <Text style={styles.memoryCardBody}>"{selectedFirefly?.message}"</Text>
               </View>
@@ -938,11 +968,11 @@ export function FireflyJarModal({
               <View style={styles.hintCard}>
                 <Sparkles size={16} color={Palette.warmApricot} />
                 <Text style={styles.hintCardText}>
-                  {releasedMessage
-                    ? 'Your fireflies now light up the garden.'
-                    : fireflies.length > 0
-                      ? 'Tap a firefly inside the jar to revisit its memory.'
-                      : 'Reach milestones to gather glowing memories in your jar.'}
+                  {unreleasedFireflies.length === 0
+                    ? releasedFireflies.length > 0
+                      ? 'All memories have been released into the night sky. Reach your next milestone to catch a new firefly.'
+                      : 'Reach milestones to gather glowing memories in your jar.'
+                    : 'Tap a firefly inside the jar to revisit its memory.'}
                 </Text>
               </View>
             )}
@@ -951,10 +981,10 @@ export function FireflyJarModal({
           <View style={styles.bottomBar}>
             <Pressable
               onPress={handleRelease}
-              disabled={fireflies.length === 0 || isReleasing}
+              disabled={unreleasedFireflies.length === 0 || isReleasing}
               style={[
                 styles.releaseButton,
-                (fireflies.length === 0 || isReleasing) && styles.releaseButtonDisabled
+                (unreleasedFireflies.length === 0 || isReleasing) && styles.releaseButtonDisabled
               ]}
               accessibilityLabel="Release fireflies to garden"
               accessibilityRole="button"
@@ -962,7 +992,7 @@ export function FireflyJarModal({
               <Sparkles
                 size={18}
                 color={
-                  fireflies.length === 0 || isReleasing
+                  unreleasedFireflies.length === 0 || isReleasing
                     ? Palette.obsidianTextSubtle
                     : '#1C1612'
                 }
@@ -970,14 +1000,14 @@ export function FireflyJarModal({
               <Text
                 style={[
                   styles.releaseButtonText,
-                  (fireflies.length === 0 || isReleasing) && styles.releaseButtonTextDisabled
+                  (unreleasedFireflies.length === 0 || isReleasing) && styles.releaseButtonTextDisabled
                 ]}
               >
                 {isReleasing
                   ? 'Releasing to Garden...'
-                  : unreleasedCount > 0
-                    ? `Release ${unreleasedCount} to Garden`
-                    : 'Empty the Jar'}
+                  : unreleasedFireflies.length > 0
+                  ? `Release ${unreleasedFireflies.length} to Garden`
+                  : 'All Memories in Garden'}
               </Text>
             </Pressable>
           </View>

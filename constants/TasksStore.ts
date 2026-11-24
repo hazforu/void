@@ -86,55 +86,33 @@ export interface ResetJourney {
   completed?: boolean;
 }
 
-export const MONTH_NAMES = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec'
-];
+import {
+  MONTH_NAMES,
+  formatLocalDate,
+  parseDateStringToDate,
+  getDaysDifference,
+  getPastDate,
+  getMondayOfWeek,
+  isTaskDueToday,
+  isTaskOverdue,
+  formatTaskDueDateDisplay,
+  getNextRescheduleDate,
+  resolveDueDateToIso
+} from '@/utils/date';
 
-export function formatLocalDate(d: Date = new Date()): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-export function parseDateStringToDate(str: string): Date {
-  if (!str) return new Date();
-  if (str.includes('-')) {
-    const parts = str.split('-').map(Number);
-    if (parts.length === 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
-      return new Date(parts[0], parts[1] - 1, parts[2]);
-    }
-  }
-  const parsed = new Date(str);
-  if (!isNaN(parsed.getTime())) {
-    return parsed;
-  }
-  return new Date();
-}
-
-export function getDaysDifference(dateStr1: string, dateStr2: string): number {
-  try {
-    const dt1 = parseDateStringToDate(dateStr1);
-    const dt2 = parseDateStringToDate(dateStr2);
-    dt1.setHours(0, 0, 0, 0);
-    dt2.setHours(0, 0, 0, 0);
-    const diff = dt2.getTime() - dt1.getTime();
-    return Math.max(0, Math.round(diff / 86400000));
-  } catch {
-    return 0;
-  }
-}
+export {
+  MONTH_NAMES,
+  formatLocalDate,
+  parseDateStringToDate,
+  getDaysDifference,
+  getPastDate,
+  getMondayOfWeek,
+  isTaskDueToday,
+  isTaskOverdue,
+  formatTaskDueDateDisplay,
+  getNextRescheduleDate,
+  resolveDueDateToIso
+};
 
 export function getMilestonesForTarget(targetDays: number): number[] {
   if (targetDays <= 7) return [1, 3, 5, 7];
@@ -145,12 +123,6 @@ export function getMilestonesForTarget(targetDays: number): number[] {
   const m2 = Math.max(m1 + 1, Math.round(targetDays * 0.25));
   const m3 = Math.max(m2 + 1, Math.round(targetDays * 0.5));
   return [m1, m2, m3, targetDays];
-}
-
-export function getPastDate(daysAgo: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - daysAgo);
-  return formatLocalDate(d);
 }
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -194,15 +166,6 @@ export function calculateHabitStreak(completedDates: string[], habit?: HabitItem
   }
 
   return streak;
-}
-
-export function getMondayOfWeek(d: Date = new Date()): Date {
-  const date = new Date(d);
-  const day = date.getDay();
-  const diff = date.getDate() - day + (day === 0 ? -6 : 1);
-  date.setDate(diff);
-  date.setHours(0, 0, 0, 0);
-  return date;
 }
 
 export const initialTasks: TaskItem[] = [];
@@ -294,24 +257,48 @@ export function autoAwardMilestones(journey: ResetJourney, existingFireflies: Fi
 
   const todayStr = formatLocalDate(new Date());
 
-  targetMilestones.forEach((m) => {
-    const reached = journey.cleanStreakDays >= m || journey.totalDays >= m;
-    if (reached && !updatedMilestones.includes(m)) {
-      updatedMilestones.push(m);
-      const meta = milestoneTitles[m] || {
-        title: `${m} Days of Freedom`,
-        message: 'A little more peace, one day at a time.'
-      };
+  const streakDays = Math.max(0, journey.cleanStreakDays || 0);
+  for (let d = 1; d <= streakDays; d++) {
+    const dayFireflyId = `ff_${journey.id}_day_${d}`;
+    const exists = newFireflies.some((ff) => ff.id === dayFireflyId);
+    if (!exists) {
       newFireflies.unshift({
-        id: `ff_${journey.id}_${m}`,
+        id: dayFireflyId,
         goalId: journey.id,
-        milestoneDays: m,
-        title: meta.title,
-        message: meta.message,
+        milestoneDays: d,
+        title: `Day ${d} of Freedom`,
+        message: d === 1
+          ? 'A single day of choosing stillness and peace.'
+          : `Quiet consistency for ${d} mindful days.`,
         earnedDate: todayStr,
         released: false
       });
       hasNew = true;
+    }
+  }
+
+  targetMilestones.forEach((m) => {
+    const reached = journey.cleanStreakDays >= m;
+    if (reached && !updatedMilestones.includes(m)) {
+      updatedMilestones.push(m);
+      const milestoneFireflyId = `ff_${journey.id}_milestone_${m}`;
+      const exists = newFireflies.some((ff) => ff.id === milestoneFireflyId);
+      if (!exists) {
+        const meta = milestoneTitles[m] || {
+          title: `${m} Days Milestone`,
+          message: 'A little more peace, one day at a time.'
+        };
+        newFireflies.unshift({
+          id: milestoneFireflyId,
+          goalId: journey.id,
+          milestoneDays: m,
+          title: meta.title,
+          message: meta.message,
+          earnedDate: todayStr,
+          released: false
+        });
+        hasNew = true;
+      }
     }
   });
 
@@ -744,18 +731,38 @@ export function removeHabit(id: string) {
 
 export function recordUrgeResisted() {
   const now = new Date();
+  const dateFormatted = formatLocalDate(now);
   const urge: UrgeRecord = {
     id: `urge_${Date.now()}`,
-    date: formatLocalDate(now),
+    date: dateFormatted,
     timestamp: now.getTime()
   };
-  const updatedReset = {
+  const updatedReset = syncGoalMetrics({
     ...currentState.reset,
     urgesResisted: [urge, ...(currentState.reset.urgesResisted || [])]
+  });
+
+  const urgeFireflyId = `ff_${currentState.reset.id}_urge_${urge.id}`;
+  const urgeFirefly: FireflyMemory = {
+    id: urgeFireflyId,
+    goalId: currentState.reset.id,
+    milestoneDays: currentState.reset.cleanStreakDays || 1,
+    title: 'Urge Resisted',
+    message: 'You took a deep breath, paused, and held firm.',
+    earnedDate: dateFormatted,
+    released: false
   };
+
+  const { journey, fireflies } = autoAwardMilestones(updatedReset, [
+    urgeFirefly,
+    ...currentState.fireflies
+  ]);
+
   currentState = {
     ...currentState,
-    reset: updatedReset
+    reset: journey,
+    fireflies,
+    hasUnreadFirefly: true
   };
   notify();
 }
@@ -823,7 +830,8 @@ export function recordSlip(trigger: string, note?: string) {
   const updatedSlips = [slip, ...(currentState.reset.slips || [])];
   const synced = syncGoalMetrics({
     ...currentState.reset,
-    slips: updatedSlips
+    slips: updatedSlips,
+    earnedMilestones: []
   });
   currentState = {
     ...currentState,

@@ -8,7 +8,7 @@ import { font } from '@/constants/Theme';
 interface MilestoneTrackProps {
   milestones: number[];
   currentStreak: number;
-  earnedMilestones: number[];
+  earnedMilestones?: number[];
   onSelectMilestone: (days: number, isEarned: boolean, daysLeft: number) => void;
 }
 
@@ -43,7 +43,6 @@ function SproutIcon({ earned }: { earned: boolean }) {
 export function MilestoneTrack({
   milestones,
   currentStreak,
-  earnedMilestones,
   onSelectMilestone
 }: MilestoneTrackProps) {
   const totalCount = milestones.length;
@@ -53,10 +52,8 @@ export function MilestoneTrack({
   if (totalCount > 1) {
     if (currentStreak >= milestones[totalCount - 1]) {
       progressRatio = 1;
-    } else if (currentStreak <= 0) {
+    } else if (currentStreak <= milestones[0]) {
       progressRatio = 0;
-    } else if (currentStreak < milestones[0]) {
-      progressRatio = (currentStreak / milestones[0]) / (totalCount - 1);
     } else {
       for (let i = 0; i < totalCount - 1; i++) {
         const start = milestones[i];
@@ -78,16 +75,18 @@ export function MilestoneTrack({
 
       <View style={styles.trackWrapper}>
         <View style={styles.trackLineBase} />
-        <View
-          style={[
-            styles.trackLineActive,
-            { width: `${Math.max(0, Math.min(100, progressRatio * 100))}%` }
-          ]}
-        />
+        <View style={styles.trackLineInner} pointerEvents="none">
+          <View
+            style={[
+              styles.trackLineActive,
+              { width: `${Math.max(0, Math.min(100, progressRatio * 100))}%` }
+            ]}
+          />
+        </View>
 
         <View style={styles.nodesRow}>
           {milestones.map((m) => {
-            const isEarned = earnedMilestones.includes(m);
+            const isEarned = currentStreak >= m;
             const remaining = Math.max(0, m - currentStreak);
 
             return (
@@ -169,15 +168,19 @@ const styles = StyleSheet.create({
   trackLineBase: {
     position: 'absolute',
     top: 31,
-    left: 23,
-    right: 23,
+    left: 30,
+    right: 30,
     height: 2,
     backgroundColor: 'rgba(255, 255, 255, 0.12)'
   },
-  trackLineActive: {
+  trackLineInner: {
     position: 'absolute',
     top: 31,
-    left: 23,
+    left: 30,
+    right: 30,
+    height: 2.5
+  },
+  trackLineActive: {
     height: 2.5,
     backgroundColor: '#D4A373'
   },
@@ -246,4 +249,3 @@ const styles = StyleSheet.create({
     color: Palette.obsidianTextSubtle
   }
 });
-

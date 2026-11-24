@@ -7,7 +7,7 @@ import {
   Modal,
   Dimensions
 } from 'react-native';
-import { X, Sun, Sunrise, Moon, CloudRain, Check } from 'lucide-react-native';
+import { X, Sun, Sunrise, Moon, CloudRain } from 'lucide-react-native';
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 import { AtmosphereType } from '@/constants/GardenStore';
@@ -21,7 +21,41 @@ interface AtmosphereSheetProps {
   onClose: () => void;
 }
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const ATMOSPHERE_CONFIG: Record<
+  AtmosphereType,
+  { label: string; icon: React.ComponentType<any>; color: string; bg: string }
+> = {
+  morning: {
+    label: 'Morning',
+    icon: Sun,
+    color: '#F59E0B',
+    bg: 'rgba(245, 158, 11, 0.12)'
+  },
+  daylight: {
+    label: 'Daylight',
+    icon: Sun,
+    color: '#FBBF24',
+    bg: 'rgba(251, 191, 36, 0.12)'
+  },
+  sunset: {
+    label: 'Sunset',
+    icon: Sunrise,
+    color: '#F97316',
+    bg: 'rgba(249, 115, 22, 0.12)'
+  },
+  moonlit: {
+    label: 'Moonlit',
+    icon: Moon,
+    color: Palette.warmApricot,
+    bg: 'rgba(212, 163, 115, 0.12)'
+  },
+  rainy: {
+    label: 'Rainy',
+    icon: CloudRain,
+    color: '#94A3B8',
+    bg: 'rgba(148, 163, 184, 0.12)'
+  }
+};
 
 const ATMOSPHERES: { id: AtmosphereType; label: string; icon: React.ComponentType<any> }[] = [
   { id: 'morning', label: 'Morning', icon: Sun },
@@ -39,6 +73,9 @@ export function AtmosphereSheet({
   onToggleAuto,
   onClose
 }: AtmosphereSheetProps) {
+  const currentConfig = ATMOSPHERE_CONFIG[currentAtmosphere] || ATMOSPHERE_CONFIG.moonlit;
+  const CurrentIcon = currentConfig.icon;
+
   return (
     <Modal
       visible={visible}
@@ -62,8 +99,8 @@ export function AtmosphereSheet({
             </Pressable>
           </View>
 
-          <View style={styles.previewCircleWrap}>
-            <Moon size={54} color={Palette.warmApricot} strokeWidth={1.8} />
+          <View style={[styles.previewCircleWrap, { backgroundColor: currentConfig.bg, borderColor: currentConfig.color }]}>
+            <CurrentIcon size={54} color={currentConfig.color} strokeWidth={1.8} />
             <View style={styles.previewInnerBorder} pointerEvents="none" />
           </View>
 

@@ -39,8 +39,8 @@ import { useColorScheme } from '@/components/useColorScheme';
 import { useScale } from '@/constants/Responsive';
 import { useTasksStore, TaskItem, HabitItem } from '@/constants/TasksStore';
 import { useMoodStore, formatDateKey, MoodType, moodConfig } from '@/constants/MoodStore';
+import { isTaskDueToday } from '@/utils/date';
 import { useGardenStore } from '@/constants/GardenStore';
-import { getFirstLaunchDate } from '@/constants/JournalStore';
 import { ThePauseModal } from '@/components/tasks/letgo/ThePauseModal';
 
 interface FocusItem {
@@ -335,16 +335,7 @@ function HeroCard() {
   const plantHeight = plantWidth * (1024 / 1536);
 
   const { derived } = useGardenStore();
-  const daysGrown = useMemo(() => {
-    try {
-      const launch = new Date(getFirstLaunchDate());
-      const now = new Date();
-      const diff = Math.floor((now.getTime() - launch.getTime()) / (1000 * 60 * 60 * 24));
-      return Math.max(1, diff + 1);
-    } catch {
-      return Math.max(1, derived.daysGrown);
-    }
-  }, [derived.daysGrown]);
+  const daysGrown = Math.max(1, derived.daysGrown);
 
   const initialIsDay = isDayTime();
   const sunProgress = useSharedValue(initialIsDay ? 1 : 0);
@@ -533,7 +524,7 @@ function buildDayBloom(
     if (t.completedAt && formatDateKey(new Date(t.completedAt)) === dateKey) {
       return true;
     }
-    if (t.dueDate === dateKey || (isToday && t.dueDate === 'Today')) {
+    if (isTaskDueToday(t.dueDate, dateKey)) {
       return true;
     }
     return false;
@@ -597,7 +588,7 @@ export default function HomeScreen() {
       }));
 
     const taskItems: FocusItem[] = allTasks
-      .filter((t) => t.dueDate === 'Today' || t.dueDate === todayStr || (t.completedAt && formatDateKey(new Date(t.completedAt)) === todayStr))
+      .filter((t) => isTaskDueToday(t.dueDate, todayStr) || (t.completedAt && formatDateKey(new Date(t.completedAt)) === todayStr))
       .map((t) => ({
         id: t.id,
         kind: 'task',

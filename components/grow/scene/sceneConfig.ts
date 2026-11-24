@@ -24,6 +24,25 @@ export const SHADOW = require('@/assets/illustration/grow/ground/shadow_soft.web
 
 export const TREE_POS = { x: 560, y: 872 };
 
+export interface TreeStageConfig {
+  id: string;
+  name: string;
+  minDays: number;
+  subtitle: string;
+}
+
+export const TREE_STAGES: TreeStageConfig[] = [
+  { id: 'seed', name: 'Seed', minDays: 1, subtitle: 'A quiet beginning in dark soil.' },
+  { id: 'sprout', name: 'Sprout', minDays: 3, subtitle: 'Tender leaves reaching upward.' },
+  { id: 'seedling', name: 'Seedling', minDays: 5, subtitle: 'Taking hold and steadying.' },
+  { id: 'sapling', name: 'Sapling', minDays: 7, subtitle: 'Your garden is thriving.' },
+  { id: 'young_sapling', name: 'Young Sapling', minDays: 14, subtitle: 'Branches spreading patiently.' },
+  { id: 'young_tree', name: 'Young Tree', minDays: 30, subtitle: 'Deep roots and resilient branches.' },
+  { id: 'thriving_tree', name: 'Thriving Tree', minDays: 60, subtitle: 'Broad leaves greeting every dawn.' },
+  { id: 'mature_tree', name: 'Mature Tree', minDays: 90, subtitle: 'A sheltering canopy of calm.' },
+  { id: 'flourishing_tree', name: 'Flourishing Tree', minDays: 180, subtitle: 'Full radiant botanical life.' }
+];
+
 export const TREE_DAYS = [1, 3, 5, 7, 14, 30, 60, 90, 180];
 export const TREE_FRAMES: SpriteFrame[] = [
   { src: require('@/assets/illustration/grow/tree/seed_mound.webp'), w: 204, h: 131, dw: 125, gap: 0, start: 1.0 },

@@ -13,14 +13,12 @@ import Colors, { Palette } from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { font } from '@/constants/Theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useGardenStore } from '@/constants/GardenStore';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme];
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, 8);
-  const { hasUnreadUnlock } = useGardenStore();
 
   return (
     <Tabs
@@ -99,7 +97,6 @@ export default function TabLayout() {
           tabBarIcon: ({ color, focused }) => (
             <View style={styles.tabIconWrapper}>
               <Sprout size={20} color={color} strokeWidth={focused ? 2.2 : 1.7} />
-              {hasUnreadUnlock && <View style={styles.growUnreadDot} />}
               {focused && <View style={styles.activeTabUnderline} />}
             </View>
           ),
@@ -133,14 +130,5 @@ const styles = StyleSheet.create({
     borderRadius: 1,
     backgroundColor: Palette.warmApricot,
     marginTop: 3,
-  },
-  growUnreadDot: {
-    position: 'absolute',
-    top: -2,
-    right: -4,
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: Palette.warmApricot,
   },
 });

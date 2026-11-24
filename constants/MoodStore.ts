@@ -93,16 +93,8 @@ function notify() {
   persistMoods();
 }
 
-export function formatDateKey(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-export function getTodayDateKey(): string {
-  return formatDateKey(new Date());
-}
+import { formatDateKey, getTodayDateKey } from '@/utils/date';
+export { formatDateKey, getTodayDateKey };
 
 export function getMoodForDate(dateKey: string): MoodType | null {
   return memoryMoods[dateKey] || null;

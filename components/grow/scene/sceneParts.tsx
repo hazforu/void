@@ -737,7 +737,7 @@ export function FogDrift({
   );
 }
 
-export function Firefly({ left, top, duration }: { left: number; top: number; duration: number }) {
+export function Firefly({ left, top, duration, faint }: { left: number; top: number; duration: number; faint?: boolean }) {
   const x = useSharedValue(0);
   const y = useSharedValue(0);
   const glow = useSharedValue(0.2);
@@ -759,7 +759,7 @@ export function Firefly({ left, top, duration }: { left: number; top: number; du
     };
   }, [duration, x, y, glow]);
   const style = useAnimatedStyle(() => ({
-    opacity: glow.value,
+    opacity: faint ? glow.value * 0.45 : glow.value,
     transform: [{ translateX: x.value }, { translateY: y.value }]
   }));
   return (

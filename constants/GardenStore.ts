@@ -4,40 +4,16 @@ import { subscribeTasksState } from './TasksStore';
 import { subscribeJournal } from './JournalStore';
 import {
   deriveGarden,
-  DerivedGardenState,
-  GardenDiscoveryItem,
-  detectAndPersistGardenUnlocks
+  DerivedGardenState
 } from '@/services/garden/deriveGarden';
-import { extractActivitySummary } from '@/services/garden/activityAdapter';
 import { storage } from '@/services/storage/storageAdapter';
 
 export type AtmosphereType = 'morning' | 'daylight' | 'sunset' | 'moonlit' | 'rainy';
 
-export interface GardenItem {
-  id: string;
-  type: string;
-  title: string;
-  subtitle: string;
-  description: string;
-  unlockedAt: string;
-  category: 'anchor' | 'water' | 'flora' | 'fauna' | 'stone';
-  memoryQuote?: string;
-}
-
-export interface GardenMilestone {
-  id: string;
-  title: string;
-  subtitle: string;
-  unlockedDate: string;
-  iconType: 'sprout' | 'stream' | 'butterfly' | 'flower';
-}
-
 export interface GardenStoreState {
   atmosphere: AtmosphereType;
   autoAtmosphere: boolean;
-  dismissedDiscoveryIds: string[];
   derived: DerivedGardenState;
-  newDiscovery: GardenDiscoveryItem | null;
 }
 
 const STORAGE_KEY_SETTINGS = '@void_living_garden_settings_v1';
@@ -53,7 +29,6 @@ export function getAutoAtmosphere(): AtmosphereType {
 
 let storedAtmosphere: AtmosphereType = 'moonlit';
 let storedAutoAtmosphere = true;
-let storedDismissedDiscoveryIds: string[] = [];
 
 function loadSettings() {
   try {
@@ -62,7 +37,6 @@ function loadSettings() {
       const parsed = JSON.parse(raw);
       if (parsed.atmosphere) storedAtmosphere = parsed.atmosphere;
       if (typeof parsed.autoAtmosphere === 'boolean') storedAutoAtmosphere = parsed.autoAtmosphere;
-      if (Array.isArray(parsed.dismissedDiscoveryIds)) storedDismissedDiscoveryIds = parsed.dismissedDiscoveryIds;
     }
   } catch {}
 }
@@ -81,8 +55,7 @@ function flushGardenPersistence() {
       STORAGE_KEY_SETTINGS,
       JSON.stringify({
         atmosphere: storedAtmosphere,
-        autoAtmosphere: storedAutoAtmosphere,
-        dismissedDiscoveryIds: storedDismissedDiscoveryIds
+        autoAtmosphere: storedAutoAtmosphere
       })
     );
   } catch (err) {
@@ -109,23 +82,12 @@ try {
   });
 } catch {}
 
-const initialSummary = extractActivitySummary();
-detectAndPersistGardenUnlocks(initialSummary);
 let currentDerived = deriveGarden();
-
-function computeNewDiscovery(derived: DerivedGardenState): GardenDiscoveryItem | null {
-  const newlyUnlocked = derived.unlockedDiscoveries.find(
-    (item) => !storedDismissedDiscoveryIds.includes(item.id)
-  );
-  return newlyUnlocked || null;
-}
 
 let currentStoreState: GardenStoreState = {
   atmosphere: storedAutoAtmosphere ? getAutoAtmosphere() : storedAtmosphere,
   autoAtmosphere: storedAutoAtmosphere,
-  dismissedDiscoveryIds: storedDismissedDiscoveryIds,
-  derived: currentDerived,
-  newDiscovery: computeNewDiscovery(currentDerived)
+  derived: currentDerived
 };
 
 const storeListeners = new Set<(state: GardenStoreState) => void>();
@@ -141,13 +103,10 @@ function notifyStore() {
 }
 
 function recomputeDerived() {
-  const summary = extractActivitySummary();
-  detectAndPersistGardenUnlocks(summary);
   currentDerived = deriveGarden();
   currentStoreState = {
     ...currentStoreState,
-    derived: currentDerived,
-    newDiscovery: computeNewDiscovery(currentDerived)
+    derived: currentDerived
   };
   notifyStore();
 }
@@ -182,24 +141,7 @@ export function setGardenAutoAtmosphere(enabled: boolean) {
   notifyStore();
 }
 
-export function dismissGardenDiscovery(id: string) {
-  if (!storedDismissedDiscoveryIds.includes(id)) {
-    storedDismissedDiscoveryIds = [...storedDismissedDiscoveryIds, id];
-    currentStoreState = {
-      ...currentStoreState,
-      dismissedDiscoveryIds: storedDismissedDiscoveryIds,
-      newDiscovery: null
-    };
-    notifyStore();
-  }
-}
-
 export function resetGardenToBeginning() {
-  storedDismissedDiscoveryIds = [];
-  currentStoreState = {
-    ...currentStoreState,
-    dismissedDiscoveryIds: []
-  };
   recomputeDerived();
 }
 
@@ -216,11 +158,8 @@ export function useGardenStore() {
     derived: state.derived,
     atmosphere: state.atmosphere,
     autoAtmosphere: state.autoAtmosphere,
-    newDiscovery: state.newDiscovery,
-    hasUnreadUnlock: Boolean(state.newDiscovery),
     setAtmosphere: setGardenAtmosphere,
     setAutoAtmosphere: setGardenAutoAtmosphere,
-    dismissDiscovery: dismissGardenDiscovery,
     resetGarden: resetGardenToBeginning,
     refreshGarden: recomputeDerived
   };
