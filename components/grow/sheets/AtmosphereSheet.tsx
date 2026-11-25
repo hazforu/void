@@ -4,8 +4,7 @@ import {
   View,
   Text,
   Pressable,
-  Modal,
-  Dimensions
+  Modal
 } from 'react-native';
 import { X, Sun, Sunrise, Moon, CloudRain } from 'lucide-react-native';
 import { Palette } from '@/constants/Colors';
@@ -99,9 +98,9 @@ export function AtmosphereSheet({
             </Pressable>
           </View>
 
-          <View style={[styles.previewCircleWrap, { backgroundColor: currentConfig.bg, borderColor: currentConfig.color }]}>
+          <View style={[styles.previewCircleWrap, { borderColor: currentConfig.color }]}>
+            <View style={[styles.previewTintFill, { backgroundColor: currentConfig.bg }]} pointerEvents="none" />
             <CurrentIcon size={54} color={currentConfig.color} strokeWidth={1.8} />
-            <View style={styles.previewInnerBorder} pointerEvents="none" />
           </View>
 
           <View style={styles.pillsRow}>
@@ -194,18 +193,10 @@ const styles = StyleSheet.create({
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#1C1510',
-    shadowColor: Palette.warmApricot,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 4
+    backgroundColor: '#16110E'
   },
-  previewInnerBorder: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: 80,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)'
+  previewTintFill: {
+    ...StyleSheet.absoluteFill
   },
   pillsRow: {
     flexDirection: 'row',

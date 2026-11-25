@@ -1,13 +1,11 @@
 import { storage } from '@/services/storage/storageAdapter';
 import {
-  TREE_STAGES,
   getTreeStageForDays,
-  HABIT_FLOWER_STAGES,
   WATER_STAGES
 } from './growthRules';
 import { extractActivitySummary, ActivitySummary, DayActivity } from './activityAdapter';
 import { getTasksState, formatLocalDate } from '@/constants/TasksStore';
-import { getJournalEntries, JournalEntry, getFirstLaunchDate } from '@/constants/JournalStore';
+import { getJournalEntries, getFirstLaunchDate } from '@/constants/JournalStore';
 
 export interface GardenHabitFlower {
   habitId: string;

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutChangeEvent, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { LayoutChangeEvent, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -39,8 +39,6 @@ import {
   GROUND,
   MEMBERS,
   PATCHES,
-  POND_BOX,
-  STREAM_BOX,
   TREE_DAYS,
   TREE_FRAMES,
   TREE_POS,

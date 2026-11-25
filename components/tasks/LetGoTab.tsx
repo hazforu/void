@@ -44,7 +44,6 @@ export interface LetGoTabProps {
   updateReset: (updates: Partial<ResetJourney>) => void;
   recordSlip: (trigger: string, note?: string) => void;
   recordUrgeResisted: () => void;
-  awardMilestone: (days: number) => boolean;
   releaseAllFireflies: () => void;
   clearUnreadFirefly: () => void;
 }
@@ -57,7 +56,6 @@ export function LetGoTab({
   updateReset,
   recordSlip,
   recordUrgeResisted,
-  awardMilestone,
   releaseAllFireflies,
   clearUnreadFirefly
 }: LetGoTabProps) {

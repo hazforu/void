@@ -1418,18 +1418,21 @@ const styles = StyleSheet.create({
     ...font('sans', '600'),
   },
   dateNumberCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 6,
   },
   dateNumberCircleSelected: {
     backgroundColor: '#D4A373',
+    borderColor: '#D4A373',
   },
   dateNumberCircleToday: {
-    borderWidth: 1,
     borderColor: 'rgba(212, 163, 115, 0.6)',
   },
   dateNumberText: {

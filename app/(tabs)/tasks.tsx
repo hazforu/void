@@ -16,8 +16,10 @@ import { TodosTab } from '@/components/tasks/TodosTab';
 import { HabitsTab } from '@/components/tasks/HabitsTab';
 import { LetGoTab } from '@/components/tasks/LetGoTab';
 import { AddTaskSheet } from '@/components/tasks/AddTaskSheet';
+import { AnimatedPagerView, PagerTabBar, usePagerNav } from '@/components/navigation/PagerTabs';
 
 type PrimaryTab = 'todos' | 'habits' | 'letgo';
+const PRIMARY_TABS: PrimaryTab[] = ['todos', 'habits', 'letgo'];
 
 export default function TasksScreen() {
   const insets = useSafeAreaInsets();
@@ -43,7 +45,6 @@ export default function TasksScreen() {
     updateReset,
     recordSlip,
     recordUrgeResisted,
-    awardMilestone,
     releaseAllFireflies,
     clearUnreadFirefly
   } = useTasksStore();
@@ -53,6 +54,10 @@ export default function TasksScreen() {
   const [showAddHabitModal, setShowAddHabitModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchModal, setShowSearchModal] = useState(false);
+
+  const pager = usePagerNav({
+    onIndexChange: (i) => setActiveTab(PRIMARY_TABS[i]),
+  });
 
   return (
     <View style={[styles.rootContainer, { paddingTop: insets.top }]}>
@@ -69,60 +74,28 @@ export default function TasksScreen() {
         </View>
       </View>
 
-      <View style={[styles.primaryTabsBar, activeTab === 'letgo' && styles.primaryTabsBarLetGo]}>
-        <Pressable
-          style={styles.primaryTabItem}
-          onPress={() => setActiveTab('todos')}
-          accessibilityLabel="To-dos"
-        >
-          <Text
-            style={[
-              styles.primaryTabText,
-              activeTab === 'todos' ? styles.primaryTabTextActive : styles.primaryTabTextInactive,
-              { fontSize: fs(15) }
-            ]}
-          >
-            To-dos
-          </Text>
-          {activeTab === 'todos' && <View style={styles.primaryTabUnderline} />}
-        </Pressable>
+      <PagerTabBar
+        labels={['To-dos', 'Habits', 'Let Go']}
+        position={pager.position}
+        onPress={pager.goTo}
+        style={[styles.primaryTabsBar, activeTab === 'letgo' && styles.primaryTabsBarLetGo]}
+        textStyle={[styles.primaryTabText, { fontSize: fs(15) }]}
+        activeColor={Palette.obsidianText}
+        inactiveColor={Palette.obsidianTextMuted}
+        underlineColor={Palette.warmApricot}
+      />
 
-        <Pressable
-          style={styles.primaryTabItem}
-          onPress={() => setActiveTab('habits')}
-          accessibilityLabel="Habits"
-        >
-          <Text
-            style={[
-              styles.primaryTabText,
-              activeTab === 'habits' ? styles.primaryTabTextActive : styles.primaryTabTextInactive,
-              { fontSize: fs(15) }
-            ]}
-          >
-            Habits
-          </Text>
-          {activeTab === 'habits' && <View style={styles.primaryTabUnderline} />}
-        </Pressable>
-
-        <Pressable
-          style={styles.primaryTabItem}
-          onPress={() => setActiveTab('letgo')}
-          accessibilityLabel="Let Go"
-        >
-          <Text
-            style={[
-              styles.primaryTabText,
-              activeTab === 'letgo' ? styles.primaryTabTextActive : styles.primaryTabTextInactive,
-              { fontSize: fs(15) }
-            ]}
-          >
-            Let Go
-          </Text>
-          {activeTab === 'letgo' && <View style={styles.primaryTabUnderline} />}
-        </Pressable>
-      </View>
-
-      {activeTab === 'todos' && (
+      <AnimatedPagerView
+        ref={pager.pagerRef}
+        style={styles.modeContent}
+        initialPage={0}
+        offscreenPageLimit={2}
+        overScrollMode="never"
+        onPageScroll={pager.onPageScroll}
+        onPageScrollStateChanged={pager.onPageScrollStateChanged}
+        onPageSelected={pager.onPageSelected}
+      >
+      <View key="todos" collapsable={false} style={styles.page}>
         <TodosTab
           tasks={tasks}
           toggleTask={toggleTask}
@@ -134,9 +107,9 @@ export default function TasksScreen() {
           showSearchModal={showSearchModal}
           setShowSearchModal={setShowSearchModal}
         />
-      )}
+      </View>
 
-      {activeTab === 'habits' && (
+      <View key="habits" collapsable={false} style={styles.page}>
         <HabitsTab
           habits={habits}
           toggleHabit={toggleHabit}
@@ -147,9 +120,9 @@ export default function TasksScreen() {
           showAddHabitModal={showAddHabitModal}
           setShowAddHabitModal={setShowAddHabitModal}
         />
-      )}
+      </View>
 
-      {activeTab === 'letgo' && (
+      <View key="letgo" collapsable={false} style={styles.page}>
         <LetGoTab
           reset={reset}
           fireflies={fireflies}
@@ -158,11 +131,11 @@ export default function TasksScreen() {
           updateReset={updateReset}
           recordSlip={recordSlip}
           recordUrgeResisted={recordUrgeResisted}
-          awardMilestone={awardMilestone}
           releaseAllFireflies={releaseAllFireflies}
           clearUnreadFirefly={clearUnreadFirefly}
         />
-      )}
+      </View>
+      </AnimatedPagerView>
 
       {activeTab !== 'letgo' && (
         <Pressable
@@ -200,6 +173,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Palette.obsidianBg
   },
+  modeContent: {
+    flex: 1
+  },
+  page: {
+    flex: 1
+  },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -225,8 +204,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   primaryTabsBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
     borderBottomWidth: 1,
     borderBottomColor: Palette.obsidianBorderSubtle,
     paddingHorizontal: 12,
@@ -236,28 +213,8 @@ const styles = StyleSheet.create({
   primaryTabsBarLetGo: {
     marginBottom: 0
   },
-  primaryTabItem: {
-    paddingVertical: 10,
-    alignItems: 'center',
-    position: 'relative'
-  },
   primaryTabText: {
     ...font('sans', '500')
-  },
-  primaryTabTextActive: {
-    color: Palette.obsidianText
-  },
-  primaryTabTextInactive: {
-    color: Palette.obsidianTextMuted
-  },
-  primaryTabUnderline: {
-    position: 'absolute',
-    bottom: -1,
-    left: 0,
-    right: 0,
-    height: 2.5,
-    backgroundColor: Palette.warmApricot,
-    borderRadius: 1.5
   },
   floatingQuickAddButton: {
     position: 'absolute',

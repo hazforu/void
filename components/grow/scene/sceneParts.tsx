@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
+import { useSettings } from '@/constants/SettingsStore';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -64,26 +65,36 @@ export function perspective(y: number) {
 }
 
 export function useClock(duration: number) {
+  const { reducedMotion } = useSettings();
   const v = useSharedValue(0);
   useEffect(() => {
     v.value = 0;
+    if (reducedMotion) {
+      cancelAnimation(v);
+      return;
+    }
     v.value = withRepeat(withTiming(1, { duration, easing: Easing.linear }), -1, false);
     return () => cancelAnimation(v);
-  }, [duration, v]);
+  }, [duration, v, reducedMotion]);
   return v;
 }
 
 export function useWind() {
+  const { reducedMotion } = useSettings();
   const v = useSharedValue(0);
   useEffect(() => {
     v.value = 0;
+    if (reducedMotion) {
+      cancelAnimation(v);
+      return;
+    }
     v.value = withRepeat(
       withTiming(Math.PI * 2, { duration: 12000, easing: Easing.linear }),
       -1,
       false
     );
     return () => cancelAnimation(v);
-  }, [v]);
+  }, [v, reducedMotion]);
   return v;
 }
 
@@ -738,10 +749,20 @@ export function FogDrift({
 }
 
 export function Firefly({ left, top, duration, faint }: { left: number; top: number; duration: number; faint?: boolean }) {
+  const { reducedMotion } = useSettings();
   const x = useSharedValue(0);
   const y = useSharedValue(0);
-  const glow = useSharedValue(0.2);
+  const glow = useSharedValue(reducedMotion ? 0.6 : 0.2);
   useEffect(() => {
+    if (reducedMotion) {
+      cancelAnimation(x);
+      cancelAnimation(y);
+      cancelAnimation(glow);
+      x.value = 0;
+      y.value = 0;
+      glow.value = 0.6;
+      return;
+    }
     x.value = withRepeat(withTiming(14, { duration, easing: Easing.inOut(Easing.sin) }), -1, true);
     y.value = withRepeat(withTiming(-12, { duration: duration * 1.3, easing: Easing.inOut(Easing.sin) }), -1, true);
     glow.value = withRepeat(
@@ -757,7 +778,7 @@ export function Firefly({ left, top, duration, faint }: { left: number; top: num
       cancelAnimation(y);
       cancelAnimation(glow);
     };
-  }, [duration, x, y, glow]);
+  }, [duration, x, y, glow, reducedMotion]);
   const style = useAnimatedStyle(() => ({
     opacity: faint ? glow.value * 0.45 : glow.value,
     transform: [{ translateX: x.value }, { translateY: y.value }]
@@ -771,10 +792,20 @@ export function Firefly({ left, top, duration, faint }: { left: number; top: num
 }
 
 export function Butterfly({ left, top, color, duration }: { left: number; top: number; color: string; duration: number }) {
+  const { reducedMotion } = useSettings();
   const x = useSharedValue(0);
   const y = useSharedValue(0);
   const flap = useSharedValue(1);
   useEffect(() => {
+    if (reducedMotion) {
+      cancelAnimation(x);
+      cancelAnimation(y);
+      cancelAnimation(flap);
+      x.value = 0;
+      y.value = 0;
+      flap.value = 1;
+      return;
+    }
     x.value = withRepeat(withTiming(34, { duration, easing: Easing.inOut(Easing.sin) }), -1, true);
     y.value = withRepeat(withTiming(-22, { duration: duration * 0.7, easing: Easing.inOut(Easing.sin) }), -1, true);
     flap.value = withRepeat(withTiming(0.3, { duration: 220, easing: Easing.inOut(Easing.quad) }), -1, true);
@@ -783,7 +814,7 @@ export function Butterfly({ left, top, color, duration }: { left: number; top: n
       cancelAnimation(y);
       cancelAnimation(flap);
     };
-  }, [duration, x, y, flap]);
+  }, [duration, x, y, flap, reducedMotion]);
   const drift = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }, { translateY: y.value }] }));
   const wings = useAnimatedStyle(() => ({ transform: [{ scaleX: flap.value }] }));
   return (

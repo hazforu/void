@@ -10,8 +10,7 @@ import {
   Image,
   AccessibilityInfo,
   Easing,
-  Platform,
-  ScrollView
+  Platform
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, Sparkles, X } from 'lucide-react-native';
@@ -55,18 +54,6 @@ const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 const NECK_OPENING_X = 86;
 const NECK_OPENING_Y = -76;
-
-const INSIDE_SLOTS = [
-  { x: 86, y: 110, rx: 8, ry: 10, dur: 4200 },
-  { x: 52, y: 75, rx: 7, ry: 9, dur: 3800 },
-  { x: 120, y: 145, rx: 9, ry: 11, dur: 4600 },
-  { x: 122, y: 70, rx: 8, ry: 9, dur: 4100 },
-  { x: 50, y: 150, rx: 7, ry: 10, dur: 4400 },
-  { x: 86, y: 55, rx: 8, ry: 8, dur: 3700 },
-  { x: 86, y: 165, rx: 9, ry: 11, dur: 4800 },
-  { x: 54, y: 112, rx: 7, ry: 9, dur: 4000 },
-  { x: 118, y: 108, rx: 8, ry: 10, dur: 4300 }
-];
 
 const OUTSIDE_SLOTS = [
   { left: -14, top: 40, rx: 7, ry: 9, dur: 4600 },
@@ -620,7 +607,6 @@ export function FireflyJarModal({
   const insets = useSafeAreaInsets();
   const [selectedFirefly, setSelectedFirefly] = useState<FireflyMemory | null>(null);
   const [isReleasing, setIsReleasing] = useState(false);
-  const [releasedMessage, setReleasedMessage] = useState(false);
   const [isReducedMotion, setIsReducedMotion] = useState(false);
 
   const jarShake = useRef(new Animated.Value(0)).current;
@@ -672,7 +658,6 @@ export function FireflyJarModal({
   useEffect(() => {
     if (!visible) {
       resetAllAnimations();
-      setReleasedMessage(false);
       return;
     }
 
@@ -703,7 +688,6 @@ export function FireflyJarModal({
     if (isReducedMotion) {
       onReleaseAll();
       setIsReleasing(false);
-      setReleasedMessage(true);
       return;
     }
 
@@ -790,7 +774,6 @@ export function FireflyJarModal({
     ]).start(() => {
       onReleaseAll();
       setIsReleasing(false);
-      setReleasedMessage(true);
       corkLiftY.setValue(0);
       corkDriftX.setValue(0);
       corkRotate.setValue(0);
@@ -806,8 +789,6 @@ export function FireflyJarModal({
     outputRange: ['0deg', '-16deg']
   });
   const corkTranslateX = Animated.add(corkDriftX, jarShake);
-
-  const unreleasedCount = fireflies.filter((f) => !f.released).length;
 
   return (
     <Modal

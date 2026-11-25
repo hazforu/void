@@ -25,6 +25,7 @@ import Colors, { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 import { useColorScheme } from '@/components/useColorScheme';
 import { MAX_APP_WIDTH } from '@/constants/Responsive';
+import { AppLockProvider } from '@/components/security/AppLockProvider';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -73,7 +74,9 @@ export default function RootLayout() {
   return (
     <View style={styles.outerContainer}>
       <View style={styles.canvasContainer}>
-        <RootLayoutNav />
+        <AppLockProvider>
+          <RootLayoutNav />
+        </AppLockProvider>
       </View>
     </View>
   );

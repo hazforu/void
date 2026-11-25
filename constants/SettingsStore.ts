@@ -1,0 +1,65 @@
+import { useEffect, useState } from 'react';
+import { storage } from '@/services/storage/storageAdapter';
+
+export type LockDelay = 0 | 60 | 300;
+
+export interface AppSettings {
+  appLockEnabled: boolean;
+  lockDelaySec: LockDelay;
+  reducedMotion: boolean;
+}
+
+const STORAGE_KEY = '@void_settings_v1';
+
+const DEFAULTS: AppSettings = {
+  appLockEnabled: false,
+  lockDelaySec: 0,
+  reducedMotion: false,
+};
+
+function load(): AppSettings {
+  try {
+    const raw = storage.getItem(STORAGE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      return {
+        appLockEnabled: p?.appLockEnabled === true,
+        lockDelaySec: p?.lockDelaySec === 60 || p?.lockDelaySec === 300 ? p.lockDelaySec : 0,
+        reducedMotion: p?.reducedMotion === true,
+      };
+    }
+  } catch {}
+  return { ...DEFAULTS };
+}
+
+let current: AppSettings = load();
+const listeners = new Set<() => void>();
+
+export function getSettings(): AppSettings {
+  return current;
+}
+
+export function updateSettings(patch: Partial<AppSettings>): void {
+  current = { ...current, ...patch };
+  try {
+    storage.setItem(STORAGE_KEY, JSON.stringify(current));
+  } catch (err) {
+    if (__DEV__) console.warn('Failed to persist settings:', err);
+  }
+  listeners.forEach((fn) => fn());
+}
+
+export function useSettings() {
+  const [state, setState] = useState<AppSettings>(current);
+
+  useEffect(() => {
+    const cb = () => setState(current);
+    listeners.add(cb);
+    cb();
+    return () => {
+      listeners.delete(cb);
+    };
+  }, []);
+
+  return { ...state, update: updateSettings };
+}

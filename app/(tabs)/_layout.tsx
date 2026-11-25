@@ -23,6 +23,7 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
+        sceneStyle: { backgroundColor: Palette.obsidianBg },
         tabBarActiveTintColor: Palette.warmApricot,
         tabBarInactiveTintColor: '#6E6678',
         tabBarStyle: {

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, ScrollView, View, Text, Switch, Pressable } from 'react-native';
+import { StyleSheet, ScrollView, View, Text, Switch, Pressable, Alert } from 'react-native';
 import { 
   Lock, 
   Download, 
@@ -9,14 +9,51 @@ import {
 import Colors, { Palette } from '@/constants/Colors';
 import { Typography, Spacing, Radius, Shadows } from '@/constants/Theme';
 import { useColorScheme } from '@/components/useColorScheme';
+import { useSettings, LockDelay } from '@/constants/SettingsStore';
+import { authenticate, getLockAvailability } from '@/services/security/biometrics';
+
+const LOCK_DELAYS: { label: string; value: LockDelay }[] = [
+  { label: 'Immediately', value: 0 },
+  { label: '1 minute', value: 60 },
+  { label: '5 minutes', value: 300 },
+];
 
 export default function SettingsScreen() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme];
 
-  const [appLockEnabled, setAppLockEnabled] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
+  const { appLockEnabled, lockDelaySec, reducedMotion, update } = useSettings();
+  const [lockBusy, setLockBusy] = useState(false);
   const [gentleReminders, setGentleReminders] = useState(false);
+
+  const handleToggleLock = async (next: boolean) => {
+    if (lockBusy) return;
+    setLockBusy(true);
+    try {
+      if (next) {
+        const availability = await getLockAvailability();
+        if (availability === 'unsupported') {
+          Alert.alert('Not available here', 'App lock works in the iOS and Android app.');
+          return;
+        }
+        if (availability === 'none') {
+          Alert.alert(
+            'Set up a screen lock first',
+            'Add a fingerprint, face unlock or PIN in your device settings, then come back to turn this on.'
+          );
+          return;
+        }
+      }
+      const res = await authenticate(next ? 'Confirm to turn on app lock' : 'Confirm to turn off app lock');
+      if (res.ok) {
+        update({ appLockEnabled: next });
+      } else if (res.reason === 'lockout') {
+        Alert.alert('Too many attempts', 'Please wait a moment and try again.');
+      }
+    } finally {
+      setLockBusy(false);
+    }
+  };
 
   return (
     <ScrollView 
@@ -39,14 +76,54 @@ export default function SettingsScreen() {
         <View style={styles.settingRow}>
           <View style={styles.settingTextCol}>
             <Text style={[styles.settingLabel, { color: theme.text }]}>Biometric App Lock</Text>
-            <Text style={[styles.settingSub, { color: theme.textMuted }]}>Require FaceID or fingerprint upon launch</Text>
+            <Text style={[styles.settingSub, { color: theme.textMuted }]}>Face ID, fingerprint or device passcode</Text>
           </View>
           <Switch 
             value={appLockEnabled} 
-            onValueChange={setAppLockEnabled}
+            onValueChange={handleToggleLock}
+            disabled={lockBusy}
             trackColor={{ false: theme.border, true: Palette.deepPlum }}
           />
         </View>
+
+        {appLockEnabled && (
+          <>
+            <View style={[styles.divider, { backgroundColor: theme.borderSubtle }]} />
+            <View style={styles.delayBlock}>
+              <Text style={[styles.settingLabel, { color: theme.text }]}>Lock after</Text>
+              <Text style={[styles.settingSub, { color: theme.textMuted }]}>
+                How long VOID can stay in the background before asking again
+              </Text>
+              <View style={styles.delayRow}>
+                {LOCK_DELAYS.map((opt) => {
+                  const active = lockDelaySec === opt.value;
+                  return (
+                    <Pressable
+                      key={opt.value}
+                      onPress={() => update({ lockDelaySec: opt.value })}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      style={[
+                        styles.delayPill,
+                        { borderColor: active ? theme.pillActiveBorder : theme.border },
+                        active && { backgroundColor: theme.pillActiveBg },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.delayPillText,
+                          { color: active ? theme.pillActiveText : theme.textMuted },
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          </>
+        )}
 
         <View style={[styles.divider, { backgroundColor: theme.borderSubtle }]} />
 
@@ -64,11 +141,11 @@ export default function SettingsScreen() {
         <View style={styles.settingRow}>
           <View style={styles.settingTextCol}>
             <Text style={[styles.settingLabel, { color: theme.text }]}>Reduced Motion</Text>
-            <Text style={[styles.settingSub, { color: theme.textMuted }]}>Disable garden animations and sway effects</Text>
+            <Text style={[styles.settingSub, { color: theme.textMuted }]}>Disable garden animations and page slide effects</Text>
           </View>
           <Switch 
             value={reducedMotion} 
-            onValueChange={setReducedMotion}
+            onValueChange={(v) => update({ reducedMotion: v })}
             trackColor={{ false: theme.border, true: Palette.deepPlum }}
           />
         </View>
@@ -176,6 +253,25 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
+  },
+  delayBlock: {
+    padding: Spacing.base,
+  },
+  delayRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: Spacing.md,
+  },
+  delayPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  delayPillText: {
+    fontFamily: Typography.sans,
+    fontSize: Typography.size.xs,
+    fontWeight: '600',
   },
   aboutFooter: {
     alignItems: 'center',

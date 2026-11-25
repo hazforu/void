@@ -40,6 +40,12 @@
       "expo-web-browser",
       "expo-notifications",
       [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "VOID uses Face ID to keep your journal private."
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "The app accesses your photos to let you add images to your journal entries."

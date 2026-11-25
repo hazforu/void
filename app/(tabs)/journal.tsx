@@ -48,8 +48,10 @@ import {
 } from '@/components/FolderCard';
 import { JournalEditor, JournalEditorSaveData } from '@/components/journal/JournalEditor';
 import { ThoughtDumpModal } from '@/components/journal/ThoughtDumpModal';
+import { AnimatedPagerView, PagerTabBar, usePagerNav } from '@/components/navigation/PagerTabs';
 
 type JournalSegment = 'daily' | 'dream' | 'notes';
+const SEGMENTS: JournalSegment[] = ['daily', 'dream', 'notes'];
 
 interface NoteItem {
   id: string;
@@ -105,6 +107,9 @@ export default function JournalScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [activeSegment, setActiveSegment] = useState<JournalSegment>('daily');
+  const pager = usePagerNav({
+    onIndexChange: (i) => setActiveSegment(SEGMENTS[i]),
+  });
   const { todayMood } = useMoodStore();
 
   const {
@@ -391,11 +396,7 @@ export default function JournalScreen() {
 
   return (
     <View style={[styles.mainScreenWrapper, { backgroundColor: Palette.obsidianBg }]}>
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={[styles.contentContainer, { paddingTop: insets.top + 16 }]}
-        showsVerticalScrollIndicator={false}
-      >
+      <View style={[styles.headerWrap, { paddingTop: insets.top + 16 }]}>
         <View style={styles.headerRow}>
           <Text style={styles.headerTitle}>Journal</Text>
           <View style={styles.headerActions}>
@@ -416,55 +417,34 @@ export default function JournalScreen() {
             </Pressable>
           </View>
         </View>
+        <PagerTabBar
+          labels={['Daily', 'Dream', 'Notes']}
+          position={pager.position}
+          onPress={pager.goTo}
+          style={styles.segmentTabBar}
+          textStyle={styles.segmentTabText}
+          activeColor="#FAF5EE"
+          inactiveColor="#736B63"
+          underlineColor={Palette.warmApricot}
+        />
+      </View>
 
-        <View style={styles.segmentTabBar}>
-          <Pressable
-            style={styles.segmentTabItem}
-            onPress={() => setActiveSegment('daily')}
+      <AnimatedPagerView
+        ref={pager.pagerRef}
+        style={styles.container}
+        initialPage={0}
+        offscreenPageLimit={2}
+        overScrollMode="never"
+        onPageScroll={pager.onPageScroll}
+        onPageScrollStateChanged={pager.onPageScrollStateChanged}
+        onPageSelected={pager.onPageSelected}
+      >
+        <View key="daily" collapsable={false} style={styles.page}>
+          <ScrollView
+            style={styles.container}
+            contentContainerStyle={styles.contentContainer}
+            showsVerticalScrollIndicator={false}
           >
-            <Text
-              style={[
-                styles.segmentTabText,
-                activeSegment === 'daily' ? styles.segmentTabTextActive : styles.segmentTabTextInactive
-              ]}
-            >
-              Daily Journal
-            </Text>
-            {activeSegment === 'daily' && <View style={styles.activeUnderline} />}
-          </Pressable>
-
-          <Pressable
-            style={styles.segmentTabItem}
-            onPress={() => setActiveSegment('dream')}
-          >
-            <Text
-              style={[
-                styles.segmentTabText,
-                activeSegment === 'dream' ? styles.segmentTabTextActive : styles.segmentTabTextInactive
-              ]}
-            >
-              Dream Journal
-            </Text>
-            {activeSegment === 'dream' && <View style={styles.activeUnderline} />}
-          </Pressable>
-
-          <Pressable
-            style={styles.segmentTabItem}
-            onPress={() => setActiveSegment('notes')}
-          >
-            <Text
-              style={[
-                styles.segmentTabText,
-                activeSegment === 'notes' ? styles.segmentTabTextActive : styles.segmentTabTextInactive
-              ]}
-            >
-              Notes
-            </Text>
-            {activeSegment === 'notes' && <View style={styles.activeUnderline} />}
-          </Pressable>
-        </View>
-
-        {activeSegment === 'daily' && (
           <View>
             <HeroImage hero={HERO.daily} />
 
@@ -548,9 +528,14 @@ export default function JournalScreen() {
               ))
             )}
           </View>
-        )}
-
-        {activeSegment === 'dream' && (
+          </ScrollView>
+        </View>
+        <View key="dream" collapsable={false} style={styles.page}>
+          <ScrollView
+            style={styles.container}
+            contentContainerStyle={styles.contentContainer}
+            showsVerticalScrollIndicator={false}
+          >
           <View>
             <HeroImage hero={HERO.dream} />
 
@@ -639,9 +624,14 @@ export default function JournalScreen() {
               ))
             )}
           </View>
-        )}
-
-        {activeSegment === 'notes' && (
+          </ScrollView>
+        </View>
+        <View key="notes" collapsable={false} style={styles.page}>
+          <ScrollView
+            style={styles.container}
+            contentContainerStyle={styles.contentContainer}
+            showsVerticalScrollIndicator={false}
+          >
           <View>
             <HeroImage hero={HERO.notes} />
 
@@ -771,8 +761,9 @@ export default function JournalScreen() {
               )}
             </View>
           </View>
-        )}
-      </ScrollView>
+          </ScrollView>
+        </View>
+      </AnimatedPagerView>
 
       <Pressable
         style={styles.floatingAddButton}
@@ -904,8 +895,15 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  headerWrap: {
+    paddingHorizontal: Spacing.base,
+  },
+  page: {
+    flex: 1,
+  },
   contentContainer: {
     paddingHorizontal: Spacing.base,
+    paddingTop: 18,
     paddingBottom: Spacing.huge + 40,
   },
   headerRow: {
@@ -935,11 +933,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   segmentTabBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255,255,255,0.06)',
-    marginBottom: 18,
   },
   segmentTabItem: {
     paddingVertical: 10,
