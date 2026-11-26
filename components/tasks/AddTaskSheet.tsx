@@ -445,6 +445,11 @@ export function AddTaskSheet({ visible, onClose, onAddTask }: AddTaskSheetProps)
                 </Pressable>
               ))}
             </View>
+            {draft.reminder !== 'None' && draft.time === 'No Time' && (
+              <Text style={[styles.reminderHintText, { fontSize: fs(11) }]}>
+                No time set — reminder defaults to 9:00 AM
+              </Text>
+            )}
 
             <Text style={[styles.fieldSubLabel, { fontSize: fs(10.5), marginTop: 12 }]}>SUBTASKS</Text>
             <View style={styles.subtaskInputRow}>
@@ -640,6 +645,12 @@ const styles = StyleSheet.create({
     ...font('mono', '500'),
     color: Palette.obsidianTextMuted,
     marginBottom: 6
+  },
+  reminderHintText: {
+    ...font('sans', '400'),
+    color: Palette.obsidianTextMuted,
+    marginTop: 6,
+    marginBottom: 4
   },
   subtaskInputRow: {
     flexDirection: 'row',

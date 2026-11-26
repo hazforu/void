@@ -69,6 +69,30 @@ export function getActivityLog(): ActivityLogEntry[] {
   return loadActivityLog();
 }
 
+export function exportActivityLog(): ActivityLogEntry[] {
+  return [...loadActivityLog()];
+}
+
+export function importActivityLog(entries?: ActivityLogEntry[]) {
+  if (logPersistTimeout) {
+    clearTimeout(logPersistTimeout);
+    logPersistTimeout = null;
+  }
+  cachedLog = Array.isArray(entries) ? entries : [];
+  flushActivityLogPersistence();
+}
+
+export function resetActivityLog() {
+  if (logPersistTimeout) {
+    clearTimeout(logPersistTimeout);
+    logPersistTimeout = null;
+  }
+  cachedLog = [];
+  try {
+    storage.removeItem(STORAGE_KEY_ACTIVITY_LOG);
+  } catch {}
+}
+
 export function appendActivity(entry: {
   id?: string;
   dateKey: string;

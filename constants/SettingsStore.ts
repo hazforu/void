@@ -7,6 +7,7 @@ export interface AppSettings {
   appLockEnabled: boolean;
   lockDelaySec: LockDelay;
   reducedMotion: boolean;
+  gentleRemindersEnabled: boolean;
 }
 
 const STORAGE_KEY = '@void_settings_v1';
@@ -15,6 +16,7 @@ const DEFAULTS: AppSettings = {
   appLockEnabled: false,
   lockDelaySec: 0,
   reducedMotion: false,
+  gentleRemindersEnabled: true,
 };
 
 function load(): AppSettings {
@@ -26,6 +28,7 @@ function load(): AppSettings {
         appLockEnabled: p?.appLockEnabled === true,
         lockDelaySec: p?.lockDelaySec === 60 || p?.lockDelaySec === 300 ? p.lockDelaySec : 0,
         reducedMotion: p?.reducedMotion === true,
+        gentleRemindersEnabled: p?.gentleRemindersEnabled !== false,
       };
     }
   } catch {}
@@ -46,6 +49,14 @@ export function updateSettings(patch: Partial<AppSettings>): void {
   } catch (err) {
     if (__DEV__) console.warn('Failed to persist settings:', err);
   }
+  listeners.forEach((fn) => fn());
+}
+
+export function resetSettings(): void {
+  current = { ...DEFAULTS };
+  try {
+    storage.removeItem(STORAGE_KEY);
+  } catch {}
   listeners.forEach((fn) => fn());
 }
 

@@ -40,6 +40,11 @@ import { JournalEntry, DreamEntry } from '@/constants/JournalStore';
 import { FolderItem } from '@/constants/FoldersStore';
 import { storage } from '@/services/storage/storageAdapter';
 import {
+  extractJournalPhotoFilename,
+  getJournalPhotosDir,
+  resolveJournalPhotoUri
+} from '@/utils/media';
+import {
   FormatRange,
   TextSpan,
   TypingOverride,
@@ -352,8 +357,8 @@ export function JournalEditor({
         if (sourceUri && photos.length < 4) {
           let persistentUri = sourceUri;
           try {
-            if (FileSystem.documentDirectory) {
-              const dir = `${FileSystem.documentDirectory}journal_photos/`;
+            const dir = getJournalPhotosDir();
+            if (dir) {
               const dirInfo = await FileSystem.getInfoAsync(dir);
               if (!dirInfo.exists) {
                 await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
@@ -362,7 +367,7 @@ export function JournalEditor({
               const filename = `journal_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
               const targetUri = `${dir}${filename}`;
               await FileSystem.copyAsync({ from: sourceUri, to: targetUri });
-              persistentUri = targetUri;
+              persistentUri = extractJournalPhotoFilename(targetUri);
             }
           } catch (copyErr) {
             if (__DEV__) {
@@ -620,7 +625,7 @@ export function JournalEditor({
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photosRow}>
                   {photos.map((photo, idx) => (
                     <View key={idx} style={styles.photoThumb}>
-                      <Image source={photo} style={styles.photoImg} contentFit="cover" transition={150} />
+                      <Image source={resolveJournalPhotoUri(photo)} style={styles.photoImg} contentFit="cover" transition={150} />
                       <Pressable
                         style={styles.photoRemove}
                         onPress={() => setPhotos(photos.filter((_, i) => i !== idx))}

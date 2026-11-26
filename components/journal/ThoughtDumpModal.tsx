@@ -14,6 +14,7 @@ import { X, Trash2 } from 'lucide-react-native';
 import { Palette } from '@/constants/Colors';
 import { font, Radius, Spacing } from '@/constants/Theme';
 import { useFolders } from '@/constants/FoldersStore';
+import { formatRelativeDayTag, formatRelativeTimeLabel } from '@/utils/date';
 
 interface ThoughtDumpModalProps {
   visible: boolean;
@@ -97,7 +98,9 @@ export function ThoughtDumpModal({ visible, onClose, onItemAdded }: ThoughtDumpM
                 <View key={item.id} style={styles.dumpCard}>
                   <Text style={styles.dumpText}>{item.text}</Text>
                   <View style={styles.metaRow}>
-                    <Text style={styles.metaText}>{item.dayTag} · {item.time}</Text>
+                    <Text style={styles.metaText}>
+                      {formatRelativeDayTag(item.createdAt, item.dayTag)} · {formatRelativeTimeLabel(item.createdAt, item.time)}
+                    </Text>
                     <Pressable
                       onPress={() => deleteDumpItem(item.id)}
                       hitSlop={8}

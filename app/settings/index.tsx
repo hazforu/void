@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { StyleSheet, ScrollView, View, Text, Switch, Pressable, Alert } from 'react-native';
-import { 
-  Lock, 
-  Download, 
-  Trash2 
+import {
+  Lock,
+  Download,
+  Upload,
+  Trash2
 } from 'lucide-react-native';
 
 import Colors, { Palette } from '@/constants/Colors';
@@ -11,6 +12,12 @@ import { Typography, Spacing, Radius, Shadows } from '@/constants/Theme';
 import { useColorScheme } from '@/components/useColorScheme';
 import { useSettings, LockDelay } from '@/constants/SettingsStore';
 import { authenticate, getLockAvailability } from '@/services/security/biometrics';
+import { resyncAllReminders } from '@/constants/TasksStore';
+import {
+  exportAllDataToFile,
+  importAllDataFromFile,
+  eraseAllLocalData
+} from '@/services/data/backup';
 
 const LOCK_DELAYS: { label: string; value: LockDelay }[] = [
   { label: 'Immediately', value: 0 },
@@ -22,9 +29,89 @@ export default function SettingsScreen() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme];
 
-  const { appLockEnabled, lockDelaySec, reducedMotion, update } = useSettings();
+  const { appLockEnabled, lockDelaySec, reducedMotion, gentleRemindersEnabled, update } = useSettings();
   const [lockBusy, setLockBusy] = useState(false);
-  const [gentleReminders, setGentleReminders] = useState(false);
+  const [dataBusy, setDataBusy] = useState(false);
+
+  const handleExport = async () => {
+    if (dataBusy) return;
+    setDataBusy(true);
+    try {
+      const res = await exportAllDataToFile();
+      if (!res.ok) {
+        Alert.alert('Export failed', res.message || 'Could not export your backup.');
+      } else if (res.message) {
+        Alert.alert('Backup saved', res.message);
+      }
+    } finally {
+      setDataBusy(false);
+    }
+  };
+
+  const handleImport = () => {
+    if (dataBusy) return;
+    Alert.alert(
+      'Restore from Backup',
+      'Importing an unencrypted VOID JSON backup replaces your current text entries, tasks, habits, and mood records. Photos are not included, and app lock settings stay unchanged.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Choose File',
+          onPress: async () => {
+            if (appLockEnabled) {
+              const auth = await authenticate('Confirm to restore from backup');
+              if (!auth.ok) return;
+            }
+            setDataBusy(true);
+            try {
+              const res = await importAllDataFromFile();
+              if (res.cancelled) return;
+              if (res.ok) {
+                Alert.alert('Backup restored', 'Your local data has been restored.');
+              } else {
+                Alert.alert('Import failed', res.message || 'Could not read that backup file.');
+              }
+            } finally {
+              setDataBusy(false);
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  const handleEraseAll = () => {
+    if (dataBusy) return;
+    Alert.alert(
+      'Erase All Local Data?',
+      'This permanently deletes all journals, dreams, notes, photos, tasks, habits, and garden progress from this device.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Erase Everything',
+          style: 'destructive',
+          onPress: async () => {
+            if (appLockEnabled) {
+              const auth = await authenticate('Confirm to erase all local data');
+              if (!auth.ok) return;
+            }
+            setDataBusy(true);
+            try {
+              await eraseAllLocalData();
+              Alert.alert('Data erased', 'All local VOID data has been removed.');
+            } finally {
+              setDataBusy(false);
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  const handleToggleReminders = (enabled: boolean) => {
+    update({ gentleRemindersEnabled: enabled });
+    resyncAllReminders(enabled).catch(() => {});
+  };
 
   const handleToggleLock = async (next: boolean) => {
     if (lockBusy) return;
@@ -66,7 +153,7 @@ export default function SettingsScreen() {
         <View style={{ flex: 1, marginLeft: 10 }}>
           <Text style={[styles.securityTitle, { color: theme.text }]}>Zero Cloud Tracking</Text>
           <Text style={[styles.securityDesc, { color: theme.textMuted }]}>
-            All journals, thoughts, and reflections are saved only to your local SQLite database.
+            All journals, thoughts, and reflections are saved locally on your device with no cloud sync or analytics.
           </Text>
         </View>
       </View>
@@ -127,12 +214,22 @@ export default function SettingsScreen() {
 
         <View style={[styles.divider, { backgroundColor: theme.borderSubtle }]} />
 
-        <Pressable style={styles.settingRowPressable} onPress={() => {}}>
+        <Pressable style={styles.settingRowPressable} onPress={handleExport} disabled={dataBusy} accessibilityRole="button" accessibilityLabel="Export All Personal Data">
           <View style={styles.settingTextCol}>
             <Text style={[styles.settingLabel, { color: theme.text }]}>Export All Personal Data</Text>
-            <Text style={[styles.settingSub, { color: theme.textMuted }]}>Download JSON archive of all entries & tasks</Text>
+            <Text style={[styles.settingSub, { color: theme.textMuted }]}>Save an unencrypted JSON backup of text, tasks, and progress (photos excluded)</Text>
           </View>
           <Download size={18} color={theme.textMuted} />
+        </Pressable>
+
+        <View style={[styles.divider, { backgroundColor: theme.borderSubtle }]} />
+
+        <Pressable style={styles.settingRowPressable} onPress={handleImport} disabled={dataBusy} accessibilityRole="button" accessibilityLabel="Import Backup">
+          <View style={styles.settingTextCol}>
+            <Text style={[styles.settingLabel, { color: theme.text }]}>Restore from Backup</Text>
+            <Text style={[styles.settingSub, { color: theme.textMuted }]}>Import an unencrypted VOID JSON file (photos not included)</Text>
+          </View>
+          <Upload size={18} color={theme.textMuted} />
         </Pressable>
       </View>
 
@@ -158,8 +255,8 @@ export default function SettingsScreen() {
             <Text style={[styles.settingSub, { color: theme.textMuted }]}>Scheduled offline. Never uses guilt language</Text>
           </View>
           <Switch 
-            value={gentleReminders} 
-            onValueChange={setGentleReminders}
+            value={gentleRemindersEnabled} 
+            onValueChange={handleToggleReminders}
             trackColor={{ false: theme.border, true: Palette.deepPlum }}
           />
         </View>
@@ -167,10 +264,10 @@ export default function SettingsScreen() {
 
       <Text style={[styles.groupTitle, { color: '#D9534F' }]}>Danger Zone</Text>
       <View style={[styles.settingsGroup, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        <Pressable style={styles.settingRowPressable} onPress={() => {}}>
+        <Pressable style={styles.settingRowPressable} onPress={handleEraseAll} disabled={dataBusy} accessibilityRole="button" accessibilityLabel="Erase All Local Data">
           <View style={styles.settingTextCol}>
             <Text style={[styles.settingLabel, { color: '#D9534F' }]}>Erase All Local Data</Text>
-            <Text style={[styles.settingSub, { color: theme.textMuted }]}>Irreversible wipe of all SQLite tables on this device</Text>
+            <Text style={[styles.settingSub, { color: theme.textMuted }]}>Irreversible wipe of all local entries, photos, and tasks</Text>
           </View>
           <Trash2 size={18} color="#D9534F" />
         </Pressable>

@@ -16,6 +16,7 @@ import { ChevronLeft, Plus, Trash2, X } from 'lucide-react-native';
 import { Palette } from '@/constants/Colors';
 import { Typography, Spacing } from '@/constants/Theme';
 import { useFolders, FolderItem, NoteItem } from '@/constants/FoldersStore';
+import { formatRelativeDayTag } from '@/utils/date';
 import {
   FolderCard,
   CreateFolderModal,
@@ -78,11 +79,13 @@ export default function FoldersScreen() {
         preview: finalBody
       });
     } else if (selectedFolder) {
+      const nowIso = new Date().toISOString();
       addNote({
         folder: selectedFolder.name,
         title: finalTitle,
         preview: finalBody,
-        dateTag: 'TODAY',
+        dateTag: formatRelativeDayTag(nowIso),
+        createdAt: nowIso,
         categoryColor: Palette.moodCalm,
         isWritingType: Boolean(selectedFolder.isWritingType)
       });
@@ -205,7 +208,7 @@ export default function FoldersScreen() {
                     onPress={() => handleOpenNote(note)}
                   >
                     <View style={styles.noteTopRow}>
-                      <Text style={styles.noteDateText}>{note.dateTag || 'RECENT'}</Text>
+                      <Text style={styles.noteDateText}>{formatRelativeDayTag(note.createdAt, note.dateTag) || 'RECENT'}</Text>
                     </View>
                     <Text style={styles.noteCardTitle} numberOfLines={1}>
                       {note.title}

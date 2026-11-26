@@ -145,6 +145,47 @@ export function resetGardenToBeginning() {
   recomputeDerived();
 }
 
+export function exportGardenSettings() {
+  return {
+    atmosphere: storedAtmosphere,
+    autoAtmosphere: storedAutoAtmosphere
+  };
+}
+
+export function importGardenSettings(data?: { atmosphere?: AtmosphereType; autoAtmosphere?: boolean }) {
+  storedAtmosphere = data?.atmosphere || 'moonlit';
+  storedAutoAtmosphere = typeof data?.autoAtmosphere === 'boolean' ? data.autoAtmosphere : true;
+  currentStoreState = {
+    ...currentStoreState,
+    autoAtmosphere: storedAutoAtmosphere,
+    atmosphere: storedAutoAtmosphere ? getAutoAtmosphere() : storedAtmosphere,
+    derived: deriveGarden()
+  };
+  storeListeners.forEach((fn) => fn(currentStoreState));
+  flushGardenPersistence();
+}
+
+export function resetGardenStore() {
+  if (gardenPersistTimeout) {
+    clearTimeout(gardenPersistTimeout);
+    gardenPersistTimeout = null;
+  }
+  storedAtmosphere = 'moonlit';
+  storedAutoAtmosphere = true;
+  try {
+    storage.removeItem(STORAGE_KEY_SETTINGS);
+    storage.removeItem('@void_garden_unlocked_at_v1');
+    storage.removeItem('@void_grow_scene_seen_v2');
+    storage.removeItem('@void_grow_slots_v1');
+  } catch {}
+  currentStoreState = {
+    atmosphere: getAutoAtmosphere(),
+    autoAtmosphere: true,
+    derived: deriveGarden()
+  };
+  storeListeners.forEach((fn) => fn(currentStoreState));
+}
+
 export function useGardenStore() {
   const [state, setState] = useState<GardenStoreState>(() => currentStoreState);
 

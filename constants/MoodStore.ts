@@ -113,6 +113,24 @@ export function getAllRecordedMoods(): Record<string, MoodType> {
   return { ...memoryMoods };
 }
 
+export function importMoodData(data?: Record<string, MoodType>) {
+  memoryMoods = data && typeof data === 'object' ? { ...data } : {};
+  listeners.forEach((fn) => fn());
+  flushMoodPersistence();
+}
+
+export function resetMoodStore() {
+  if (moodPersistTimeout) {
+    clearTimeout(moodPersistTimeout);
+    moodPersistTimeout = null;
+  }
+  memoryMoods = {};
+  try {
+    storage.removeItem(STORAGE_KEY_MOODS);
+  } catch {}
+  listeners.forEach((fn) => fn());
+}
+
 export function useMoodStore() {
   const [moods, setMoods] = useState<Record<string, MoodType>>(() => ({ ...memoryMoods }));
 

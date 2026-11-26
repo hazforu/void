@@ -77,7 +77,7 @@ interface PathPillProps {
   latestDayNumber?: number;
 }
 
-export function PathPill({ onPress, latestDayNumber = 12 }: PathPillProps) {
+export function PathPill({ onPress, latestDayNumber = 1 }: PathPillProps) {
   const latest = Math.max(1, latestDayNumber);
 
   let firstDay = 1;

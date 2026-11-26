@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { Palette } from './Colors';
 import { FormatRange } from '@/components/richText';
 import { storage } from '@/services/storage/storageAdapter';
+import { formatRelativeDayTag, formatRelativeTimeLabel } from '@/utils/date';
 
 export interface FolderItem {
   id: string;
@@ -50,26 +51,7 @@ export const initialFolders: FolderItem[] = [
 
 export const initialNotes: NoteItem[] = [];
 
-export const initialDumps: DumpItem[] = [
-  {
-    id: 'dump1',
-    text: 'Too many tabs open in my mind this afternoon. Stepped away from screens for thirty minutes.',
-    time: '4:30 PM',
-    dayTag: 'YESTERDAY'
-  },
-  {
-    id: 'dump2',
-    text: 'Every book I opened had blank pages that slowly filled with calligraphy as I read them.',
-    time: '2:20 AM',
-    dayTag: 'SEP 15'
-  },
-  {
-    id: 'dump3',
-    text: '"Do not hurry: how could you ever be anywhere else than here?"',
-    time: '11:45 PM',
-    dayTag: 'OCT 29'
-  }
-];
+export const initialDumps: DumpItem[] = [];
 
 let currentFolders: FolderItem[] = [...initialFolders];
 let currentNotes: NoteItem[] = [...initialNotes];
@@ -234,12 +216,13 @@ export function setAllNotes(notes: NoteItem[]) {
 
 export function addDumpItem(text: string): DumpItem {
   const trimmed = text.trim();
+  const nowIso = new Date().toISOString();
   const newItem: DumpItem = {
     id: `dump_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
     text: trimmed,
-    time: 'Just now',
-    dayTag: 'TODAY',
-    createdAt: new Date().toISOString()
+    time: formatRelativeTimeLabel(nowIso),
+    dayTag: formatRelativeDayTag(nowIso),
+    createdAt: nowIso
   };
   currentDumps = [newItem, ...currentDumps];
   notifyAll();
@@ -249,6 +232,42 @@ export function addDumpItem(text: string): DumpItem {
 export function deleteDumpItem(id: string) {
   currentDumps = currentDumps.filter((d) => d.id !== id);
   notifyAll();
+}
+
+export function exportFoldersData() {
+  return {
+    folders: [...currentFolders],
+    notes: [...currentNotes],
+    dumpItems: [...currentDumps]
+  };
+}
+
+export function importFoldersData(data: {
+  folders?: FolderItem[];
+  notes?: NoteItem[];
+  dumpItems?: DumpItem[];
+}) {
+  currentFolders = Array.isArray(data.folders) ? data.folders : [...initialFolders];
+  currentNotes = Array.isArray(data.notes) ? data.notes : [];
+  currentDumps = Array.isArray(data.dumpItems) ? data.dumpItems : [];
+  notifyAll();
+  flushFoldersPersistence();
+}
+
+export function resetFoldersStore() {
+  if (persistTimeout) {
+    clearTimeout(persistTimeout);
+    persistTimeout = null;
+  }
+  currentFolders = [...initialFolders];
+  currentNotes = [];
+  currentDumps = [];
+  try {
+    storage.removeItem(STORAGE_KEY_FOLDERS);
+    storage.removeItem(STORAGE_KEY_NOTES);
+    storage.removeItem(STORAGE_KEY_DUMPS);
+  } catch {}
+  listeners.forEach((listener) => listener());
 }
 
 export function subscribeFolders(listener: () => void) {

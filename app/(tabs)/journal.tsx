@@ -49,6 +49,8 @@ import {
 import { JournalEditor, JournalEditorSaveData } from '@/components/journal/JournalEditor';
 import { ThoughtDumpModal } from '@/components/journal/ThoughtDumpModal';
 import { AnimatedPagerView, PagerTabBar, usePagerNav } from '@/components/navigation/PagerTabs';
+import { formatRelativeDayTag } from '@/utils/date';
+import { resolveJournalPhotoUri } from '@/utils/media';
 
 type JournalSegment = 'daily' | 'dream' | 'notes';
 const SEGMENTS: JournalSegment[] = ['daily', 'dream', 'notes'];
@@ -59,6 +61,7 @@ interface NoteItem {
   title: string;
   preview: string;
   dateTag: string;
+  createdAt?: string;
   categoryColor: string;
   isWritingType?: boolean;
   photos?: (number | string)[];
@@ -295,12 +298,14 @@ export default function JournalScreen() {
         );
         showToast('Note updated');
       } else {
+        const nowIso = new Date().toISOString();
         const newNote: NoteItem = {
           id: `note_${Date.now()}`,
           folder: data.folder || folders[0]?.name || 'Ideas',
           title: data.title,
           preview: data.body,
-          dateTag: 'TODAY',
+          dateTag: formatRelativeDayTag(nowIso),
+          createdAt: nowIso,
           categoryColor: data.moodColor || Palette.moodCalm,
           isWritingType: isWriting,
           fontFamily: data.fontFamily,
@@ -513,7 +518,7 @@ export default function JournalScreen() {
                             </View>
                             {Boolean(entry.photos?.length) && (
                               <Image
-                                source={entry.photos![0]}
+                                source={resolveJournalPhotoUri(entry.photos![0])}
                                 style={styles.cardPhotoThumbnail}
                                 contentFit="cover"
                                 transition={150}
@@ -609,7 +614,7 @@ export default function JournalScreen() {
                             </View>
                             {Boolean(dream.photos?.length) && (
                               <Image
-                                source={dream.photos![0]}
+                                source={resolveJournalPhotoUri(dream.photos![0])}
                                 style={styles.cardPhotoThumbnail}
                                 contentFit="cover"
                                 transition={150}
@@ -744,12 +749,14 @@ export default function JournalScreen() {
                           )}
                         </View>
                         <Text style={styles.cardTimestampMono}>
-                          {note.folder ? `${note.folder} · ${note.dateTag}` : note.dateTag}
+                          {note.folder
+                            ? `${note.folder} · ${formatRelativeDayTag(note.createdAt, note.dateTag)}`
+                            : formatRelativeDayTag(note.createdAt, note.dateTag)}
                         </Text>
                       </View>
                       {Boolean(note.photos?.length) && (
                         <Image
-                          source={note.photos![0]}
+                          source={resolveJournalPhotoUri(note.photos![0])}
                           style={styles.cardPhotoThumbnail}
                           contentFit="cover"
                           transition={150}

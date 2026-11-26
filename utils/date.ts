@@ -41,6 +41,37 @@ export function getTodayDateKey(): string {
   return formatLocalDate(new Date());
 }
 
+export function formatRelativeDayTag(createdAt?: string, fallback?: string): string {
+  if (!createdAt) return fallback || '';
+  const d = new Date(createdAt);
+  if (isNaN(d.getTime())) return fallback || '';
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) return 'TODAY';
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (d.toDateString() === yesterday.toDateString()) return 'YESTERDAY';
+  const sameYear = d.getFullYear() === now.getFullYear();
+  return sameYear
+    ? `${MONTH_NAMES[d.getMonth()].toUpperCase()} ${d.getDate()}`
+    : `${MONTH_NAMES[d.getMonth()].toUpperCase()} ${d.getDate()}, ${d.getFullYear()}`;
+}
+
+export function formatRelativeTimeLabel(createdAt?: string, fallback?: string): string {
+  if (!createdAt) return fallback || '';
+  const d = new Date(createdAt);
+  if (isNaN(d.getTime())) return fallback || '';
+  const diffMs = Date.now() - d.getTime();
+  if (diffMs >= 0 && diffMs < 60000) {
+    return 'Just now';
+  }
+  let hours = d.getHours();
+  const minutes = String(d.getMinutes()).padStart(2, '0');
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  hours = hours % 12;
+  const hourStr = String(hours ? hours : 12);
+  return `${hourStr}:${minutes} ${ampm}`;
+}
+
 export function parseDateStringToDate(str: string): Date {
   if (!str) return new Date();
   if (str.includes('-')) {

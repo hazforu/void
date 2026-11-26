@@ -236,7 +236,7 @@ export function TodosTab({
               <Pressable
                 style={styles.carriedOverQuickAction}
                 onPress={() => {
-                  overdueTasks.forEach((t) => updateTask(t.id, { dueDate: 'Today' }));
+                  overdueTasks.forEach((t) => updateTask(t.id, { dueDate: todayDateStr }));
                 }}
                 accessibilityLabel="Move all overdue tasks to today"
               >

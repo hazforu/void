@@ -42,6 +42,7 @@ import { useMoodStore, formatDateKey, MoodType, moodConfig } from '@/constants/M
 import { isTaskDueToday } from '@/utils/date';
 import { useGardenStore } from '@/constants/GardenStore';
 import { ThePauseModal } from '@/components/tasks/letgo/ThePauseModal';
+import { HEAVY_NOTE } from '@/constants/DiscoverContent';
 
 interface FocusItem {
   id: string;
@@ -568,6 +569,7 @@ export default function HomeScreen() {
   const {
     tasks: allTasks,
     habits: allHabits,
+    reset,
     toggleTask,
     toggleHabit,
     recordUrgeResisted
@@ -843,6 +845,9 @@ export default function HomeScreen() {
                 <ChevronRight size={13} color="#0C0A09" />
               </Pressable>
             </View>
+            {(todayMood === 'Heavy' || todayMood === 'Anxious') && (
+              <Text style={styles.moodSupportText}>{HEAVY_NOTE}</Text>
+            )}
           </View>
         ) : (
           <View style={styles.quickReadLinkRow}>
@@ -1073,10 +1078,14 @@ export default function HomeScreen() {
       <ThePauseModal
         visible={showPauseModal}
         onClose={() => setShowPauseModal(false)}
-        onUrgeResisted={() => {
-          recordUrgeResisted();
-          setShowPauseModal(false);
-        }}
+        onUrgeResisted={
+          reset.active
+            ? () => {
+                recordUrgeResisted();
+                setShowPauseModal(false);
+              }
+            : undefined
+        }
       />
 
       <Modal
@@ -1787,6 +1796,16 @@ const styles = StyleSheet.create({
     ...font('sans', '600'),
     fontSize: 11,
     color: '#0C0A09',
+  },
+  moodSupportText: {
+    ...font('sans', '400'),
+    fontSize: 11,
+    lineHeight: 16,
+    color: Palette.obsidianTextMuted,
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.06)',
   },
   quickReadLinkRow: {
     flexDirection: 'row',

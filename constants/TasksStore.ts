@@ -4,7 +4,8 @@ import { storage } from '@/services/storage/storageAdapter';
 import {
   scheduleTaskReminder,
   scheduleHabitReminder,
-  cancelNotification
+  cancelNotification,
+  cancelAllScheduledNotifications
 } from '@/services/notifications';
 
 export interface SubTask {
@@ -18,6 +19,7 @@ export interface TaskItem {
   title: string;
   description?: string;
   dueDate: string;
+  time?: string;
   reminder: string;
   priority: 'Low' | 'Medium' | 'High';
   list: string;
@@ -133,6 +135,7 @@ export function isHabitScheduledOn(h: HabitItem, dateStr: string): boolean {
   const name = DAY_NAMES[d.getDay()];
   if (!h.frequency || h.frequency === 'Daily') return true;
   if (h.frequency === 'Weekdays') return name !== 'Sat' && name !== 'Sun';
+  if (h.frequency === 'Weekends') return name === 'Sat' || name === 'Sun';
   if (!h.schedule) return true;
   const scheduleDays = h.schedule.split(',').map((s) => s.trim().substring(0, 3));
   return scheduleDays.includes(name);
@@ -429,6 +432,13 @@ function persistState() {
   }, 300);
 }
 
+function migrateTaskDueDate(task: TaskItem, fallbackDateStr: string): TaskItem {
+  if (task.dueDate !== 'Today') return task;
+  const created = typeof task.createdAt === 'number' ? new Date(task.createdAt) : null;
+  const resolved = created && !isNaN(created.getTime()) ? formatLocalDate(created) : fallbackDateStr;
+  return { ...task, dueDate: resolved };
+}
+
 function loadPersistedState() {
   try {
     const raw = storage.getItem(STORAGE_KEY);
@@ -436,6 +446,12 @@ function loadPersistedState() {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.tasks) && Array.isArray(parsed.habits)) {
         const todayStr = formatLocalDate(new Date());
+        let migratedAnyTask = false;
+        const normalizedTasks = parsed.tasks.map((t: TaskItem) => {
+          const next = migrateTaskDueDate(t, todayStr);
+          if (next !== t) migratedAnyTask = true;
+          return next;
+        });
         const habitsWithUpdatedToday = parsed.habits.map((h: HabitItem) => ({
           ...h,
           completedToday: Array.isArray(h.completedDates) && h.completedDates.includes(todayStr),
@@ -455,13 +471,16 @@ function loadPersistedState() {
         );
 
         currentState = {
-          tasks: parsed.tasks,
+          tasks: normalizedTasks,
           habits: habitsWithUpdatedToday,
           reset: journey,
           archivedGoals: Array.isArray(parsed.archivedGoals) ? parsed.archivedGoals : [],
           fireflies: updatedFireflies,
           hasUnreadFirefly: Boolean(parsed.hasUnreadFirefly) || hasNewFirefly
         };
+        if (migratedAnyTask) {
+          flushTasksPersistence();
+        }
       }
     }
   } catch { }
@@ -486,7 +505,7 @@ export function toggleTaskCompletion(id: string) {
   if (existing?.notificationId && willComplete) {
     cancelNotification(existing.notificationId);
   } else if (existing && !willComplete && existing.reminder && existing.reminder !== 'None') {
-    scheduleTaskReminder(existing.id, existing.title, existing.dueDate, existing.reminder).then((nId) => {
+    scheduleTaskReminder(existing.id, existing.title, existing.dueDate, existing.reminder, existing.time).then((nId) => {
       if (nId) {
         currentState = {
           ...currentState,
@@ -542,7 +561,7 @@ export function addNewTask(taskData: Omit<TaskItem, 'id' | 'createdAt'>): TaskIt
   notify();
 
   if (newTask.reminder && newTask.reminder !== 'None') {
-    scheduleTaskReminder(newTask.id, newTask.title, newTask.dueDate, newTask.reminder).then((nId) => {
+    scheduleTaskReminder(newTask.id, newTask.title, newTask.dueDate, newTask.reminder, newTask.time).then((nId) => {
       if (nId) {
         currentState = {
           ...currentState,
@@ -566,13 +585,13 @@ export function updateTaskDetails(id: string, updates: Partial<TaskItem>) {
   };
   notify();
 
-  if (existing && (updates.dueDate !== undefined || updates.reminder !== undefined || updates.title !== undefined)) {
+  if (existing && (updates.dueDate !== undefined || updates.time !== undefined || updates.reminder !== undefined || updates.title !== undefined)) {
     const merged = { ...existing, ...updates };
     if (existing.notificationId) {
       cancelNotification(existing.notificationId);
     }
     if (!merged.completed && merged.reminder && merged.reminder !== 'None') {
-      scheduleTaskReminder(merged.id, merged.title, merged.dueDate, merged.reminder).then((nId) => {
+      scheduleTaskReminder(merged.id, merged.title, merged.dueDate, merged.reminder, merged.time).then((nId) => {
         if (nId) {
           currentState = {
             ...currentState,
@@ -730,6 +749,7 @@ export function removeHabit(id: string) {
 }
 
 export function recordUrgeResisted() {
+  if (!currentState.reset.active) return;
   const now = new Date();
   const dateFormatted = formatLocalDate(now);
   const urge: UrgeRecord = {
@@ -916,6 +936,97 @@ export function endResetJourney() {
     archivedGoals: [ended, ...(currentState.archivedGoals || [])]
   };
   notify();
+}
+
+export async function resyncAllReminders(enabled: boolean): Promise<void> {
+  await cancelAllScheduledNotifications();
+  if (!enabled) {
+    currentState = {
+      ...currentState,
+      tasks: currentState.tasks.map((t) => ({ ...t, notificationId: undefined })),
+      habits: currentState.habits.map((h) => ({ ...h, notificationId: undefined }))
+    };
+    notify();
+    return;
+  }
+
+  const nextTasks = [...currentState.tasks];
+  for (let i = 0; i < nextTasks.length; i++) {
+    const t = nextTasks[i];
+    if (!t.completed && t.reminder && t.reminder !== 'None') {
+      const nId = await scheduleTaskReminder(t.id, t.title, t.dueDate, t.reminder, t.time);
+      nextTasks[i] = { ...t, notificationId: nId || undefined };
+    }
+  }
+
+  const nextHabits = [...currentState.habits];
+  for (let i = 0; i < nextHabits.length; i++) {
+    const h = nextHabits[i];
+    if (!h.paused && h.reminder && h.reminder !== 'None') {
+      const nId = await scheduleHabitReminder(h.id, h.name, h.reminder);
+      nextHabits[i] = { ...h, notificationId: nId || undefined };
+    }
+  }
+
+  currentState = {
+    ...currentState,
+    tasks: nextTasks,
+    habits: nextHabits
+  };
+  notify();
+}
+
+export function exportTasksData() {
+  return {
+    tasks: [...currentState.tasks],
+    habits: [...currentState.habits],
+    reset: { ...currentState.reset },
+    archivedGoals: [...(currentState.archivedGoals || [])],
+    fireflies: [...currentState.fireflies],
+    hasUnreadFirefly: currentState.hasUnreadFirefly
+  };
+}
+
+export function importTasksData(data: Partial<TasksState>) {
+  const todayStr = formatLocalDate(new Date());
+  const normalizedTasks = Array.isArray(data.tasks)
+    ? data.tasks.map((t) => migrateTaskDueDate(t, todayStr))
+    : [];
+  const baseReset: ResetJourney = data.reset && typeof data.reset === 'object'
+    ? syncGoalMetrics({ ...initialReset, ...data.reset })
+    : { ...initialReset };
+  currentState = {
+    tasks: normalizedTasks,
+    habits: Array.isArray(data.habits) ? data.habits : [],
+    reset: baseReset,
+    archivedGoals: Array.isArray(data.archivedGoals) ? data.archivedGoals : [],
+    fireflies: Array.isArray(data.fireflies) ? data.fireflies : [],
+    hasUnreadFirefly: Boolean(data.hasUnreadFirefly)
+  };
+  notify();
+  flushTasksPersistence();
+}
+
+export function resetTasksStore() {
+  if (taskPersistTimeout) {
+    clearTimeout(taskPersistTimeout);
+    taskPersistTimeout = null;
+  }
+  currentState = {
+    tasks: [],
+    habits: [],
+    reset: {
+      ...initialReset,
+      startDate: formatLocalDate(new Date())
+    },
+    archivedGoals: [],
+    fireflies: [],
+    hasUnreadFirefly: false
+  };
+  try {
+    storage.removeItem(STORAGE_KEY);
+  } catch {}
+  listeners.forEach((listener) => listener(currentState));
 }
 
 export function useTasksStore() {

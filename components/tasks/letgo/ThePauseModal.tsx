@@ -118,7 +118,9 @@ export function ThePauseModal({
   };
 
   const handleFinishRodeItOut = () => {
-    if (onUrgeResisted) onUrgeResisted();
+    if (isCompleted && onUrgeResisted) {
+      onUrgeResisted();
+    }
     onClose();
   };
 

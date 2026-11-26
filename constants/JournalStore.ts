@@ -44,6 +44,7 @@ export interface DreamEntry {
 const STORAGE_KEY_JOURNAL = '@void_journal_entries_v1';
 const STORAGE_KEY_DREAMS = '@void_dream_entries_v1';
 const STORAGE_KEY_FIRST_LAUNCH = '@void_first_launch_date_v1';
+const STORAGE_KEY_JOURNAL_DRAFT = '@void_journal_draft_v1';
 
 export function getFirstLaunchDate(): string {
   try {
@@ -154,6 +155,46 @@ export function setGlobalJournalEntries(updater: (prev: JournalEntry[]) => Journ
 export function setGlobalDreamEntries(updater: (prev: DreamEntry[]) => DreamEntry[]) {
   globalDreamEntries = updater(globalDreamEntries);
   notifyJournal();
+}
+
+export function exportJournalData() {
+  return {
+    journalEntries: [...globalJournalEntries],
+    dreamEntries: [...globalDreamEntries],
+    firstLaunchDate: getFirstLaunchDate()
+  };
+}
+
+export function importJournalData(data: {
+  journalEntries?: JournalEntry[];
+  dreamEntries?: DreamEntry[];
+  firstLaunchDate?: string;
+}) {
+  globalJournalEntries = Array.isArray(data.journalEntries) ? data.journalEntries : [];
+  globalDreamEntries = Array.isArray(data.dreamEntries) ? data.dreamEntries : [];
+  if (typeof data.firstLaunchDate === 'string' && data.firstLaunchDate.trim()) {
+    try {
+      storage.setItem(STORAGE_KEY_FIRST_LAUNCH, data.firstLaunchDate);
+    } catch {}
+  }
+  notifyJournal();
+  flushJournalPersistence();
+}
+
+export function resetJournalStore() {
+  if (journalPersistTimeout) {
+    clearTimeout(journalPersistTimeout);
+    journalPersistTimeout = null;
+  }
+  globalJournalEntries = [];
+  globalDreamEntries = [];
+  try {
+    storage.removeItem(STORAGE_KEY_JOURNAL);
+    storage.removeItem(STORAGE_KEY_DREAMS);
+    storage.removeItem(STORAGE_KEY_FIRST_LAUNCH);
+    storage.removeItem(STORAGE_KEY_JOURNAL_DRAFT);
+  } catch {}
+  journalListeners.forEach((fn) => fn());
 }
 
 export function formatEntryTime(isoString?: string): string {

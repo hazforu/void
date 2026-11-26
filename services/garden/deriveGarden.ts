@@ -85,6 +85,13 @@ export function getGardenUnlockData(): GardenUnlockData {
   };
 }
 
+export function resetStageUnlocks() {
+  cachedUnlockedAtMap = null;
+  try {
+    storage.removeItem(STORAGE_KEY_UNLOCKED_AT);
+  } catch {}
+}
+
 export function persistStageUnlocks(
   summary: ActivitySummary,
   unlockedAtMapArg?: Record<string, string>

@@ -11,6 +11,7 @@ import { font } from '@/constants/Theme';
 import { BANNERS, HERO, ARTICLES, THUMBS } from '@/constants/DiscoverArt';
 import {
   CURATED_IDS,
+  FOOTNOTE,
   RAIL_IDS,
   MORE,
   getGroup,
@@ -183,6 +184,10 @@ export default function DiscoverScreen() {
               );
             })}
           </View>
+
+          <Text style={[styles.footnote, { fontSize: fs(12), lineHeight: fs(18) }]}>
+            {FOOTNOTE}
+          </Text>
         </View>
       </ScrollView>
     </View>
@@ -295,5 +300,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
     borderWidth: 1,
     borderColor: D.cardBorder,
+  },
+  footnote: {
+    ...font('sans', '400'),
+    color: D.muted,
+    marginTop: 22,
   },
 });

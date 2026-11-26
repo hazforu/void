@@ -25,6 +25,7 @@ import {
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 import { DayActivity } from '@/services/garden/activityAdapter';
+import { formatLocalDate } from '@/utils/date';
 import { PathDaySheet } from './PathDaySheet';
 import { generatePathWorld } from './pathWorldGenerator';
 
@@ -153,7 +154,7 @@ export function PathScene({ days, latestDayNumber, onBack }: PathSceneProps) {
     } else {
       setSelectedDay({
         dayNumber: dayNum,
-        dateKey: `2026-11-${String(Math.min(30, dayNum)).padStart(2, '0')}`,
+        dateKey: formatLocalDate(new Date()),
         dateLabel: `Day ${dayNum}`,
         tasksDone: 0,
         habitsChecked: 0,
