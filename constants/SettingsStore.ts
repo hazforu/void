@@ -8,6 +8,9 @@ export interface AppSettings {
   lockDelaySec: LockDelay;
   reducedMotion: boolean;
   gentleRemindersEnabled: boolean;
+  lastBackupAt?: string;
+  lastBackupPromptDismissedAt?: string;
+  androidBackupFolderUri?: string;
 }
 
 const STORAGE_KEY = '@void_settings_v1';
@@ -29,6 +32,11 @@ function load(): AppSettings {
         lockDelaySec: p?.lockDelaySec === 60 || p?.lockDelaySec === 300 ? p.lockDelaySec : 0,
         reducedMotion: p?.reducedMotion === true,
         gentleRemindersEnabled: p?.gentleRemindersEnabled !== false,
+        lastBackupAt: typeof p?.lastBackupAt === 'string' ? p.lastBackupAt : undefined,
+        lastBackupPromptDismissedAt:
+          typeof p?.lastBackupPromptDismissedAt === 'string' ? p.lastBackupPromptDismissedAt : undefined,
+        androidBackupFolderUri:
+          typeof p?.androidBackupFolderUri === 'string' ? p.androidBackupFolderUri : undefined,
       };
     }
   } catch {}

@@ -43,6 +43,10 @@ import { isTaskDueToday } from '@/utils/date';
 import { useGardenStore } from '@/constants/GardenStore';
 import { ThePauseModal } from '@/components/tasks/letgo/ThePauseModal';
 import { HEAVY_NOTE } from '@/constants/DiscoverContent';
+import { useSettings } from '@/constants/SettingsStore';
+import { useJournalStore } from '@/constants/JournalStore';
+import { useFolders } from '@/constants/FoldersStore';
+import { getDaysSinceLastBackup } from '@/services/data/backup';
 
 interface FocusItem {
   id: string;
@@ -574,6 +578,23 @@ export default function HomeScreen() {
     toggleHabit,
     recordUrgeResisted
   } = useTasksStore();
+  const { journalEntries, dreamEntries } = useJournalStore();
+  const { notes, dumpItems } = useFolders();
+  const { lastBackupAt, lastBackupPromptDismissedAt, update: updateAppSettings } = useSettings();
+
+  const hasLocalData =
+    allTasks.length > 0 ||
+    allHabits.length > 0 ||
+    journalEntries.length > 0 ||
+    dreamEntries.length > 0 ||
+    notes.length > 0 ||
+    dumpItems.length > 0;
+  const daysSinceBackup = getDaysSinceLastBackup(lastBackupAt);
+  const daysSinceDismissed = getDaysSinceLastBackup(lastBackupPromptDismissedAt);
+  const showBackupNudge =
+    hasLocalData &&
+    (daysSinceBackup === null || daysSinceBackup >= 14) &&
+    (daysSinceDismissed === null || daysSinceDismissed >= 7);
 
   const { displayItems, totalFocusCount, completedFocusCount } = useMemo(() => {
     const todayStr = formatDateKey(new Date());
@@ -1074,6 +1095,30 @@ export default function HomeScreen() {
           <Text style={[styles.discoverOutlineText, { fontSize: fs(12) }]}>Explore</Text>
         </View>
       </Pressable>
+
+      {showBackupNudge && (
+        <View style={[styles.backupNudgeCard, { borderRadius: sc(14), paddingHorizontal: sc(14), paddingVertical: sc(11), marginBottom: sc(20) }]}>
+          <Pressable
+            style={{ flex: 1 }}
+            onPress={() => router.push('/settings')}
+            accessibilityLabel="Back up your VOID data"
+          >
+            <Text style={[styles.backupNudgeTitle, { fontSize: fs(12.5) }]}>
+              {daysSinceBackup === null ? 'Keep an encrypted backup' : `Last backup ${daysSinceBackup} days ago`}
+            </Text>
+            <Text style={[styles.backupNudgeSub, { fontSize: fs(11) }]}>
+              Save your entries and photos locally in Settings
+            </Text>
+          </Pressable>
+          <Pressable
+            hitSlop={10}
+            onPress={() => updateAppSettings({ lastBackupPromptDismissedAt: new Date().toISOString() })}
+            accessibilityLabel="Dismiss backup reminder"
+          >
+            <X size={16} color={Palette.obsidianTextMuted} />
+          </Pressable>
+        </View>
+      )}
 
       <ThePauseModal
         visible={showPauseModal}
@@ -1608,6 +1653,23 @@ const styles = StyleSheet.create({
   discoverOutlineText: {
     ...font('sans', '500'),
     color: Palette.warmApricot,
+  },
+  backupNudgeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: 'rgba(212, 163, 115, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.22)',
+  },
+  backupNudgeTitle: {
+    ...font('sans', '600'),
+    color: Palette.obsidianText,
+  },
+  backupNudgeSub: {
+    ...font('sans', '400'),
+    color: Palette.obsidianTextMuted,
+    marginTop: 1,
   },
   modalOverlay: {
     flex: 1,

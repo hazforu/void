@@ -42,3 +42,52 @@ export async function clearAllJournalPhotos(): Promise<void> {
     await FileSystem.deleteAsync(dir, { idempotent: true });
   } catch {}
 }
+
+export function isSafePhotoFilename(name: string): boolean {
+  return /^[a-zA-Z0-9._-]+$/.test(name) && !name.includes('..');
+}
+
+export async function listJournalPhotoFiles(): Promise<string[]> {
+  const dir = getJournalPhotosDir();
+  if (!dir) return [];
+  try {
+    const info = await FileSystem.getInfoAsync(dir);
+    if (!info.exists) return [];
+    const entries = await FileSystem.readDirectoryAsync(dir);
+    return entries.filter(isSafePhotoFilename);
+  } catch {
+    return [];
+  }
+}
+
+export async function readJournalPhotoBase64(filename: string): Promise<string | null> {
+  if (!isSafePhotoFilename(filename)) return null;
+  const dir = getJournalPhotosDir();
+  if (!dir) return null;
+  try {
+    const targetUri = `${dir}${filename}`;
+    const info = await FileSystem.getInfoAsync(targetUri);
+    if (!info.exists) return null;
+    return await FileSystem.readAsStringAsync(targetUri, {
+      encoding: FileSystem.EncodingType.Base64
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function replaceAllJournalPhotos(
+  photos: { filename: string; base64: string }[]
+): Promise<void> {
+  const dir = getJournalPhotosDir();
+  if (!dir) return;
+  await clearAllJournalPhotos();
+  if (photos.length === 0) return;
+  await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+  for (const item of photos) {
+    if (!isSafePhotoFilename(item.filename) || !item.base64) continue;
+    await FileSystem.writeAsStringAsync(`${dir}${item.filename}`, item.base64, {
+      encoding: FileSystem.EncodingType.Base64
+    });
+  }
+}

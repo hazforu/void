@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { StyleSheet, ScrollView, View, Text, Switch, Pressable, Alert } from 'react-native';
+import { Platform, StyleSheet, ScrollView, View, Text, Switch, Pressable, Alert } from 'react-native';
 import {
   Lock,
   Download,
   Upload,
-  Trash2
+  Trash2,
+  FolderOpen
 } from 'lucide-react-native';
 
 import Colors, { Palette } from '@/constants/Colors';
@@ -13,10 +14,16 @@ import { useColorScheme } from '@/components/useColorScheme';
 import { useSettings, LockDelay } from '@/constants/SettingsStore';
 import { authenticate, getLockAvailability } from '@/services/security/biometrics';
 import { resyncAllReminders } from '@/constants/TasksStore';
+import { BackupPassphraseModal } from '@/components/settings/BackupPassphraseModal';
 import {
-  exportAllDataToFile,
-  importAllDataFromFile,
-  eraseAllLocalData
+  exportBackupData,
+  pickAndroidBackupFolder,
+  pickBackupFileForRestore,
+  restoreBackupFromSource,
+  eraseAllLocalData,
+  formatLastBackupLabel,
+  getDaysSinceLastBackup,
+  type PickedBackupSource
 } from '@/services/data/backup';
 
 const LOCK_DELAYS: { label: string; value: LockDelay }[] = [
@@ -29,15 +36,44 @@ export default function SettingsScreen() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme];
 
-  const { appLockEnabled, lockDelaySec, reducedMotion, gentleRemindersEnabled, update } = useSettings();
+  const {
+    appLockEnabled,
+    lockDelaySec,
+    reducedMotion,
+    gentleRemindersEnabled,
+    lastBackupAt,
+    androidBackupFolderUri,
+    update
+  } = useSettings();
   const [lockBusy, setLockBusy] = useState(false);
   const [dataBusy, setDataBusy] = useState(false);
+  const [passphraseModalVisible, setPassphraseModalVisible] = useState(false);
+  const [passphraseMode, setPassphraseMode] = useState<'export' | 'import'>('export');
+  const [exportDestination, setExportDestination] = useState<'share' | 'saf'>('share');
+  const [pendingRestoreSource, setPendingRestoreSource] = useState<PickedBackupSource | null>(null);
+  const [passphraseError, setPassphraseError] = useState<string | null>(null);
 
-  const handleExport = async () => {
+  const daysSinceBackup = getDaysSinceLastBackup(lastBackupAt);
+  const showBackupDueNotice = daysSinceBackup === null || daysSinceBackup >= 14;
+
+  const openExportPrompt = (destination: 'share' | 'saf') => {
+    if (dataBusy) return;
+    setExportDestination(destination);
+    setPassphraseMode('export');
+    setPassphraseError(null);
+    setPassphraseModalVisible(true);
+  };
+
+  const runExport = async (passphrase?: string) => {
     if (dataBusy) return;
     setDataBusy(true);
     try {
-      const res = await exportAllDataToFile();
+      const res = await exportBackupData({
+        passphrase,
+        destination: exportDestination
+      });
+      setPassphraseModalVisible(false);
+      if (res.cancelled) return;
       if (!res.ok) {
         Alert.alert('Export failed', res.message || 'Could not export your backup.');
       } else if (res.message) {
@@ -48,11 +84,46 @@ export default function SettingsScreen() {
     }
   };
 
+  const handleChooseAndroidFolder = async () => {
+    if (dataBusy) return;
+    const uri = await pickAndroidBackupFolder();
+    if (uri) {
+      Alert.alert('Backup folder saved', 'You can now save encrypted backups directly to this folder in one tap.');
+    }
+  };
+
+  const finishRestore = async (source: PickedBackupSource, passphrase?: string) => {
+    if (dataBusy) return;
+    setDataBusy(true);
+    try {
+      const res = await restoreBackupFromSource(source, passphrase);
+      if (res.ok) {
+        setPassphraseModalVisible(false);
+        setPendingRestoreSource(null);
+        setPassphraseError(null);
+        const photoNote =
+          typeof res.photoCount === 'number' && res.photoCount > 0
+            ? ` and ${res.photoCount} ${res.photoCount === 1 ? 'photo' : 'photos'}`
+            : '';
+        Alert.alert('Backup restored', `Your local entries, tasks, progress${photoNote} have been restored.`);
+      } else if (res.wrongPassphrase) {
+        setPassphraseError(res.message || 'Incorrect passphrase or corrupted backup.');
+      } else {
+        setPassphraseModalVisible(false);
+        setPendingRestoreSource(null);
+        setPassphraseError(null);
+        Alert.alert('Import failed', res.message || 'Could not restore that backup file.');
+      }
+    } finally {
+      setDataBusy(false);
+    }
+  };
+
   const handleImport = () => {
     if (dataBusy) return;
     Alert.alert(
       'Restore from Backup',
-      'Importing an unencrypted VOID JSON backup replaces your current text entries, tasks, habits, and mood records. Photos are not included, and app lock settings stay unchanged.',
+      'Select an encrypted VOID backup (.void.json), .zip archive, or legacy .json file. Your existing entries, tasks, habits, moods, and archived photos will be replaced while app lock settings stay unchanged.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -63,17 +134,25 @@ export default function SettingsScreen() {
               if (!auth.ok) return;
             }
             setDataBusy(true);
+            let pickedResult: Awaited<ReturnType<typeof pickBackupFileForRestore>>;
             try {
-              const res = await importAllDataFromFile();
-              if (res.cancelled) return;
-              if (res.ok) {
-                Alert.alert('Backup restored', 'Your local data has been restored.');
-              } else {
-                Alert.alert('Import failed', res.message || 'Could not read that backup file.');
-              }
+              pickedResult = await pickBackupFileForRestore();
             } finally {
               setDataBusy(false);
             }
+            if (pickedResult.cancelled) return;
+            if (!pickedResult.ok || !pickedResult.source) {
+              Alert.alert('Import failed', pickedResult.message || 'Could not read that backup file.');
+              return;
+            }
+            if (pickedResult.source.kind === 'encrypted') {
+              setPendingRestoreSource(pickedResult.source);
+              setPassphraseMode('import');
+              setPassphraseError(null);
+              setPassphraseModalVisible(true);
+              return;
+            }
+            await finishRestore(pickedResult.source);
           }
         }
       ]
@@ -214,20 +293,62 @@ export default function SettingsScreen() {
 
         <View style={[styles.divider, { backgroundColor: theme.borderSubtle }]} />
 
-        <Pressable style={styles.settingRowPressable} onPress={handleExport} disabled={dataBusy} accessibilityRole="button" accessibilityLabel="Export All Personal Data">
+        <Pressable
+          style={styles.settingRowPressable}
+          onPress={() => openExportPrompt('share')}
+          disabled={dataBusy}
+          accessibilityRole="button"
+          accessibilityLabel="Export Encrypted Backup"
+        >
           <View style={styles.settingTextCol}>
-            <Text style={[styles.settingLabel, { color: theme.text }]}>Export All Personal Data</Text>
-            <Text style={[styles.settingSub, { color: theme.textMuted }]}>Save an unencrypted JSON backup of text, tasks, and progress (photos excluded)</Text>
+            <Text style={[styles.settingLabel, { color: theme.text }]}>Export Encrypted Backup</Text>
+            <Text style={[styles.settingSub, { color: showBackupDueNotice ? Palette.warmApricot : theme.textMuted }]}>
+              {`${formatLastBackupLabel(lastBackupAt)} · Includes entries & photos`}
+            </Text>
           </View>
           <Download size={18} color={theme.textMuted} />
         </Pressable>
+
+        {Platform.OS === 'android' && (
+          <>
+            <View style={[styles.divider, { backgroundColor: theme.borderSubtle }]} />
+            <Pressable
+              style={styles.settingRowPressable}
+              onPress={() => openExportPrompt('saf')}
+              disabled={dataBusy}
+              accessibilityRole="button"
+              accessibilityLabel="Save Backup to Folder"
+            >
+              <View style={styles.settingTextCol}>
+                <Text style={[styles.settingLabel, { color: theme.text }]}>
+                  {androidBackupFolderUri ? 'One-Tap Save to Folder' : 'Choose Backup Folder'}
+                </Text>
+                <Text style={[styles.settingSub, { color: theme.textMuted }]}>
+                  {androidBackupFolderUri
+                    ? 'Save encrypted backup + photos directly to your folder'
+                    : 'Pick a device folder for one-tap offline backups'}
+                </Text>
+              </View>
+              <FolderOpen size={18} color={theme.textMuted} />
+            </Pressable>
+            {androidBackupFolderUri && (
+              <Pressable
+                style={styles.subActionRow}
+                onPress={handleChooseAndroidFolder}
+                disabled={dataBusy}
+              >
+                <Text style={styles.subActionText}>Change saved backup folder</Text>
+              </Pressable>
+            )}
+          </>
+        )}
 
         <View style={[styles.divider, { backgroundColor: theme.borderSubtle }]} />
 
         <Pressable style={styles.settingRowPressable} onPress={handleImport} disabled={dataBusy} accessibilityRole="button" accessibilityLabel="Import Backup">
           <View style={styles.settingTextCol}>
             <Text style={[styles.settingLabel, { color: theme.text }]}>Restore from Backup</Text>
-            <Text style={[styles.settingSub, { color: theme.textMuted }]}>Import an unencrypted VOID JSON file (photos not included)</Text>
+            <Text style={[styles.settingSub, { color: theme.textMuted }]}>Import encrypted (.void.json), .zip, or .json backup</Text>
           </View>
           <Upload size={18} color={theme.textMuted} />
         </Pressable>
@@ -277,6 +398,34 @@ export default function SettingsScreen() {
         <Text style={[styles.aboutBrand, { color: theme.text }]}>VOID</Text>
         <Text style={[styles.aboutTagline, { color: theme.textMuted }]}>Version 1.0.0 • A little space to grow.</Text>
       </View>
+
+      <BackupPassphraseModal
+        visible={passphraseModalVisible}
+        mode={passphraseMode}
+        filename={pendingRestoreSource?.filename}
+        busy={dataBusy}
+        externalError={passphraseError}
+        onClose={() => {
+          if (dataBusy) return;
+          setPassphraseModalVisible(false);
+          setPendingRestoreSource(null);
+          setPassphraseError(null);
+        }}
+        onSubmit={(passphrase) => {
+          if (passphraseMode === 'export') {
+            runExport(passphrase);
+          } else if (pendingRestoreSource) {
+            finishRestore(pendingRestoreSource, passphrase);
+          }
+        }}
+        onExportUnencrypted={
+          passphraseMode === 'export'
+            ? () => {
+                runExport(undefined);
+              }
+            : undefined
+        }
+      />
     </ScrollView>
   );
 }
@@ -384,5 +533,15 @@ const styles = StyleSheet.create({
     fontFamily: Typography.sans,
     fontSize: Typography.size.xs,
     marginTop: 4,
+  },
+  subActionRow: {
+    paddingHorizontal: Spacing.base,
+    paddingBottom: Spacing.md,
+  },
+  subActionText: {
+    fontFamily: Typography.sans,
+    fontSize: Typography.size.xs,
+    color: Palette.warmApricot,
+    textDecorationLine: 'underline',
   },
 });
