@@ -25,7 +25,7 @@ export function MilestoneSproutSvg({
   size?: number;
 }) {
   const fillColor = earned ? '#D4A373' : 'none';
-  const strokeColor = earned ? '#D4A373' : '#736B63';
+  const strokeColor = earned ? '#D4A373' : '#968C83';
   const groundColor = earned ? '#D4A373' : '#524B43';
 
   return (

@@ -8,6 +8,7 @@ export interface AppSettings {
   lockDelaySec: LockDelay;
   reducedMotion: boolean;
   gentleRemindersEnabled: boolean;
+  hasCompletedOnboarding: boolean;
   lastBackupAt?: string;
   lastBackupPromptDismissedAt?: string;
   androidBackupFolderUri?: string;
@@ -20,7 +21,20 @@ const DEFAULTS: AppSettings = {
   lockDelaySec: 0,
   reducedMotion: false,
   gentleRemindersEnabled: true,
+  hasCompletedOnboarding: false,
 };
+
+function hasExistingLocalUserData(): boolean {
+  try {
+    return Boolean(
+      storage.getItem('@void_journal_entries_v1') ||
+        storage.getItem('@void_tasks_store_v4') ||
+        storage.getItem('@void_daily_moods_v1')
+    );
+  } catch {
+    return false;
+  }
+}
 
 function load(): AppSettings {
   try {
@@ -32,6 +46,10 @@ function load(): AppSettings {
         lockDelaySec: p?.lockDelaySec === 60 || p?.lockDelaySec === 300 ? p.lockDelaySec : 0,
         reducedMotion: p?.reducedMotion === true,
         gentleRemindersEnabled: p?.gentleRemindersEnabled !== false,
+        hasCompletedOnboarding:
+          typeof p?.hasCompletedOnboarding === 'boolean'
+            ? p.hasCompletedOnboarding
+            : hasExistingLocalUserData(),
         lastBackupAt: typeof p?.lastBackupAt === 'string' ? p.lastBackupAt : undefined,
         lastBackupPromptDismissedAt:
           typeof p?.lastBackupPromptDismissedAt === 'string' ? p.lastBackupPromptDismissedAt : undefined,
@@ -40,7 +58,10 @@ function load(): AppSettings {
       };
     }
   } catch {}
-  return { ...DEFAULTS };
+  return {
+    ...DEFAULTS,
+    hasCompletedOnboarding: hasExistingLocalUserData(),
+  };
 }
 
 let current: AppSettings = load();

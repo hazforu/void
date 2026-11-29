@@ -66,7 +66,7 @@ export function ThoughtDumpModal({ visible, onClose, onItemAdded }: ThoughtDumpM
             <TextInput
               style={styles.textInput}
               placeholder="Type whatever is weighing on you... no formatting, no judgment."
-              placeholderTextColor="#736B63"
+              placeholderTextColor={Palette.obsidianTextSubtle}
               multiline
               autoFocus
               value={input}
@@ -106,7 +106,7 @@ export function ThoughtDumpModal({ visible, onClose, onItemAdded }: ThoughtDumpM
                       hitSlop={8}
                       accessibilityLabel="Delete dump item"
                     >
-                      <Trash2 size={14} color="#736B63" />
+                      <Trash2 size={14} color={Palette.obsidianTextSubtle} />
                     </Pressable>
                   </View>
                 </View>
@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
   emptyText: {
     ...font('sans', '400'),
     fontSize: 13,
-    color: '#736B63',
+    color: Palette.obsidianTextSubtle,
   },
   dumpCard: {
     backgroundColor: 'rgba(255,255,255,0.03)',
@@ -237,7 +237,7 @@ const styles = StyleSheet.create({
   },
   metaText: {
     ...font('mono', '400'),
-    fontSize: 10,
-    color: '#736B63',
+    fontSize: 11,
+    color: Palette.obsidianTextSubtle,
   },
 });

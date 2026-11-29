@@ -7,6 +7,11 @@ export function getJournalPhotosDir(): string | null {
   return `${FileSystem.documentDirectory}${JOURNAL_PHOTOS_SUBDIR}`;
 }
 
+function getStagedJournalPhotosDir(): string | null {
+  if (!FileSystem.documentDirectory) return null;
+  return `${FileSystem.documentDirectory}journal_photos_staging/`;
+}
+
 export function extractJournalPhotoFilename(uri: string): string {
   const idx = uri.lastIndexOf(`/${JOURNAL_PHOTOS_SUBDIR}`);
   if (idx !== -1) {
@@ -90,4 +95,63 @@ export async function replaceAllJournalPhotos(
       encoding: FileSystem.EncodingType.Base64
     });
   }
+}
+
+export async function stageJournalPhotos(
+  photos: { filename: string; base64: string }[]
+): Promise<void> {
+  const staging = getStagedJournalPhotosDir();
+  if (!staging) return;
+  await FileSystem.deleteAsync(staging, { idempotent: true });
+  if (photos.length === 0) return;
+  await FileSystem.makeDirectoryAsync(staging, { intermediates: true });
+  for (const item of photos) {
+    if (!isSafePhotoFilename(item.filename) || !item.base64) continue;
+    await FileSystem.writeAsStringAsync(`${staging}${item.filename}`, item.base64, {
+      encoding: FileSystem.EncodingType.Base64
+    });
+  }
+}
+
+export async function commitStagedJournalPhotos(hasPhotos: boolean): Promise<void> {
+  const dir = getJournalPhotosDir();
+  const staging = getStagedJournalPhotosDir();
+  if (!dir || !staging) return;
+  const dirNoSlash = dir.replace(/\/$/, '');
+  const stagingNoSlash = staging.replace(/\/$/, '');
+  const backupNoSlash = `${FileSystem.documentDirectory}journal_photos_prev`;
+
+  await FileSystem.deleteAsync(backupNoSlash, { idempotent: true });
+  const existingInfo = await FileSystem.getInfoAsync(dirNoSlash);
+  const hadExisting = existingInfo.exists;
+  if (hadExisting) {
+    await FileSystem.moveAsync({ from: dirNoSlash, to: backupNoSlash });
+  }
+
+  try {
+    if (hasPhotos) {
+      await FileSystem.moveAsync({ from: stagingNoSlash, to: dirNoSlash });
+    } else {
+      await FileSystem.deleteAsync(stagingNoSlash, { idempotent: true });
+    }
+    if (hadExisting) {
+      await FileSystem.deleteAsync(backupNoSlash, { idempotent: true });
+    }
+  } catch (err) {
+    if (hadExisting) {
+      try {
+        await FileSystem.deleteAsync(dirNoSlash, { idempotent: true });
+        await FileSystem.moveAsync({ from: backupNoSlash, to: dirNoSlash });
+      } catch {}
+    }
+    throw err;
+  }
+}
+
+export async function discardStagedJournalPhotos(): Promise<void> {
+  const staging = getStagedJournalPhotosDir();
+  if (!staging) return;
+  try {
+    await FileSystem.deleteAsync(staging, { idempotent: true });
+  } catch {}
 }

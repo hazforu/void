@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 
 export const ENCRYPTED_BACKUP_FORMAT = 'void-encrypted-backup';
 export const ENCRYPTED_BACKUP_VERSION = 2;
-const DEFAULT_KDF_ITERATIONS = 100000;
+const DEFAULT_KDF_ITERATIONS = 600000;
 const MIN_KDF_ITERATIONS = 10000;
 const MAX_KDF_ITERATIONS = 2000000;
 

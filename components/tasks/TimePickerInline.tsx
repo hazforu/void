@@ -165,7 +165,7 @@ export function TimePickerInline({
             selectTextOnFocus
             accessibilityLabel="Hour"
           />
-          <Text style={[styles.inputSubLabel, { fontSize: fs(10) }]}>hr</Text>
+          <Text style={[styles.inputSubLabel, { fontSize: fs(11) }]}>hr</Text>
         </View>
 
         <Text style={styles.colonSeparator}>:</Text>
@@ -186,7 +186,7 @@ export function TimePickerInline({
             selectTextOnFocus
             accessibilityLabel="Minute"
           />
-          <Text style={[styles.inputSubLabel, { fontSize: fs(10) }]}>min</Text>
+          <Text style={[styles.inputSubLabel, { fontSize: fs(11) }]}>min</Text>
         </View>
 
         <View style={styles.periodCol}>

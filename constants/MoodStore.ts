@@ -107,6 +107,7 @@ export function getTodayMood(): MoodType | null {
 export function setDailyMood(mood: MoodType, dateKey: string = getTodayDateKey()): void {
   memoryMoods[dateKey] = mood;
   notify();
+  flushMoodPersistence();
 }
 
 export function getAllRecordedMoods(): Record<string, MoodType> {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View, Text, Pressable } from 'react-native';
-import { Sun, Sunrise, Moon, CloudRain } from 'lucide-react-native';
+import { Sun, Sunrise, Moon, CloudRain, HelpCircle } from 'lucide-react-native';
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 import { AtmosphereType } from '@/constants/GardenStore';
@@ -8,9 +8,10 @@ import { AtmosphereType } from '@/constants/GardenStore';
 interface GardenHeaderProps {
   atmosphere: AtmosphereType;
   onOpenAtmosphere: () => void;
+  onOpenHowGrows: () => void;
 }
 
-export function GardenHeader({ atmosphere, onOpenAtmosphere }: GardenHeaderProps) {
+export function GardenHeader({ atmosphere, onOpenAtmosphere, onOpenHowGrows }: GardenHeaderProps) {
   const getAtmosphereIcon = () => {
     switch (atmosphere) {
       case 'morning':
@@ -36,6 +37,15 @@ export function GardenHeader({ atmosphere, onOpenAtmosphere }: GardenHeaderProps
       </View>
 
       <View style={styles.headerRightActions}>
+        <Pressable
+          style={styles.actionButton}
+          onPress={onOpenHowGrows}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          accessibilityLabel="How your garden grows"
+          accessibilityRole="button"
+        >
+          <HelpCircle size={20} color={Palette.obsidianTextMuted} strokeWidth={1.9} />
+        </Pressable>
         <Pressable
           style={styles.actionButton}
           onPress={onOpenAtmosphere}

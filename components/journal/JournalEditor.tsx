@@ -14,6 +14,7 @@ import {
 import { Image } from 'expo-image';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
+import * as Haptics from 'expo-haptics';
 import {
   X,
   Trash2,
@@ -202,6 +203,7 @@ export function JournalEditor({
   const typingAnchorRef = useRef<number | null>(null);
   const selectionRef = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
   const bodyInputRef = useRef<React.ElementRef<typeof TextInput>>(null);
+  const snapshotRef = useRef({ title: '', body: '', photoKey: '' });
 
   const setTypingOverride = (val: TypingOverride) => {
     typingOverrideRef.current = val;
@@ -231,7 +233,13 @@ export function JournalEditor({
         )
       );
       setPreviewMode(false);
+      snapshotRef.current = {
+        title: initialData.title || '',
+        body: initialData.preview || initialData.body || '',
+        photoKey: (initialData.photos || []).map(String).join('|')
+      };
     } else {
+      snapshotRef.current = { title: '', body: '', photoKey: '' };
       let draftTitle = '';
       let draftBody = '';
       try {
@@ -277,15 +285,21 @@ export function JournalEditor({
     setShowTypographyMenu(false);
   }, [visible, initialData, editorType, defaultMood]);
 
-  useEffect(() => {
-    if (!visible || initialData) return;
-    if (!title && !body) return;
+  const writeDraft = () => {
+    if (initialData || (!title && !body)) return;
     try {
       storage.setItem(
         STORAGE_KEY_DRAFT,
         JSON.stringify({ type: editorType, title, body, updatedAt: new Date().toISOString() })
       );
     } catch {}
+  };
+
+  useEffect(() => {
+    if (!visible || initialData) return;
+    if (!title && !body) return;
+    const t = setTimeout(writeDraft, 600);
+    return () => clearTimeout(t);
   }, [title, body, visible, initialData, editorType]);
 
   const clearDraft = () => {
@@ -294,39 +308,63 @@ export function JournalEditor({
     } catch {}
   };
 
+  const hasUnsavedChanges = initialData
+    ? title !== snapshotRef.current.title ||
+      body !== snapshotRef.current.body ||
+      photos.map(String).join('|') !== snapshotRef.current.photoKey
+    : title.trim().length > 0 || body.trim().length > 0;
+
   const handleCloseAttempt = () => {
-    const isDirty = !initialData && (title.trim().length > 0 || body.trim().length > 0);
-    if (isDirty) {
+    if (!hasUnsavedChanges) {
+      onClose();
+      return;
+    }
+
+    if (initialData) {
       if (Platform.OS === 'web') {
-        if (window.confirm('Discard unsaved draft?')) {
-          clearDraft();
-          onClose();
-        }
+        if (window.confirm('Discard your changes?')) onClose();
       } else {
-        Alert.alert(
-          'Unsaved Writing',
-          'Would you like to keep your draft or discard it?',
-          [
-            { text: 'Keep Draft', onPress: onClose },
-            {
-              text: 'Discard',
-              style: 'destructive',
-              onPress: () => {
-                clearDraft();
-                onClose();
-              }
-            }
-          ]
-        );
+        Alert.alert('Discard changes?', 'Your edits to this page have not been saved.', [
+          { text: 'Keep Editing', style: 'cancel' },
+          { text: 'Discard', style: 'destructive', onPress: onClose }
+        ]);
+      }
+      return;
+    }
+
+    if (Platform.OS === 'web') {
+      if (window.confirm('Discard unsaved draft?')) {
+        clearDraft();
+        onClose();
       }
     } else {
-      onClose();
+      Alert.alert('Unsaved Writing', 'Would you like to keep your draft or discard it?', [
+        {
+          text: 'Keep Draft',
+          onPress: () => {
+            writeDraft();
+            onClose();
+          }
+        },
+        {
+          text: 'Discard',
+          style: 'destructive',
+          onPress: () => {
+            clearDraft();
+            onClose();
+          }
+        }
+      ]);
     }
   };
 
+  const canSave = title.trim().length > 0 || body.trim().length > 0 || photos.length > 0;
+
   const handleSave = () => {
+    if (!canSave) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     const finalTitle = title.trim() || 'Untitled';
-    const finalBody = body.trim() || 'Empty reflection.';
+    const finalBody = body.trim();
     const finalFormats = trimWithRanges(body, formats).ranges;
 
     clearDraft();
@@ -346,10 +384,18 @@ export function JournalEditor({
   };
 
   const handlePickPhoto = async () => {
+    if (photos.length >= 4) {
+      if (Platform.OS === 'web') {
+        window.alert('You can add up to 4 photos to one page.');
+      } else {
+        Alert.alert('Photo limit', 'You can add up to 4 photos to one page.');
+      }
+      return;
+    }
     try {
       const res = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
-        allowsEditing: true,
+        allowsEditing: false,
         quality: 0.8
       });
       if (!res.canceled && res.assets && res.assets.length > 0) {
@@ -445,6 +491,12 @@ export function JournalEditor({
 
   const wordCount = body.trim() ? body.trim().split(/\s+/).length : 0;
 
+  const dateLabel = useMemo(() => {
+    const raw = initialData?.createdAt ? new Date(initialData.createdAt) : new Date();
+    const d = isNaN(raw.getTime()) ? new Date() : raw;
+    return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  }, [initialData, visible]);
+
   return (
     <Modal
       visible={visible}
@@ -469,9 +521,14 @@ export function JournalEditor({
               </Text>
             </Pressable>
 
-            <Text style={[styles.headerTitle, paperMode ? { color: '#1B2420' } : { color: '#FAF5EE' }]}>
-              {editorType === 'entry' ? 'Daily Journal' : editorType === 'dream' ? 'Dream Journal' : 'Note'}
-            </Text>
+            <View style={styles.headerTitleWrap}>
+              <Text style={[styles.headerTitle, paperMode ? { color: '#1B2420' } : { color: '#FAF5EE' }]}>
+                {editorType === 'entry' ? 'Daily Journal' : editorType === 'dream' ? 'Dream Journal' : 'Note'}
+              </Text>
+              <Text style={[styles.headerDate, paperMode ? { color: '#667770' } : { color: '#A89E96' }]}>
+                {dateLabel}
+              </Text>
+            </View>
 
             <View style={styles.headerActions}>
               {Boolean(initialData?.id && onDelete) && (
@@ -490,12 +547,17 @@ export function JournalEditor({
               )}
               <Pressable
                 onPress={handleSave}
+                disabled={!canSave}
+                accessibilityRole="button"
+                accessibilityLabel="Save"
+                accessibilityState={{ disabled: !canSave }}
                 style={[
                   styles.saveBtn,
-                  paperMode ? styles.saveBtnPaper : styles.saveBtnDark
+                  paperMode ? styles.saveBtnPaper : styles.saveBtnDark,
+                  !canSave && styles.saveBtnDisabled
                 ]}
               >
-                <Text style={styles.saveBtnText}>Save</Text>
+                <Text style={[styles.saveBtnText, paperMode && styles.saveBtnTextPaper]}>Save</Text>
               </Pressable>
             </View>
           </View>
@@ -616,7 +678,7 @@ export function JournalEditor({
                   paperMode ? { color: '#1B2420' } : { color: '#FAF5EE' }
                 ]}
                 placeholder="Title (optional)"
-                placeholderTextColor={paperMode ? '#7A8C84' : '#736B63'}
+                placeholderTextColor={paperMode ? '#7A8C84' : Palette.obsidianTextSubtle}
                 value={title}
                 onChangeText={setTitle}
               />
@@ -624,7 +686,7 @@ export function JournalEditor({
               {photos.length > 0 && (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photosRow}>
                   {photos.map((photo, idx) => (
-                    <View key={idx} style={styles.photoThumb}>
+                    <View key={`${String(photo)}_${idx}`} style={styles.photoThumb}>
                       <Image source={resolveJournalPhotoUri(photo)} style={styles.photoImg} contentFit="cover" transition={150} />
                       <Pressable
                         style={styles.photoRemove}
@@ -658,7 +720,7 @@ export function JournalEditor({
                       paperMode ? { color: '#2B3530' } : { color: '#FAF5EE' }
                     ]}
                     placeholder="Start writing freely..."
-                    placeholderTextColor={paperMode ? '#7A8C84' : '#736B63'}
+                    placeholderTextColor={paperMode ? '#7A8C84' : Palette.obsidianTextSubtle}
                     multiline
                     autoFocus
                     {...(Platform.OS === 'web' ? { value: body } : {})}
@@ -901,6 +963,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255,255,255,0.06)',
   },
   headerBtn: {
+    width: 96,
     paddingVertical: 6,
     paddingHorizontal: 4,
   },
@@ -912,9 +975,20 @@ const styles = StyleSheet.create({
     ...font('serif', '600'),
     fontSize: 17,
   },
+  headerTitleWrap: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  headerDate: {
+    ...font('sans', '400'),
+    fontSize: 11,
+    marginTop: 1,
+  },
   headerActions: {
+    width: 96,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: 10,
   },
   deleteBtn: {
@@ -936,6 +1010,12 @@ const styles = StyleSheet.create({
   saveBtnPaper: {
     backgroundColor: '#43584E',
   },
+  saveBtnDisabled: {
+    opacity: 0.35,
+  },
+  saveBtnTextPaper: {
+    color: '#F4ECE1',
+  },
   saveBtnText: {
     ...font('sans', '600'),
     fontSize: 13,
@@ -951,7 +1031,7 @@ const styles = StyleSheet.create({
   },
   configLabel: {
     ...font('mono', '400'),
-    fontSize: 10.5,
+    fontSize: 11,
     letterSpacing: 1.0,
     color: '#A89E96',
     textTransform: 'uppercase',
@@ -1122,7 +1202,7 @@ const styles = StyleSheet.create({
   },
   popoverSectionTitle: {
     ...font('mono', '400'),
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: 1.0,
     color: '#A89E96',
     textTransform: 'uppercase',

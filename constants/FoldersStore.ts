@@ -180,12 +180,14 @@ export function addFolder(name: string): FolderItem {
   };
   currentFolders = [...currentFolders, newFolder];
   notifyAll();
+  flushFoldersPersistence();
   return newFolder;
 }
 
 export function deleteFolder(id: string) {
   currentFolders = currentFolders.filter((f) => f.id !== id);
   notifyAll();
+  flushFoldersPersistence();
 }
 
 export function addNote(note: Omit<NoteItem, 'id'> & { id?: string }): NoteItem {
@@ -196,22 +198,26 @@ export function addNote(note: Omit<NoteItem, 'id'> & { id?: string }): NoteItem 
   };
   currentNotes = [newNote, ...currentNotes];
   notifyAll();
+  flushFoldersPersistence();
   return newNote;
 }
 
 export function updateNote(id: string, updates: Partial<NoteItem>) {
   currentNotes = currentNotes.map((n) => (n.id === id ? { ...n, ...updates } : n));
   notifyAll();
+  flushFoldersPersistence();
 }
 
 export function deleteNote(id: string) {
   currentNotes = currentNotes.filter((n) => n.id !== id);
   notifyAll();
+  flushFoldersPersistence();
 }
 
 export function setAllNotes(notes: NoteItem[]) {
   currentNotes = notes;
   notifyAll();
+  flushFoldersPersistence();
 }
 
 export function addDumpItem(text: string): DumpItem {
@@ -226,12 +232,14 @@ export function addDumpItem(text: string): DumpItem {
   };
   currentDumps = [newItem, ...currentDumps];
   notifyAll();
+  flushFoldersPersistence();
   return newItem;
 }
 
 export function deleteDumpItem(id: string) {
   currentDumps = currentDumps.filter((d) => d.id !== id);
   notifyAll();
+  flushFoldersPersistence();
 }
 
 export function exportFoldersData() {

@@ -26,6 +26,7 @@ import { font } from '@/constants/Theme';
 import { useColorScheme } from '@/components/useColorScheme';
 import { MAX_APP_WIDTH } from '@/constants/Responsive';
 import { AppLockProvider } from '@/components/security/AppLockProvider';
+import { OnboardingModal } from '@/components/onboarding/OnboardingModal';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -76,6 +77,7 @@ export default function RootLayout() {
       <View style={styles.canvasContainer}>
         <AppLockProvider>
           <RootLayoutNav />
+          <OnboardingModal />
         </AppLockProvider>
       </View>
     </View>
@@ -113,7 +115,7 @@ function RootLayoutNav() {
       <Stack.Screen
         name="notes/thought-dump"
         options={{
-          title: 'Thought Dump',
+          headerShown: false,
         }}
       />
       <Stack.Screen name="topics/index" options={{ headerShown: false }} />
@@ -121,7 +123,7 @@ function RootLayoutNav() {
       <Stack.Screen
         name="settings/index"
         options={{
-          title: 'Settings & Privacy',
+          headerShown: false,
         }}
       />
     </Stack>

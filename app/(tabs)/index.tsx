@@ -42,7 +42,6 @@ import { useMoodStore, formatDateKey, MoodType, moodConfig } from '@/constants/M
 import { isTaskDueToday } from '@/utils/date';
 import { useGardenStore } from '@/constants/GardenStore';
 import { ThePauseModal } from '@/components/tasks/letgo/ThePauseModal';
-import { HEAVY_NOTE } from '@/constants/DiscoverContent';
 import { useSettings } from '@/constants/SettingsStore';
 import { useJournalStore } from '@/constants/JournalStore';
 import { useFolders } from '@/constants/FoldersStore';
@@ -405,7 +404,7 @@ function HeroCard() {
   });
 
   return (
-    <View style={[styles.heroCard, { height: sc(156), borderRadius: sc(20), marginBottom: sc(18) }]}>
+    <View style={[styles.heroCard, { minHeight: sc(156), borderRadius: sc(20), marginBottom: sc(18) }]}>
       <View
         style={{
           flex: 1,
@@ -452,9 +451,9 @@ function HeroCard() {
               <Text
                 style={[
                   styles.heroGrowingText,
-                  { fontSize: fs(9), letterSpacing: sc(0.8) },
+                  { fontSize: fs(11), letterSpacing: sc(0.6) },
                 ]}
-                numberOfLines={1}
+                numberOfLines={2}
               >
                 DAY {daysGrown} OF BECOMING BETTER
               </Text>
@@ -866,9 +865,6 @@ export default function HomeScreen() {
                 <ChevronRight size={13} color="#0C0A09" />
               </Pressable>
             </View>
-            {(todayMood === 'Heavy' || todayMood === 'Anxious') && (
-              <Text style={styles.moodSupportText}>{HEAVY_NOTE}</Text>
-            )}
           </View>
         ) : (
           <View style={styles.quickReadLinkRow}>
@@ -1022,7 +1018,7 @@ export default function HomeScreen() {
         <Pressable
           style={({ pressed }) => [
             styles.momentPill,
-            { height: sc(56), borderRadius: sc(16), paddingHorizontal: sc(10) },
+            { minHeight: sc(56), paddingVertical: sc(8), borderRadius: sc(16), paddingHorizontal: sc(10) },
             pressed && styles.momentPillPressed,
           ]}
           onPress={() => setShowPauseModal(true)}
@@ -1035,7 +1031,7 @@ export default function HomeScreen() {
             <Text style={[styles.momentTitle, { fontSize: fs(13), lineHeight: fs(16) }]} numberOfLines={1}>
               The Pause
             </Text>
-            <Text style={[styles.momentSubtitle, { fontSize: fs(10), lineHeight: fs(13) }]} numberOfLines={1}>
+            <Text style={[styles.momentSubtitle, { fontSize: fs(11), lineHeight: fs(14) }]} numberOfLines={1}>
               (1 min breath)
             </Text>
           </View>
@@ -1044,7 +1040,7 @@ export default function HomeScreen() {
         <Pressable
           style={({ pressed }) => [
             styles.momentPill,
-            { height: sc(56), borderRadius: sc(16), paddingHorizontal: sc(10) },
+            { minHeight: sc(56), paddingVertical: sc(8), borderRadius: sc(16), paddingHorizontal: sc(10) },
             pressed && styles.momentPillPressed,
           ]}
           onPress={() => router.push('/notes/thought-dump' as any)}
@@ -1057,7 +1053,7 @@ export default function HomeScreen() {
             <Text style={[styles.momentTitle, { fontSize: fs(13), lineHeight: fs(16) }]} numberOfLines={1}>
               Thought Dump
             </Text>
-            <Text style={[styles.momentSubtitle, { fontSize: fs(10), lineHeight: fs(13) }]} numberOfLines={1}>
+            <Text style={[styles.momentSubtitle, { fontSize: fs(11), lineHeight: fs(14) }]} numberOfLines={1}>
               (free your mind)
             </Text>
           </View>
@@ -1068,7 +1064,8 @@ export default function HomeScreen() {
         style={({ pressed }) => [
           styles.discoverStripCard,
           {
-            height: sc(64),
+            minHeight: sc(64),
+            paddingVertical: sc(10),
             borderRadius: sc(16),
             paddingHorizontal: sc(12),
             marginTop: sc(16),
@@ -1755,7 +1752,7 @@ const styles = StyleSheet.create({
   },
   cellDateText: {
     ...font('mono', '500'),
-    fontSize: 10,
+    fontSize: 11,
     color: Palette.obsidianText,
   },
   cellTaskDot: {
@@ -1858,16 +1855,6 @@ const styles = StyleSheet.create({
     ...font('sans', '600'),
     fontSize: 11,
     color: '#0C0A09',
-  },
-  moodSupportText: {
-    ...font('sans', '400'),
-    fontSize: 11,
-    lineHeight: 16,
-    color: Palette.obsidianTextMuted,
-    marginTop: 8,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
   },
   quickReadLinkRow: {
     flexDirection: 'row',

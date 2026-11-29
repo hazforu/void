@@ -188,7 +188,10 @@ export function GardenScene({
         used.add(slot);
       }
     });
-    habitFlowers.forEach((h) => {
+    const prioritizedFlowers = [...habitFlowers].sort(
+      (a, b) => Number(Boolean(a.isPaused)) - Number(Boolean(b.isPaused))
+    );
+    prioritizedFlowers.forEach((h) => {
       if (next[h.habitId] != null) return;
       for (let i = 0; i < PATCHES.length; i++) {
         if (!used.has(i)) {

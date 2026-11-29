@@ -25,10 +25,10 @@ export interface Group {
 }
 
 export const HEAVY_NOTE =
-  'If it ever feels like too much, free confidential help is always available: call or text 988 (US/Canada), call 111 or 116 123 (UK), Tele-MANAS 14416 (India), or visit findahelpline.com worldwide. If you are in immediate danger, contact local emergency services.';
+  'If it ever feels like too much, you don’t have to hold it alone. Reach out to someone you trust or a local support line anytime.';
 
 export const FOOTNOTE =
-  'Educational information only, not a diagnosis or medical advice. If this keeps getting in the way of your days, please speak with a qualified doctor or mental health professional.';
+  'A gentle explainer, not a diagnosis. If this keeps getting in the way of your days, a doctor or counsellor can help.';
 
 export const TOPICS: Topic[] = [
   {

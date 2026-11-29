@@ -17,7 +17,7 @@ export const Palette = {
   obsidianBorderSubtle: 'rgba(255, 255, 255, 0.05)',
   obsidianText: '#FAF5EE',
   obsidianTextMuted: '#A89E96',
-  obsidianTextSubtle: '#736B63',
+  obsidianTextSubtle: '#968C83',
 
   heroBase: '#342923',
   heroHillBack: '#6B625B',
@@ -109,7 +109,7 @@ export default {
     secondary: Palette.warmCaramel,
     accent: Palette.warmApricot,
     accentSubtle: Palette.obsidianSurfaceElevated,
-    tabIconDefault: '#6E6678',
+    tabIconDefault: '#968C83',
     tabIconSelected: Palette.warmApricot,
     card: Palette.obsidianSurface,
     cardBorder: Palette.obsidianBorder,

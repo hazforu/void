@@ -55,8 +55,8 @@ export function BackupPassphraseModal({
   const handleConfirmPress = () => {
     if (busy) return;
     if (mode === 'export') {
-      if (passphrase.length < 6) {
-        setLocalError('Use at least 6 characters for your backup passphrase.');
+      if (passphrase.length < 10) {
+        setLocalError('Use at least 10 characters (or a few words) for your passphrase.');
         return;
       }
       if (passphrase !== confirm) {
@@ -99,16 +99,16 @@ export function BackupPassphraseModal({
 
           <Text style={styles.subtitle}>
             {mode === 'export'
-              ? 'Your entries, journal photos, tasks, and garden are encrypted locally with AES-256 before leaving this device. If you forget this passphrase, the file cannot be recovered.'
+              ? 'Encrypted locally with AES-256. Save this passphrase — it cannot be recovered.'
               : filename
-                ? `Enter the passphrase used to encrypt "${filename}".`
-                : 'Enter the passphrase used when this backup was created.'}
+                ? `Enter the passphrase for "${filename}".`
+                : 'Enter the backup passphrase.'}
           </Text>
 
           <View style={styles.inputRow}>
             <TextInput
               style={styles.input}
-              placeholder={mode === 'export' ? 'Passphrase (min 6 chars)' : 'Backup passphrase'}
+              placeholder={mode === 'export' ? 'Passphrase (min 10 chars)' : 'Backup passphrase'}
               placeholderTextColor={Palette.obsidianTextSubtle}
               secureTextEntry={!reveal}
               autoCapitalize="none"

@@ -1,133 +1,256 @@
 import React, { useState } from 'react';
-import { 
-  StyleSheet, 
-  View, 
-  Text, 
-  TextInput, 
-  Pressable, 
-  KeyboardAvoidingView, 
-  Platform 
+import {
+  StyleSheet,
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Check, Sparkles } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Check, ChevronLeft, Sparkles, Trash2 } from 'lucide-react-native';
 
-import Colors, { Palette } from '@/constants/Colors';
-import { Typography, Spacing, Radius } from '@/constants/Theme';
-import { useColorScheme } from '@/components/useColorScheme';
+import { Palette } from '@/constants/Colors';
+import { font, Spacing, Radius } from '@/constants/Theme';
 import { useFolders } from '@/constants/FoldersStore';
+import { formatRelativeDayTag, formatRelativeTimeLabel } from '@/utils/date';
 
 export default function ThoughtDumpScreen() {
   const router = useRouter();
-  const colorScheme = useColorScheme();
-  const theme = Colors[colorScheme];
+  const insets = useSafeAreaInsets();
   const [content, setContent] = useState('');
   const [saved, setSaved] = useState(false);
-  const { addDumpItem } = useFolders();
+  const { dumpItems, addDumpItem, deleteDumpItem } = useFolders();
 
   const handleSave = () => {
-    if (content.trim()) {
-      addDumpItem(content.trim());
-    }
+    const trimmed = content.trim();
+    if (!trimmed) return;
+    addDumpItem(trimmed);
+    setContent('');
     setSaved(true);
     setTimeout(() => {
       setSaved(false);
-      router.back();
-    }, 800);
+    }, 900);
   };
 
   return (
-    <KeyboardAvoidingView 
-      style={[styles.container, { backgroundColor: theme.background }]}
+    <KeyboardAvoidingView
+      style={styles.root}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={styles.topBar}>
-        <View style={styles.taglineBox}>
-          <Sparkles size={14} color={Palette.dustyRose} />
-          <Text style={[styles.tagline, { color: theme.textMuted }]}>
-            No title. No judgment. Just your thoughts.
-          </Text>
-        </View>
-
-        <Pressable 
-          style={[styles.savePill, { backgroundColor: theme.primary }]}
+      <View style={[styles.headerBar, { paddingTop: Math.max(insets.top, 16) + 8 }]}>
+        <Pressable
+          style={styles.backButton}
+          onPress={() => router.back()}
+          accessibilityLabel="Go back"
+        >
+          <ChevronLeft size={22} color={Palette.obsidianText} strokeWidth={2} />
+        </Pressable>
+        <Text style={styles.headerTitle}>Thought Dump</Text>
+        <Pressable
+          style={[styles.savePill, !content.trim() && !saved && styles.savePillDisabled]}
           onPress={handleSave}
+          disabled={!content.trim() && !saved}
+          accessibilityLabel="Save thought"
         >
           {saved ? (
-            <Check size={14} color="#FFFFFF" />
+            <Check size={14} color={Palette.ctaText} strokeWidth={2.5} />
           ) : (
-            <Text style={styles.savePillText}>Save</Text>
+            <Text style={styles.savePillText}>Dump</Text>
           )}
         </Pressable>
       </View>
 
-      <TextInput
-        style={[styles.editor, { color: theme.text }]}
-        placeholder="Type whatever comes to mind... let it all out here."
-        placeholderTextColor={theme.textMuted}
-        multiline
-        autoFocus
-        value={content}
-        onChangeText={setContent}
-        textAlignVertical="top"
-      />
+      <ScrollView
+        style={styles.scrollBody}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 20) + 20 }]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.taglineBox}>
+          <Sparkles size={14} color={Palette.warmApricot} />
+          <Text style={styles.tagline}>
+            No title. No judgment. Just your thoughts.
+          </Text>
+        </View>
 
-      <View style={styles.bottomBar}>
-        <Text style={[styles.wordCount, { color: theme.textMuted }]}>
-          {content.trim() ? `${content.trim().split(/\s+/).length} words` : 'Empty canvas'}
-        </Text>
-      </View>
+        <View style={styles.editorCard}>
+          <TextInput
+            style={styles.editor}
+            placeholder="Type whatever comes to mind... let it all out here."
+            placeholderTextColor={Palette.obsidianTextSubtle}
+            multiline
+            autoFocus
+            value={content}
+            onChangeText={setContent}
+            textAlignVertical="top"
+          />
+          <View style={styles.editorFooter}>
+            <Text style={styles.wordCount}>
+              {content.trim() ? `${content.trim().split(/\s+/).length} words` : 'Empty canvas'}
+            </Text>
+          </View>
+        </View>
+
+        <Text style={styles.streamHeading}>RECENT THOUGHTS</Text>
+        {dumpItems.length === 0 ? (
+          <View style={styles.emptyWrap}>
+            <Text style={styles.emptyText}>No thoughts dumped yet.</Text>
+          </View>
+        ) : (
+          dumpItems.map((item) => (
+            <View key={item.id} style={styles.dumpCard}>
+              <Text style={styles.dumpText}>{item.text}</Text>
+              <View style={styles.metaRow}>
+                <Text style={styles.metaText}>
+                  {formatRelativeDayTag(item.createdAt, item.dayTag)} · {formatRelativeTimeLabel(item.createdAt, item.time)}
+                </Text>
+                <Pressable
+                  onPress={() => deleteDumpItem(item.id)}
+                  hitSlop={8}
+                  accessibilityLabel="Delete thought"
+                >
+                  <Trash2 size={14} color={Palette.obsidianTextSubtle} />
+                </Pressable>
+              </View>
+            </View>
+          ))
+        )}
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
-    padding: Spacing.base,
+    backgroundColor: Palette.obsidianBg,
   },
-  topBar: {
+  headerBar: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: Spacing.sm,
-    marginBottom: Spacing.sm,
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.base,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: Palette.obsidianBorder,
+    backgroundColor: Palette.obsidianBg,
+  },
+  backButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  headerTitle: {
+    ...font('serif', '600'),
+    fontSize: 19,
+    color: Palette.obsidianText,
+  },
+  savePill: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: Radius.full,
+    backgroundColor: Palette.ctaBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 64,
+  },
+  savePillDisabled: {
+    opacity: 0.45,
+  },
+  savePillText: {
+    ...font('sans', '600'),
+    fontSize: 12.5,
+    color: Palette.ctaText,
+  },
+  scrollBody: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: Spacing.base,
   },
   taglineBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    marginBottom: Spacing.md,
   },
   tagline: {
-    fontFamily: Typography.sans,
-    fontSize: Typography.size.xs,
+    ...font('sans', '400'),
+    fontSize: 12.5,
+    color: Palette.obsidianTextMuted,
   },
-  savePill: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
-    borderRadius: Radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  savePillText: {
-    fontFamily: Typography.sans,
-    fontSize: Typography.size.xs,
-    color: '#FFFFFF',
-    fontWeight: '600',
+  editorCard: {
+    backgroundColor: Palette.obsidianSurface,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Palette.obsidianBorder,
+    padding: Spacing.base,
+    marginBottom: Spacing.lg,
   },
   editor: {
-    flex: 1,
-    fontFamily: Typography.serif,
-    fontSize: Typography.size.md,
-    lineHeight: 28,
-    paddingTop: Spacing.sm,
+    ...font('serif', '400'),
+    fontSize: 16,
+    lineHeight: 24,
+    color: Palette.obsidianText,
+    minHeight: 130,
   },
-  bottomBar: {
-    paddingVertical: Spacing.sm,
+  editorFooter: {
+    paddingTop: Spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: 'transparent',
+    borderTopColor: Palette.obsidianBorderSubtle,
+    marginTop: Spacing.sm,
   },
   wordCount: {
-    fontFamily: Typography.sans,
+    ...font('mono', '400'),
     fontSize: 11,
+    color: Palette.obsidianTextSubtle,
+  },
+  streamHeading: {
+    ...font('mono', '500'),
+    fontSize: 11,
+    letterSpacing: 1.0,
+    color: Palette.obsidianTextMuted,
+    marginBottom: Spacing.sm,
+  },
+  emptyWrap: {
+    paddingVertical: Spacing.xl,
+    alignItems: 'center',
+  },
+  emptyText: {
+    ...font('sans', '400'),
+    fontSize: 13,
+    color: Palette.obsidianTextSubtle,
+  },
+  dumpCard: {
+    backgroundColor: Palette.obsidianSurface,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Palette.obsidianBorder,
+    padding: 14,
+    marginBottom: Spacing.sm,
+  },
+  dumpText: {
+    ...font('sans', '400'),
+    fontSize: 14,
+    lineHeight: 20,
+    color: Palette.obsidianText,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  metaText: {
+    ...font('mono', '400'),
+    fontSize: 11,
+    color: Palette.obsidianTextSubtle,
   },
 });

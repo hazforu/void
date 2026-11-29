@@ -32,7 +32,7 @@ import {
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 import { useScale } from '@/constants/Responsive';
-import { HabitItem, isHabitScheduledOn } from '@/constants/TasksStore';
+import { HabitItem, isHabitScheduledOn, MAX_ACTIVE_GARDEN_HABITS } from '@/constants/TasksStore';
 import { PullableBottomSheet } from '@/components/PullableBottomSheet';
 import { TimePickerInline } from '@/components/tasks/TimePickerInline';
 import { formatLocalDate, getMondayOfWeek } from '@/utils/date';
@@ -40,7 +40,7 @@ import { formatLocalDate, getMondayOfWeek } from '@/utils/date';
 export interface HabitsTabProps {
   habits: HabitItem[];
   toggleHabit: (id: string, dateStr?: string) => void;
-  toggleHabitPause: (id: string) => void;
+  toggleHabitPause: (id: string) => boolean | void;
   addHabit: (habit: Omit<HabitItem, 'id' | 'streak' | 'totalDays' | 'completedToday' | 'completedDates' | 'paused'>) => void;
   updateHabit: (id: string, updates: Partial<HabitItem>) => void;
   deleteHabit: (id: string) => void;
@@ -154,13 +154,19 @@ export function HabitsTab({
     return `${Math.round((totalDone / totalDue) * 100)}%`;
   }, [weeklyConsistency]);
 
+  const activeHabitsCount = useMemo(
+    () => habits.filter((h) => !h.paused).length,
+    [habits]
+  );
+  const atHabitCap = activeHabitsCount >= MAX_ACTIVE_GARDEN_HABITS;
+
   const activeSelectedHabit = useMemo(() => {
     if (!selectedHabit) return null;
     return habits.find((h) => h.id === selectedHabit.id) || selectedHabit;
   }, [habits, selectedHabit]);
 
   const handleCreateHabit = () => {
-    if (!newHabitName.trim()) return;
+    if (!newHabitName.trim() || atHabitCap) return;
     const scheduleStr =
       newHabitFrequency === 'Daily'
         ? 'Daily'
@@ -498,9 +504,14 @@ export function HabitsTab({
               <View style={styles.habitGroupDivider} />
 
               <Pressable
-                style={styles.habitGroupRow}
+                style={[
+                  styles.habitGroupRow,
+                  activeSelectedHabit.paused && atHabitCap ? { opacity: 0.5 } : null
+                ]}
+                disabled={activeSelectedHabit.paused && atHabitCap}
                 onPress={() => {
-                  toggleHabitPause(activeSelectedHabit.id);
+                  if (activeSelectedHabit.paused && atHabitCap) return;
+                  if (toggleHabitPause(activeSelectedHabit.id) === false) return;
                   setSelectedHabit((prev) => (prev ? { ...prev, paused: !prev.paused } : null));
                 }}
               >
@@ -509,9 +520,16 @@ export function HabitsTab({
                 ) : (
                   <Pause size={sc(18)} color={Palette.obsidianTextMuted} />
                 )}
-                <Text style={[styles.habitGroupRowLabel, { fontSize: fs(14) }]}>
-                  {activeSelectedHabit.paused ? 'Resume Habit' : 'Pause Habit'}
-                </Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.habitGroupRowLabel, { fontSize: fs(14) }]}>
+                    {activeSelectedHabit.paused ? 'Resume Habit' : 'Pause Habit'}
+                  </Text>
+                  {activeSelectedHabit.paused && atHabitCap && (
+                    <Text style={{ fontSize: fs(11), color: Palette.warmApricot, marginTop: 2 }}>
+                      Pause another habit first (6 active max).
+                    </Text>
+                  )}
+                </View>
                 <ChevronRight size={sc(16)} color={Palette.obsidianTextMuted} style={{ marginLeft: 'auto' }} />
               </Pressable>
             </View>
@@ -561,7 +579,7 @@ export function HabitsTab({
             autoFocus
             returnKeyType="done"
             onSubmitEditing={() => {
-              if (newHabitName.trim()) {
+              if (newHabitName.trim() && !atHabitCap) {
                 handleCreateHabit();
               }
             }}
@@ -748,10 +766,19 @@ export function HabitsTab({
             </View>
           )}
 
+          {atHabitCap && (
+            <Text style={[styles.moreOptionsToggleText, { fontSize: fs(11.5), color: Palette.warmApricot, marginBottom: 8 }]}>
+              All 6 garden slots are active. Pause or delete a habit first.
+            </Text>
+          )}
+
           <Pressable
-            style={[styles.primarySaveButton, !newHabitName.trim() ? styles.primarySaveButtonDisabled : null]}
+            style={[
+              styles.primarySaveButton,
+              (!newHabitName.trim() || atHabitCap) ? styles.primarySaveButtonDisabled : null
+            ]}
             onPress={handleCreateHabit}
-            disabled={!newHabitName.trim()}
+            disabled={!newHabitName.trim() || atHabitCap}
           >
             <Text style={[styles.primarySaveButtonText, { fontSize: fs(14) }]}>Save habit</Text>
           </Pressable>

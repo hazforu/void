@@ -9,6 +9,7 @@ import {
   Animated,
   Easing,
   Platform,
+  AccessibilityInfo,
   useWindowDimensions
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,6 +25,7 @@ import {
 } from 'lucide-react-native';
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
+import { useSettings } from '@/constants/SettingsStore';
 import { DayActivity } from '@/services/garden/activityAdapter';
 import { formatLocalDate } from '@/utils/date';
 import { PathDaySheet } from './PathDaySheet';
@@ -68,8 +70,19 @@ export function PathScene({ days, latestDayNumber, onBack }: PathSceneProps) {
   const todayAnim = useRef(new Animated.Value(0)).current;
   const arrowAnim = useRef(new Animated.Value(1)).current;
   const pulseAnim = useRef(new Animated.Value(0)).current;
+  const { reducedMotion: appReducedMotion } = useSettings();
+  const [osReducedMotion, setOsReducedMotion] = useState(false);
+  const effectiveReducedMotion = appReducedMotion || osReducedMotion;
 
   useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then(setOsReducedMotion).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (effectiveReducedMotion) {
+      pulseAnim.setValue(0);
+      return;
+    }
     const loopGlow = Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
@@ -88,7 +101,7 @@ export function PathScene({ days, latestDayNumber, onBack }: PathSceneProps) {
     );
     loopGlow.start();
     return () => loopGlow.stop();
-  }, []);
+  }, [effectiveReducedMotion]);
 
   const world = useMemo(
     () => generatePathWorld(days.length, latestDayNumber, canvasWidth, windowHeight),
@@ -100,7 +113,7 @@ export function PathScene({ days, latestDayNumber, onBack }: PathSceneProps) {
   const prevTotalHeightRef = useRef(world.totalHeight);
 
   useEffect(() => {
-    if (prevDayRef.current !== latestDayNumber) {
+    if (prevDayRef.current !== latestDayNumber && !effectiveReducedMotion) {
       Animated.timing(overlayHeightAnim, {
         toValue: world.overlayHeight,
         duration: 400,
@@ -110,8 +123,9 @@ export function PathScene({ days, latestDayNumber, onBack }: PathSceneProps) {
       prevDayRef.current = latestDayNumber;
     } else {
       overlayHeightAnim.setValue(world.overlayHeight);
+      prevDayRef.current = latestDayNumber;
     }
-  }, [world.overlayHeight, latestDayNumber]);
+  }, [world.overlayHeight, latestDayNumber, effectiveReducedMotion]);
 
   useEffect(() => {
     if (prevTotalHeightRef.current > 0 && world.totalHeight !== prevTotalHeightRef.current) {
@@ -135,7 +149,7 @@ export function PathScene({ days, latestDayNumber, onBack }: PathSceneProps) {
       );
       scrollRef.current.scrollTo({
         y: targetY,
-        animated
+        animated: animated && !effectiveReducedMotion
       });
     }
   };
@@ -285,12 +299,16 @@ export function PathScene({ days, latestDayNumber, onBack }: PathSceneProps) {
                 if (isOffscreen !== todayVisibleRef.current) {
                   todayVisibleRef.current = isOffscreen;
                   setTodayVisible(isOffscreen);
-                  Animated.timing(todayAnim, {
-                    toValue: isOffscreen ? 1 : 0,
-                    duration: 200,
-                    easing: Easing.out(Easing.ease),
-                    useNativeDriver: Platform.OS !== 'web'
-                  }).start();
+                  if (effectiveReducedMotion) {
+                    todayAnim.setValue(isOffscreen ? 1 : 0);
+                  } else {
+                    Animated.timing(todayAnim, {
+                      toValue: isOffscreen ? 1 : 0,
+                      duration: 200,
+                      easing: Easing.out(Easing.ease),
+                      useNativeDriver: Platform.OS !== 'web'
+                    }).start();
+                  }
                 }
 
                 if (isOffscreen) {
@@ -298,18 +316,22 @@ export function PathScene({ days, latestDayNumber, onBack }: PathSceneProps) {
                   if (nextDirection !== todayDirectionRef.current) {
                     todayDirectionRef.current = nextDirection;
                     setTodayDirection(nextDirection);
-                    Animated.sequence([
-                      Animated.timing(arrowAnim, {
-                        toValue: 0,
-                        duration: 75,
-                        useNativeDriver: Platform.OS !== 'web'
-                      }),
-                      Animated.timing(arrowAnim, {
-                        toValue: 1,
-                        duration: 75,
-                        useNativeDriver: Platform.OS !== 'web'
-                      })
-                    ]).start();
+                    if (effectiveReducedMotion) {
+                      arrowAnim.setValue(1);
+                    } else {
+                      Animated.sequence([
+                        Animated.timing(arrowAnim, {
+                          toValue: 0,
+                          duration: 75,
+                          useNativeDriver: Platform.OS !== 'web'
+                        }),
+                        Animated.timing(arrowAnim, {
+                          toValue: 1,
+                          duration: 75,
+                          useNativeDriver: Platform.OS !== 'web'
+                        })
+                      ]).start();
+                    }
                   }
                 }
               }

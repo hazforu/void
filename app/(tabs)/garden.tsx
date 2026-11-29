@@ -126,6 +126,7 @@ export default function GardenScreen() {
           <GardenHeader
             atmosphere={atmosphere}
             onOpenAtmosphere={() => setAtmosphereSheetVisible(true)}
+            onOpenHowGrows={() => setHowGrowsSheetVisible(true)}
           />
 
           <ScrollView
@@ -256,6 +257,11 @@ export default function GardenScreen() {
               <Text style={styles.gardenTodaySubtext}>
                 {todayStatusText}
               </Text>
+              {effectiveHabitFlowers.length > 6 && (
+                <Text style={styles.gardenOverflowText}>
+                  Showing 6 of {effectiveHabitFlowers.length} habits in garden.
+                </Text>
+              )}
             </View>
 
             {derived.summary.hasGapFollowedByReturn && (
@@ -456,6 +462,13 @@ const styles = StyleSheet.create({
     ...font('sans', '400'),
     fontSize: 11.5,
     color: Palette.obsidianTextMuted,
+    paddingLeft: 21,
+    lineHeight: 16
+  },
+  gardenOverflowText: {
+    ...font('sans', '400'),
+    fontSize: 11.5,
+    color: Palette.warmApricot,
     paddingLeft: 21,
     lineHeight: 16
   },

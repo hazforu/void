@@ -13,7 +13,6 @@ import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 import { SoftHeartSvg } from '@/components/TasksIllustrations';
 import { PullableBottomSheet } from '@/components/PullableBottomSheet';
-import { HEAVY_NOTE } from '@/constants/DiscoverContent';
 
 interface SlipReflectionModalProps {
   visible: boolean;
@@ -135,10 +134,6 @@ export function SlipReflectionModal({
             >
               <Text style={styles.primaryCtaBtnText}>Continue</Text>
             </Pressable>
-
-            <View style={styles.supportNoteBox}>
-              <Text style={styles.supportNoteText}>{HEAVY_NOTE}</Text>
-            </View>
           </>
         ) : (
           <>
@@ -318,20 +313,6 @@ const styles = StyleSheet.create({
     color: Palette.obsidianTextMuted,
     fontStyle: 'italic',
     marginTop: 4
-  },
-  supportNoteBox: {
-    marginTop: 14,
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)'
-  },
-  supportNoteText: {
-    ...font('sans', '400'),
-    fontSize: 11.5,
-    lineHeight: 17,
-    color: Palette.obsidianTextMuted
   }
 });
 

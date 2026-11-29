@@ -447,7 +447,7 @@ export function AddTaskSheet({ visible, onClose, onAddTask }: AddTaskSheetProps)
             </View>
             {draft.reminder !== 'None' && draft.time === 'No Time' && (
               <Text style={[styles.reminderHintText, { fontSize: fs(11) }]}>
-                No time set — reminder defaults to 9:00 AM
+                Defaults to 9:00 AM
               </Text>
             )}
 

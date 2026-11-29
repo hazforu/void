@@ -30,6 +30,7 @@ import {
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 import { useGardenStore } from '@/constants/GardenStore';
+import { useSettings } from '@/constants/SettingsStore';
 import { GardenDiaryMoment, DiaryDay } from '@/services/garden/deriveGarden';
 import { BookSpread, BookSpreadHandle } from './BookSpread';
 
@@ -85,7 +86,9 @@ export function DiaryBook({ moments, onBack }: DiaryBookProps) {
 
   const [isOpen, setIsOpen] = useState(false);
   const [isOpening, setIsOpening] = useState(false);
-  const [reduceMotion, setReduceMotion] = useState(false);
+  const [osReduceMotion, setOsReduceMotion] = useState(false);
+  const { reducedMotion: appReduceMotion } = useSettings();
+  const reduceMotion = osReduceMotion || appReduceMotion;
   const [showSwipeHint, setShowSwipeHint] = useState(true);
 
   const [zoomedPageIndex, setZoomedPageIndex] = useState<number | null>(null);
@@ -119,11 +122,15 @@ export function DiaryBook({ moments, onBack }: DiaryBookProps) {
 
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
-      setReduceMotion(enabled);
-    });
+      setOsReduceMotion(enabled);
+    }).catch(() => {});
   }, []);
 
   useEffect(() => {
+    if (reduceMotion) {
+      idleFloatAnim.setValue(0);
+      return;
+    }
     const floatLoop = Animated.loop(
       Animated.sequence([
         Animated.timing(idleFloatAnim, {
@@ -142,9 +149,13 @@ export function DiaryBook({ moments, onBack }: DiaryBookProps) {
     );
     floatLoop.start();
     return () => floatLoop.stop();
-  }, []);
+  }, [reduceMotion]);
 
   useEffect(() => {
+    if (reduceMotion) {
+      pulseAnim.setValue(0);
+      return;
+    }
     const glowLoop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
@@ -163,7 +174,7 @@ export function DiaryBook({ moments, onBack }: DiaryBookProps) {
     );
     glowLoop.start();
     return () => glowLoop.stop();
-  }, []);
+  }, [reduceMotion]);
 
   const triggerHaptic = useCallback(() => {
     if (Platform.OS !== 'web') {
@@ -184,12 +195,12 @@ export function DiaryBook({ moments, onBack }: DiaryBookProps) {
     }
     triggerHaptic();
     setIsOpen(false);
-    setTimeout(onBack, 450);
+    setTimeout(onBack, reduceMotion ? 0 : 450);
   };
 
   const flipToSpread = useCallback((newSpread: number, speed: number = 650) => {
-    bookRef.current?.flipTo(newSpread, speed);
-  }, []);
+    bookRef.current?.flipTo(newSpread, reduceMotion ? 0 : speed);
+  }, [reduceMotion]);
 
   const handleNextSpread = () => flipToSpread(spreadIndex + 1);
   const handlePrevSpread = () => flipToSpread(spreadIndex - 1);
@@ -198,16 +209,25 @@ export function DiaryBook({ moments, onBack }: DiaryBookProps) {
     if (pageIdx === null) return;
     triggerHaptic();
     setZoomedPageIndex(pageIdx);
-    Animated.spring(zoomAnim, {
-      toValue: 1,
-      friction: 7,
-      tension: 38,
-      useNativeDriver: true
-    }).start();
+    if (reduceMotion) {
+      zoomAnim.setValue(1);
+    } else {
+      Animated.spring(zoomAnim, {
+        toValue: 1,
+        friction: 7,
+        tension: 38,
+        useNativeDriver: true
+      }).start();
+    }
   };
 
   const handleCloseZoom = () => {
     triggerHaptic();
+    if (reduceMotion) {
+      zoomAnim.setValue(0);
+      setZoomedPageIndex(null);
+      return;
+    }
     Animated.timing(zoomAnim, {
       toValue: 0,
       duration: 240,
@@ -913,7 +933,7 @@ const styles = StyleSheet.create({
   },
   spreadItemLabel: {
     ...font('sans', '500'),
-    fontSize: 10.5,
+    fontSize: 11,
     color: '#3B2A1A',
     flex: 1
   },
@@ -927,13 +947,13 @@ const styles = StyleSheet.create({
   },
   spreadMilestoneText: {
     ...font('serif', '500'),
-    fontSize: 8.5,
+    fontSize: 10.5,
     color: '#4A341E',
     fontStyle: 'italic'
   },
   spreadPageNumber: {
     ...font('serif', '400'),
-    fontSize: 9,
+    fontSize: 11,
     color: '#7D6247',
     textAlign: 'center',
     marginTop: 2
@@ -956,16 +976,16 @@ const styles = StyleSheet.create({
   },
   spreadIntroQuote: {
     ...font('serif', '400'),
-    fontSize: 9.5,
+    fontSize: 11,
     color: '#5C4229',
     fontStyle: 'italic',
     textAlign: 'center',
     paddingHorizontal: 8,
-    lineHeight: 13
+    lineHeight: 15
   },
   spreadEmptyNotice: {
     ...font('serif', '500'),
-    fontSize: 10,
+    fontSize: 11,
     color: '#5C4229',
     textAlign: 'center',
     fontStyle: 'italic',
@@ -973,12 +993,12 @@ const styles = StyleSheet.create({
   },
   spreadFutureNotice: {
     ...font('serif', '400'),
-    fontSize: 9,
+    fontSize: 11,
     color: '#7D6247',
     textAlign: 'center',
     fontStyle: 'italic',
     paddingHorizontal: 6,
-    lineHeight: 12
+    lineHeight: 15
   },
   spreadContentsHeading: {
     ...font('serif', '600'),

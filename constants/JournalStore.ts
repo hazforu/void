@@ -150,11 +150,13 @@ export function subscribeJournal(listener: () => void) {
 export function setGlobalJournalEntries(updater: (prev: JournalEntry[]) => JournalEntry[]) {
   globalJournalEntries = updater(globalJournalEntries);
   notifyJournal();
+  flushJournalPersistence();
 }
 
 export function setGlobalDreamEntries(updater: (prev: DreamEntry[]) => DreamEntry[]) {
   globalDreamEntries = updater(globalDreamEntries);
   notifyJournal();
+  flushJournalPersistence();
 }
 
 export function exportJournalData() {

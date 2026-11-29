@@ -136,7 +136,7 @@ export function CreateFolderModal({
           <TextInput
             style={styles.newFolderInput}
             placeholder="Folder name (e.g. Reflections)"
-            placeholderTextColor="#736B63"
+            placeholderTextColor={Palette.obsidianTextSubtle}
             value={folderName}
             onChangeText={setFolderName}
             autoFocus
@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
   },
   folderTileCount: {
     fontFamily: Typography.mono,
-    fontSize: 10.5,
+    fontSize: 11.5,
     color: '#A89E96',
     marginTop: 1.5,
   },

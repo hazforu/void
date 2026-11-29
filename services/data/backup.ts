@@ -28,7 +28,8 @@ import {
 import {
   exportGardenSettings,
   importGardenSettings,
-  resetGardenStore
+  resetGardenStore,
+  resetGardenToBeginning
 } from '@/constants/GardenStore';
 import {
   exportActivityLog,
@@ -45,11 +46,13 @@ import {
 import { cancelAllScheduledNotifications } from '@/services/notifications';
 import {
   clearAllJournalPhotos,
+  commitStagedJournalPhotos,
+  discardStagedJournalPhotos,
   extractJournalPhotoFilename,
   isSafePhotoFilename,
   listJournalPhotoFiles,
   readJournalPhotoBase64,
-  replaceAllJournalPhotos
+  stageJournalPhotos
 } from '@/utils/media';
 import { formatLocalDate } from '@/utils/date';
 import {
@@ -191,18 +194,22 @@ function applyValidatedPayload(parsed: Partial<VoidBackupPayload>) {
   if (parsed.activityLog) importActivityLog(parsed.activityLog);
   if (parsed.tasksStore) importTasksData(parsed.tasksStore);
   if (parsed.settings) {
-    const safePatch: Partial<AppSettings> = {};
+    const safePatch: Partial<AppSettings> = { hasCompletedOnboarding: true };
     if (typeof parsed.settings.reducedMotion === 'boolean') {
       safePatch.reducedMotion = parsed.settings.reducedMotion;
     }
     if (typeof parsed.settings.gentleRemindersEnabled === 'boolean') {
       safePatch.gentleRemindersEnabled = parsed.settings.gentleRemindersEnabled;
     }
-    if (Object.keys(safePatch).length > 0) {
-      updateSettings(safePatch);
-    }
+    updateSettings(safePatch);
+  } else {
+    updateSettings({ hasCompletedOnboarding: true });
   }
-  if (parsed.gardenSettings) importGardenSettings(parsed.gardenSettings);
+  if (parsed.gardenSettings) {
+    importGardenSettings(parsed.gardenSettings);
+  } else {
+    resetGardenToBeginning();
+  }
 
   resyncAllReminders(getSettings().gentleRemindersEnabled).catch(() => {});
 }
@@ -382,9 +389,17 @@ export async function pickBackupFileForRestore(): Promise<{
 
     const asset = picked.assets[0];
     let bytes: Uint8Array;
-    if (Platform.OS === 'web' && asset.file) {
-      const buf = await asset.file.arrayBuffer();
-      bytes = new Uint8Array(buf);
+    if (Platform.OS === 'web') {
+      if (asset.file) {
+        const buf = await asset.file.arrayBuffer();
+        bytes = new Uint8Array(buf);
+      } else if (asset.uri) {
+        const resp = await fetch(asset.uri);
+        const buf = await resp.arrayBuffer();
+        bytes = new Uint8Array(buf);
+      } else {
+        return { ok: false, message: 'Could not read that file.' };
+      }
     } else if (asset.uri) {
       const b64 = await FileSystem.readAsStringAsync(asset.uri, {
         encoding: FileSystem.EncodingType.Base64
@@ -471,10 +486,19 @@ async function restoreFromZipBytes(zipBytes: Uint8Array): Promise<{ ok: boolean;
       extractedPhotos.push({ filename, base64: b64 });
     }
 
-    await replaceAllJournalPhotos(extractedPhotos);
-    applyValidatedPayload(parsed);
-    return { ok: true, photoCount: extractedPhotos.length };
+    await stageJournalPhotos(extractedPhotos);
+    const previousSnapshot = buildBackupPayload();
+    try {
+      applyValidatedPayload(parsed);
+      await commitStagedJournalPhotos(extractedPhotos.length > 0);
+      return { ok: true, photoCount: extractedPhotos.length };
+    } catch {
+      applyValidatedPayload(previousSnapshot);
+      await discardStagedJournalPhotos();
+      return { ok: false, message: 'Failed to finalize restore. Nothing was changed.' };
+    }
   } catch {
+    await discardStagedJournalPhotos();
     return { ok: false, message: 'Failed to unpack backup archive. Nothing was changed.' };
   }
 }

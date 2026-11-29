@@ -559,6 +559,7 @@ export function addNewTask(taskData: Omit<TaskItem, 'id' | 'createdAt'>): TaskIt
     tasks: [newTask, ...currentState.tasks]
   };
   notify();
+  flushTasksPersistence();
 
   if (newTask.reminder && newTask.reminder !== 'None') {
     scheduleTaskReminder(newTask.id, newTask.title, newTask.dueDate, newTask.reminder, newTask.time).then((nId) => {
@@ -584,6 +585,7 @@ export function updateTaskDetails(id: string, updates: Partial<TaskItem>) {
     )
   };
   notify();
+  flushTasksPersistence();
 
   if (existing && (updates.dueDate !== undefined || updates.time !== undefined || updates.reminder !== undefined || updates.title !== undefined)) {
     const merged = { ...existing, ...updates };
@@ -614,6 +616,7 @@ export function removeTask(id: string) {
     tasks: currentState.tasks.filter((task) => task.id !== id)
   };
   notify();
+  flushTasksPersistence();
 }
 
 export function toggleHabitCompletion(id: string, targetDateStr?: string) {
@@ -645,12 +648,21 @@ export function toggleHabitCompletion(id: string, targetDateStr?: string) {
   notify();
 }
 
-export function toggleHabitPause(id: string) {
+export const MAX_ACTIVE_GARDEN_HABITS = 6;
+
+export function toggleHabitPause(id: string): boolean {
   const existing = currentState.habits.find((h) => h.id === id);
-  const willPause = existing ? !existing.paused : false;
-  if (existing?.notificationId && willPause) {
+  if (!existing) return false;
+  const willPause = !existing.paused;
+  if (!willPause) {
+    const activeCount = currentState.habits.filter((h) => !h.paused).length;
+    if (activeCount >= MAX_ACTIVE_GARDEN_HABITS) {
+      return false;
+    }
+  }
+  if (existing.notificationId && willPause) {
     cancelNotification(existing.notificationId);
-  } else if (existing && !willPause && existing.reminder && existing.reminder !== 'None') {
+  } else if (!willPause && existing.reminder && existing.reminder !== 'None') {
     scheduleHabitReminder(existing.id, existing.name, existing.reminder).then((nId) => {
       if (nId) {
         currentState = {
@@ -667,16 +679,20 @@ export function toggleHabitPause(id: string) {
       habit.id === id
         ? {
           ...habit,
-          paused: !habit.paused,
+          paused: willPause,
           notificationId: willPause ? undefined : habit.notificationId
         }
         : habit
     )
   };
   notify();
+  flushTasksPersistence();
+  return true;
 }
 
 export function addNewHabit(habitData: Omit<HabitItem, 'id' | 'streak' | 'totalDays' | 'completedToday' | 'completedDates' | 'paused'>): HabitItem {
+  const activeCount = currentState.habits.filter((h) => !h.paused).length;
+  const startPaused = activeCount >= MAX_ACTIVE_GARDEN_HABITS;
   const newHabit: HabitItem = {
     ...habitData,
     id: `h_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
@@ -684,15 +700,16 @@ export function addNewHabit(habitData: Omit<HabitItem, 'id' | 'streak' | 'totalD
     totalDays: 0,
     completedToday: false,
     completedDates: [],
-    paused: false
+    paused: startPaused
   };
   currentState = {
     ...currentState,
     habits: [...currentState.habits, newHabit]
   };
   notify();
+  flushTasksPersistence();
 
-  if (newHabit.reminder && newHabit.reminder !== 'None') {
+  if (!startPaused && newHabit.reminder && newHabit.reminder !== 'None') {
     scheduleHabitReminder(newHabit.id, newHabit.name, newHabit.reminder).then((nId) => {
       if (nId) {
         currentState = {
@@ -716,6 +733,7 @@ export function updateHabitDetails(id: string, updates: Partial<HabitItem>) {
     )
   };
   notify();
+  flushTasksPersistence();
 
   if (existing && (updates.reminder !== undefined || updates.name !== undefined)) {
     const merged = { ...existing, ...updates };
@@ -746,6 +764,7 @@ export function removeHabit(id: string) {
     habits: currentState.habits.filter((h) => h.id !== id)
   };
   notify();
+  flushTasksPersistence();
 }
 
 export function recordUrgeResisted() {
@@ -785,6 +804,7 @@ export function recordUrgeResisted() {
     hasUnreadFirefly: true
   };
   notify();
+  flushTasksPersistence();
 }
 
 export function setupResetJourney(behavior: string, targetDays: number, whyIStarted: string) {
@@ -821,6 +841,7 @@ export function setupResetJourney(behavior: string, targetDays: number, whyIStar
     hasUnreadFirefly: currentState.hasUnreadFirefly || hasNewFirefly
   };
   notify();
+  flushTasksPersistence();
 }
 
 export function updateResetJourney(updates: Partial<ResetJourney>) {
@@ -836,6 +857,7 @@ export function updateResetJourney(updates: Partial<ResetJourney>) {
     hasUnreadFirefly: currentState.hasUnreadFirefly || hasNewFirefly
   };
   notify();
+  flushTasksPersistence();
 }
 
 export function recordSlip(trigger: string, note?: string) {
@@ -858,6 +880,7 @@ export function recordSlip(trigger: string, note?: string) {
     reset: synced
   };
   notify();
+  flushTasksPersistence();
 }
 
 export function awardMilestone(milestoneDays: number): boolean {
