@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { AppState } from 'react-native';
-import { Palette } from './Colors';
-import { FormatRange } from '@/components/richText';
+import { FontFamily } from './Theme';
+import { EditorBlock, FormatRange } from '@/components/richText';
 import { storage } from '@/services/storage/storageAdapter';
 import { MoodType } from './MoodStore';
 
@@ -15,12 +15,14 @@ export interface JournalEntry {
   mood?: MoodType;
   moodColor?: string;
   photos?: (number | string)[];
-  fontFamily?: 'serif' | 'sans' | 'mono';
+  fontFamily?: FontFamily;
+  fontSize?: number;
   dumpSnippets?: string[];
   highlightSnippets?: string[];
   boldSnippets?: string[];
   italicSnippets?: string[];
   formats?: FormatRange[];
+  blocks?: EditorBlock[];
 }
 
 export interface DreamEntry {
@@ -33,12 +35,14 @@ export interface DreamEntry {
   mood?: MoodType;
   moodColor?: string;
   photos?: (number | string)[];
-  fontFamily?: 'serif' | 'sans' | 'mono';
+  fontFamily?: FontFamily;
+  fontSize?: number;
   dumpSnippets?: string[];
   highlightSnippets?: string[];
   boldSnippets?: string[];
   italicSnippets?: string[];
   formats?: FormatRange[];
+  blocks?: EditorBlock[];
 }
 
 const STORAGE_KEY_JOURNAL = '@void_journal_entries_v1';
@@ -53,7 +57,7 @@ export function getFirstLaunchDate(): string {
     const nowIso = new Date().toISOString();
     storage.setItem(STORAGE_KEY_FIRST_LAUNCH, nowIso);
     return nowIso;
-  } catch {}
+  } catch { }
   return new Date().toISOString();
 }
 
@@ -102,7 +106,7 @@ try {
       flushJournalPersistence();
     }
   });
-} catch {}
+} catch { }
 
 function loadPersistedJournal() {
   try {
@@ -127,7 +131,7 @@ function loadPersistedJournal() {
         }));
       }
     }
-  } catch {}
+  } catch { }
 }
 
 loadPersistedJournal();
@@ -177,7 +181,7 @@ export function importJournalData(data: {
   if (typeof data.firstLaunchDate === 'string' && data.firstLaunchDate.trim()) {
     try {
       storage.setItem(STORAGE_KEY_FIRST_LAUNCH, data.firstLaunchDate);
-    } catch {}
+    } catch { }
   }
   notifyJournal();
   flushJournalPersistence();
@@ -195,7 +199,7 @@ export function resetJournalStore() {
     storage.removeItem(STORAGE_KEY_DREAMS);
     storage.removeItem(STORAGE_KEY_FIRST_LAUNCH);
     storage.removeItem(STORAGE_KEY_JOURNAL_DRAFT);
-  } catch {}
+  } catch { }
   journalListeners.forEach((fn) => fn());
 }
 

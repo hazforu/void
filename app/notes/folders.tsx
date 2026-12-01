@@ -8,7 +8,7 @@ import {
   Platform
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ChevronLeft, Plus, Trash2 } from 'lucide-react-native';
+import { ChevronLeft, Plus } from 'lucide-react-native';
 
 import { Palette } from '@/constants/Colors';
 import { Spacing, font } from '@/constants/Theme';
@@ -28,7 +28,6 @@ export default function FoldersScreen() {
     folders,
     notes,
     addFolder,
-    deleteFolder,
     addNote,
     updateNote,
     deleteNote,
@@ -44,10 +43,10 @@ export default function FoldersScreen() {
 
   const currentFolderNotes = selectedFolder
     ? notes.filter(
-        (n) =>
-          (n.folder || '').trim().toLowerCase() ===
-          selectedFolder.name.trim().toLowerCase()
-      )
+      (n) =>
+        (n.folder || '').trim().toLowerCase() ===
+        selectedFolder.name.trim().toLowerCase()
+    )
     : [];
 
   const handleOpenNote = (note: NoteItem) => {
@@ -74,9 +73,11 @@ export default function FoldersScreen() {
         isWritingType: isWriting,
         categoryColor: data.moodColor || Palette.moodCalm,
         fontFamily: data.fontFamily,
+        fontSize: data.fontSize,
         photos: data.photos,
         dumpSnippets: data.dumpSnippets,
-        formats: data.formats
+        formats: data.formats,
+        blocks: data.blocks
       });
     } else {
       const nowIso = new Date().toISOString();
@@ -89,9 +90,11 @@ export default function FoldersScreen() {
         categoryColor: data.moodColor || Palette.moodCalm,
         isWritingType: isWriting,
         fontFamily: data.fontFamily,
+        fontSize: data.fontSize,
         photos: data.photos,
         dumpSnippets: data.dumpSnippets,
-        formats: data.formats
+        formats: data.formats,
+        blocks: data.blocks
       });
     }
     setNoteEditorVisible(false);
@@ -136,7 +139,7 @@ export default function FoldersScreen() {
             onPress={handleCreateNewNote}
             accessibilityLabel="Create note in folder"
           >
-            <Plus size={15} color="#FAF5EE" strokeWidth={2.2} />
+            <Plus size={15} color={Palette.warmApricot} strokeWidth={2.2} />
             <Text style={styles.newFolderHeaderText}>New note</Text>
           </Pressable>
         ) : (
@@ -145,7 +148,7 @@ export default function FoldersScreen() {
             onPress={() => setCreateModalVisible(true)}
             accessibilityLabel="Create new folder"
           >
-            <Plus size={15} color="#FAF5EE" strokeWidth={2.2} />
+            <Plus size={15} color={Palette.warmApricot} strokeWidth={2.2} />
             <Text style={styles.newFolderHeaderText}>New folder</Text>
           </Pressable>
         )}
@@ -303,18 +306,18 @@ const styles = StyleSheet.create({
   newFolderHeaderButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
     paddingVertical: 7,
     paddingHorizontal: 12,
     borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: Palette.pillActiveBg,
     borderWidth: 1,
-    borderColor: Palette.obsidianBorder
+    borderColor: Palette.pillActiveBorder
   },
   newFolderHeaderText: {
     ...font('sans', '500'),
     fontSize: 13,
-    color: '#FAF5EE'
+    color: Palette.pillActiveText
   },
   scrollContainer: {
     flex: 1
@@ -379,7 +382,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#FAF5EE',
+    backgroundColor: Palette.ctaBg,
     paddingVertical: 10,
     paddingHorizontal: 20,
     borderRadius: 22
@@ -387,40 +390,42 @@ const styles = StyleSheet.create({
   emptyActionText: {
     ...font('sans', '600'),
     fontSize: 14,
-    color: '#0C0A09'
+    color: Palette.ctaText
   },
   notesList: {
-    gap: 12
+    gap: 8
   },
   noteCardSurface: {
     backgroundColor: Palette.obsidianSurface,
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: Palette.obsidianBorder,
-    padding: 14
+    borderColor: 'rgba(255,255,255,0.06)',
+    paddingVertical: 10,
+    paddingHorizontal: 13
   },
   noteTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6
+    marginBottom: 2
   },
   noteDateText: {
     ...font('mono', '400'),
-    fontSize: 11,
-    color: '#A89E96',
-    letterSpacing: 0.5
+    fontSize: 10.5,
+    color: Palette.obsidianTextSubtle,
+    letterSpacing: 0.4
   },
   noteCardTitle: {
     ...font('serif', '600'),
-    fontSize: 16,
+    fontSize: 15,
+    lineHeight: 20,
     color: '#FAF5EE',
-    marginBottom: 4
+    marginBottom: 2
   },
   noteCardPreview: {
     ...font('sans', '400'),
     fontSize: 13,
     color: '#A89E96',
-    lineHeight: 18
+    lineHeight: 17.5
   }
 });

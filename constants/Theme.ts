@@ -1,6 +1,6 @@
 import { Platform, TextStyle } from 'react-native';
 
-type FontFamily = 'serif' | 'sans' | 'mono';
+export type FontFamily = 'serif' | 'sans' | 'mono' | 'inter' | 'lora' | 'hand';
 type FontWeight = '400' | '500' | '600' | '700';
 
 const NATIVE_FONTS = {
@@ -16,11 +16,32 @@ const NATIVE_FONTS = {
     '600': 'PlusJakartaSans_600SemiBold',
     '700': 'PlusJakartaSans_700Bold',
   },
+  inter: {
+    '400': 'Inter_400Regular',
+    '500': 'Inter_500Medium',
+    '600': 'Inter_600SemiBold',
+    '700': 'Inter_700Bold',
+  },
+  lora: {
+    '400': 'Lora_400Regular',
+    '500': 'Lora_500Medium',
+    '600': 'Lora_600SemiBold',
+    '700': 'Lora_700Bold',
+  },
+  hand: {
+    '400': 'Caveat_400Regular',
+    '500': 'Caveat_500Medium',
+    '600': 'Caveat_600SemiBold',
+    '700': 'Caveat_700Bold',
+  },
 } as const;
 
 const WEB_STACKS: Record<FontFamily, string> = {
   serif: '"Fraunces", Georgia, serif',
   sans: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+  inter: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+  lora: '"Lora", Georgia, serif',
+  hand: '"Caveat", cursive, sans-serif',
   mono: '"SpaceMono", ui-monospace, monospace',
 };
 
@@ -36,6 +57,24 @@ const NATIVE_ITALIC_FONTS = {
     '500': 'PlusJakartaSans_400Regular_Italic',
     '600': 'PlusJakartaSans_700Bold_Italic',
     '700': 'PlusJakartaSans_700Bold_Italic',
+  },
+  inter: {
+    '400': 'Inter_400Regular_Italic',
+    '500': 'Inter_400Regular_Italic',
+    '600': 'Inter_700Bold_Italic',
+    '700': 'Inter_700Bold_Italic',
+  },
+  lora: {
+    '400': 'Lora_400Regular_Italic',
+    '500': 'Lora_500Medium_Italic',
+    '600': 'Lora_600SemiBold_Italic',
+    '700': 'Lora_700Bold_Italic',
+  },
+  hand: {
+    '400': 'Caveat_400Regular',
+    '500': 'Caveat_500Medium',
+    '600': 'Caveat_600SemiBold',
+    '700': 'Caveat_700Bold',
   },
 } as const;
 
@@ -53,6 +92,9 @@ export function font(family: FontFamily, weight: FontWeight = '400', italic = fa
     };
   }
   const fontFamily = italic ? NATIVE_ITALIC_FONTS[family][weight] : NATIVE_FONTS[family][weight];
+  if (family === 'hand' && italic) {
+    return { fontFamily, fontWeight: 'normal', fontStyle: 'italic' };
+  }
   return { fontFamily, fontWeight: 'normal', fontStyle: 'normal' };
 }
 

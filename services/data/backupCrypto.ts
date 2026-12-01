@@ -1,13 +1,16 @@
 import * as Crypto from 'expo-crypto';
 import { gcm } from '@noble/ciphers/aes.js';
-import { pbkdf2Async } from '@noble/hashes/pbkdf2.js';
+import { hmac } from '@noble/hashes/hmac.js';
 import { sha256 } from '@noble/hashes/sha2.js';
+import { clean, createView, utf8ToBytes } from '@noble/hashes/utils.js';
 
 export const ENCRYPTED_BACKUP_FORMAT = 'void-encrypted-backup';
 export const ENCRYPTED_BACKUP_VERSION = 2;
-const DEFAULT_KDF_ITERATIONS = 600000;
+const DEFAULT_KDF_ITERATIONS = 100000;
+const NATIVE_KDF_ITERATIONS = 600000;
 const MIN_KDF_ITERATIONS = 10000;
 const MAX_KDF_ITERATIONS = 2000000;
+const KDF_BATCH_ROUNDS = 2500;
 
 export interface EncryptedBackupEnvelope {
   format: typeof ENCRYPTED_BACKUP_FORMAT;
@@ -89,6 +92,92 @@ function buildAad(version: number, iterations: number): Uint8Array {
   return out;
 }
 
+function yieldToUi(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+async function tryNativePbkdf2(
+  passwordBytes: Uint8Array,
+  salt: Uint8Array,
+  iterations: number,
+  dkLen: number
+): Promise<Uint8Array | null> {
+  try {
+    const subtle = (globalThis as { crypto?: { subtle?: SubtleCrypto } }).crypto?.subtle;
+    if (!subtle || typeof subtle.importKey !== 'function' || typeof subtle.deriveBits !== 'function') {
+      return null;
+    }
+    const baseKey = await subtle.importKey(
+      'raw',
+      passwordBytes as unknown as BufferSource,
+      { name: 'PBKDF2' },
+      false,
+      ['deriveBits']
+    );
+    const derived = await subtle.deriveBits(
+      {
+        name: 'PBKDF2',
+        salt: salt as unknown as BufferSource,
+        iterations,
+        hash: 'SHA-256'
+      },
+      baseKey,
+      dkLen * 8
+    );
+    return new Uint8Array(derived);
+  } catch {
+    return null;
+  }
+}
+
+async function derivePbkdf2Batched(
+  passwordBytes: Uint8Array,
+  salt: Uint8Array,
+  iterations: number,
+  dkLen = 32
+): Promise<Uint8Array> {
+  const dk = new Uint8Array(dkLen);
+  const { iHash, oHash, outputLen } = hmac.create(sha256, passwordBytes);
+  const u = new Uint8Array(outputLen);
+  const counter = new Uint8Array(4);
+  const view = createView(counter);
+  const salted = iHash._cloneInto().update(salt);
+  const work = oHash._cloneInto();
+
+  try {
+    for (let ti = 1, pos = 0; pos < dkLen; ti++, pos += outputLen) {
+      const Ti = dk.subarray(pos, pos + outputLen);
+      view.setInt32(0, ti, false);
+      salted._cloneInto(work).update(counter).digestInto(u);
+      oHash._cloneInto(work).update(u).digestInto(u);
+      Ti.set(u.subarray(0, Ti.length));
+
+      let done = 1;
+      while (done < iterations) {
+        const end = Math.min(iterations, done + KDF_BATCH_ROUNDS);
+        for (let ui = done; ui < end; ui++) {
+          iHash._cloneInto(work).update(u).digestInto(u);
+          oHash._cloneInto(work).update(u).digestInto(u);
+          for (let j = 0; j < Ti.length; j++) {
+            Ti[j] ^= u[j];
+          }
+        }
+        done = end;
+        if (done < iterations) {
+          await yieldToUi();
+        }
+      }
+    }
+    return dk;
+  } finally {
+    iHash.destroy();
+    oHash.destroy();
+    salted.destroy();
+    work.destroy();
+    clean(u);
+  }
+}
+
 export async function encryptBackupBytes(
   plainBytes: Uint8Array,
   passphrase: string
@@ -98,19 +187,30 @@ export async function encryptBackupBytes(
   }
   const salt = await Crypto.getRandomBytesAsync(16);
   const nonce = await Crypto.getRandomBytesAsync(12);
-  const key = await pbkdf2Async(sha256, passphrase, salt, {
-    c: DEFAULT_KDF_ITERATIONS,
-    dkLen: 32,
-    asyncTick: 10
-  });
-  const aad = buildAad(ENCRYPTED_BACKUP_VERSION, DEFAULT_KDF_ITERATIONS);
+  const pwBytes = utf8ToBytes(passphrase);
+  let key: Uint8Array | null = null;
+  let iterations = DEFAULT_KDF_ITERATIONS;
+
+  try {
+    const nativeKey = await tryNativePbkdf2(pwBytes, salt, NATIVE_KDF_ITERATIONS, 32);
+    if (nativeKey) {
+      key = nativeKey;
+      iterations = NATIVE_KDF_ITERATIONS;
+    } else {
+      key = await derivePbkdf2Batched(pwBytes, salt, DEFAULT_KDF_ITERATIONS, 32);
+    }
+  } finally {
+    clean(pwBytes);
+  }
+
+  const aad = buildAad(ENCRYPTED_BACKUP_VERSION, iterations);
   const encrypted = gcm(key, nonce, aad).encrypt(plainBytes);
 
   const envelope: EncryptedBackupEnvelope = {
     format: ENCRYPTED_BACKUP_FORMAT,
     version: ENCRYPTED_BACKUP_VERSION,
     kdf: 'pbkdf2-sha256',
-    iterations: DEFAULT_KDF_ITERATIONS,
+    iterations,
     cipher: 'aes-256-gcm',
     salt: bytesToBase64(salt),
     nonce: bytesToBase64(nonce),
@@ -158,11 +258,14 @@ export async function decryptBackupBytes(
   if (salt.length < 8 || nonce.length !== 12 || ciphertext.length < 16) {
     throw new Error('Corrupted backup envelope');
   }
-  const key = await pbkdf2Async(sha256, passphrase, salt, {
-    c: envelope.iterations,
-    dkLen: 32,
-    asyncTick: 10
-  });
+  const pwBytes = utf8ToBytes(passphrase);
+  let key: Uint8Array;
+  try {
+    const nativeKey = await tryNativePbkdf2(pwBytes, salt, envelope.iterations, 32);
+    key = nativeKey || (await derivePbkdf2Batched(pwBytes, salt, envelope.iterations, 32));
+  } finally {
+    clean(pwBytes);
+  }
   const aad = buildAad(envelope.version, envelope.iterations);
   return gcm(key, nonce, aad).decrypt(ciphertext);
 }

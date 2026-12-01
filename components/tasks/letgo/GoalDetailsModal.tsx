@@ -5,8 +5,7 @@ import {
   Text,
   Pressable,
   ScrollView,
-  TextInput,
-  Alert
+  TextInput
 } from 'react-native';
 import {
   ChevronLeft,
@@ -60,6 +59,7 @@ export function GoalDetailsModal({
   onEndGoal
 }: GoalDetailsModalProps) {
   const [activeTab, setActiveTab] = useState<DetailsTab>('history');
+  const [showEndConfirm, setShowEndConfirm] = useState(false);
 
   const today = new Date();
   const [calendarYear, setCalendarYear] = useState(today.getFullYear());
@@ -104,21 +104,7 @@ export function GoalDetailsModal({
   };
 
   const handleEndGoalPress = () => {
-    Alert.alert(
-      'End Goal',
-      'Are you sure you want to end this goal? Your past milestones and firefly memories will remain safely preserved.',
-      [
-        { text: 'Keep Goal', style: 'cancel' },
-        {
-          text: 'End Goal',
-          style: 'destructive',
-          onPress: () => {
-            onEndGoal();
-            onClose();
-          }
-        }
-      ]
-    );
+    setShowEndConfirm(true);
   };
 
   const completedSet = new Set(reset.completedDays);
@@ -128,7 +114,10 @@ export function GoalDetailsModal({
   return (
     <PullableBottomSheet
       visible={visible}
-      onClose={onClose}
+      onClose={() => {
+        setShowEndConfirm(false);
+        onClose();
+      }}
       avoidKeyboard
     >
       <ScrollView
@@ -359,14 +348,41 @@ export function GoalDetailsModal({
           </View>
         )}
 
-        <Pressable
-          style={styles.endGoalBtn}
-          onPress={handleEndGoalPress}
-          accessibilityLabel="End Goal"
-        >
-          <Trash2 size={16} color={Palette.destructiveText} />
-          <Text style={styles.endGoalText}>End Goal</Text>
-        </Pressable>
+        {showEndConfirm ? (
+          <View style={styles.confirmCard}>
+            <Text style={styles.confirmTitle}>End Goal?</Text>
+            <Text style={styles.confirmMessage}>
+              Your past milestones and firefly memories will remain safely preserved.
+            </Text>
+            <View style={styles.confirmActions}>
+              <Pressable
+                style={styles.confirmKeepBtn}
+                onPress={() => setShowEndConfirm(false)}
+              >
+                <Text style={styles.confirmKeepText}>Keep Goal</Text>
+              </Pressable>
+              <Pressable
+                style={styles.confirmDeleteBtn}
+                onPress={() => {
+                  setShowEndConfirm(false);
+                  onEndGoal();
+                  onClose();
+                }}
+              >
+                <Text style={styles.confirmDeleteText}>End Goal</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : (
+          <Pressable
+            style={styles.endGoalBtn}
+            onPress={handleEndGoalPress}
+            accessibilityLabel="End Goal"
+          >
+            <Trash2 size={16} color={Palette.destructiveText} />
+            <Text style={styles.endGoalText}>End Goal</Text>
+          </Pressable>
+        )}
       </ScrollView>
     </PullableBottomSheet>
   );
@@ -670,6 +686,54 @@ const styles = StyleSheet.create({
   endGoalText: {
     ...font('sans', '600'),
     fontSize: 14,
+    color: Palette.destructiveText
+  },
+  confirmCard: {
+    marginTop: 12,
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: '#1B1511',
+    borderWidth: 1,
+    borderColor: 'rgba(200, 102, 88, 0.3)'
+  },
+  confirmTitle: {
+    ...font('serif', '600'),
+    fontSize: 17,
+    color: Palette.obsidianText,
+    marginBottom: 6
+  },
+  confirmMessage: {
+    ...font('sans', '400'),
+    fontSize: 13,
+    lineHeight: 19,
+    color: Palette.obsidianTextMuted,
+    marginBottom: 14
+  },
+  confirmActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10
+  },
+  confirmKeepBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)'
+  },
+  confirmKeepText: {
+    ...font('sans', '600'),
+    fontSize: 13,
+    color: '#D6CBC0'
+  },
+  confirmDeleteBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: 'rgba(200, 102, 88, 0.18)'
+  },
+  confirmDeleteText: {
+    ...font('sans', '600'),
+    fontSize: 13,
     color: Palette.destructiveText
   }
 });

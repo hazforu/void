@@ -1,14 +1,27 @@
-import React, { useState } from 'react';
-import { Modal, Platform, StyleSheet, ScrollView, View, Text, Switch, Pressable } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Modal, Platform, StyleSheet, ScrollView, View, Text, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
+import Animated, {
+  Easing,
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming
+} from 'react-native-reanimated';
 import {
+  Bell,
   ChevronLeft,
-  Lock,
+  ChevronRight,
+  Clock,
   Download,
-  Upload,
+  FolderOpen,
+  Lock,
+  ShieldCheck,
+  Sparkles,
   Trash2,
-  FolderOpen
+  Upload
 } from 'lucide-react-native';
 
 import { Palette } from '@/constants/Colors';
@@ -29,10 +42,93 @@ import {
 } from '@/services/data/backup';
 
 const LOCK_DELAYS: { label: string; value: LockDelay }[] = [
-  { label: 'Immediately', value: 0 },
-  { label: '1 minute', value: 60 },
-  { label: '5 minutes', value: 300 },
+  { label: 'Instant', value: 0 },
+  { label: '1m', value: 60 },
+  { label: '5m', value: 300 },
 ];
+
+function MinimalSwitch({
+  value,
+  onValueChange,
+  disabled = false,
+  accessibilityLabel
+}: {
+  value: boolean;
+  onValueChange: (next: boolean) => void;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+}) {
+  const progress = useSharedValue(value ? 1 : 0);
+
+  useEffect(() => {
+    progress.value = withTiming(value ? 1 : 0, {
+      duration: 180,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [value, progress]);
+
+  const trackStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(
+      progress.value,
+      [0, 1],
+      ['rgba(255, 255, 255, 0.09)', Palette.warmApricot]
+    ),
+    borderColor: interpolateColor(
+      progress.value,
+      [0, 1],
+      ['rgba(255, 255, 255, 0.14)', Palette.warmApricot]
+    ),
+  }));
+
+  const thumbStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: progress.value * 18 }],
+    backgroundColor: interpolateColor(progress.value, [0, 1], ['#C7B9AB', '#0C0A09']),
+  }));
+
+  return (
+    <Pressable
+      onPress={() => {
+        if (disabled) return;
+        Haptics.selectionAsync().catch(() => {});
+        onValueChange(!value);
+      }}
+      disabled={disabled}
+      hitSlop={8}
+      accessibilityRole="switch"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ checked: value, disabled }}
+      style={{ opacity: disabled ? 0.5 : 1 }}
+    >
+      <Animated.View style={[styles.switchTrack, trackStyle]}>
+        <Animated.View style={[styles.switchThumb, thumbStyle]} />
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+function RowInfo({
+  icon,
+  title,
+  sub,
+  destructive = false,
+  highlightSub = false,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  sub: string;
+  destructive?: boolean;
+  highlightSub?: boolean;
+}) {
+  return (
+    <>
+      <View style={[styles.rowIconBadge, destructive && styles.rowIconBadgeDestructive]}>{icon}</View>
+      <View style={styles.settingTextCol}>
+        <Text style={[styles.settingLabel, destructive && { color: Palette.destructiveText }]}>{title}</Text>
+        <Text style={[styles.settingSub, highlightSub && { color: Palette.warmApricot }]}>{sub}</Text>
+      </View>
+    </>
+  );
+}
 
 interface SettingsDialogState {
   title: string;
@@ -234,79 +330,65 @@ export default function SettingsScreen() {
 
   return (
     <View style={styles.root}>
-      <View style={[styles.headerBar, { paddingTop: Math.max(insets.top, 16) + 8 }]}>
+      <View style={[styles.headerBar, { paddingTop: Math.max(insets.top, 14) + 6 }]}>
         <Pressable
           style={styles.backButton}
           onPress={() => router.back()}
           accessibilityLabel="Go back"
         >
-          <ChevronLeft size={22} color={Palette.obsidianText} strokeWidth={2} />
+          <ChevronLeft size={20} color="#D6CBC0" strokeWidth={2} />
         </Pressable>
-        <Text style={styles.headerTitle}>Settings & Privacy</Text>
+        <Text style={styles.headerTitle}>Settings</Text>
         <View style={styles.headerSpacer} />
       </View>
 
       <ScrollView
         style={styles.container}
-        contentContainerStyle={[styles.contentContainer, { paddingBottom: Math.max(insets.bottom, 24) + 24 }]}
+        contentContainerStyle={[styles.contentContainer, { paddingBottom: Math.max(insets.bottom, 24) + 28 }]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.securityBanner}>
-          <Lock size={18} color={Palette.sageGreen} />
-          <View style={{ flex: 1, marginLeft: 10 }}>
-            <Text style={styles.securityTitle}>Zero Cloud Tracking</Text>
-            <Text style={styles.securityDesc}>
-              All journals, thoughts, and reflections are saved locally on your device with no cloud sync or analytics.
-            </Text>
-          </View>
+        <View style={styles.privacyPill}>
+          <ShieldCheck size={14} color={Palette.sageGreen} strokeWidth={2} />
+          <Text style={styles.privacyPillText}>
+            On-device only · Encrypted locally, zero cloud sync
+          </Text>
         </View>
 
-        <Text style={styles.groupTitle}>Privacy & Security</Text>
+        <Text style={styles.groupEyebrow}>SECURITY</Text>
         <View style={styles.settingsGroup}>
           <View style={styles.settingRow}>
-            <View style={styles.settingTextCol}>
-              <Text style={styles.settingLabel}>Biometric App Lock</Text>
-              <Text style={styles.settingSub}>Face ID, fingerprint or device passcode</Text>
-            </View>
-            <Switch
-              value={appLockEnabled}
-              onValueChange={handleToggleLock}
-              disabled={lockBusy}
-              trackColor={{ false: 'rgba(255, 255, 255, 0.16)', true: Palette.warmApricot }}
-              thumbColor="#FAF5EE"
+            <RowInfo
+              icon={<Lock size={15} color={Palette.warmApricot} strokeWidth={1.9} />}
+              title="App Lock"
+              sub="Face ID, fingerprint or passcode"
             />
+            <MinimalSwitch value={appLockEnabled} onValueChange={handleToggleLock} disabled={lockBusy} accessibilityLabel="App Lock" />
           </View>
 
           {appLockEnabled && (
             <>
               <View style={styles.divider} />
-              <View style={styles.delayBlock}>
-                <Text style={styles.settingLabel}>Lock after</Text>
-                <Text style={styles.settingSub}>
-                  How long VOID can stay in the background before asking again
-                </Text>
-                <View style={styles.delayRow}>
+              <View style={styles.settingRow}>
+                <RowInfo
+                  icon={<Clock size={15} color="#C7B9AB" strokeWidth={1.8} />}
+                  title="Auto-lock"
+                  sub="Delay after leaving"
+                />
+                <View style={styles.segmentedTrack}>
                   {LOCK_DELAYS.map((opt) => {
                     const active = lockDelaySec === opt.value;
                     return (
                       <Pressable
                         key={opt.value}
-                        onPress={() => update({ lockDelaySec: opt.value })}
+                        onPress={() => {
+                          Haptics.selectionAsync().catch(() => {});
+                          update({ lockDelaySec: opt.value });
+                        }}
                         accessibilityRole="button"
                         accessibilityState={{ selected: active }}
-                        style={[
-                          styles.delayPill,
-                          active && styles.delayPillActive,
-                        ]}
+                        style={[styles.segmentedItem, active && styles.segmentedItemActive]}
                       >
-                        <Text
-                          style={[
-                            styles.delayPillText,
-                            active && styles.delayPillTextActive,
-                          ]}
-                        >
-                          {opt.label}
-                        </Text>
+                        <Text style={[styles.segmentedText, active && styles.segmentedTextActive]}>{opt.label}</Text>
                       </Pressable>
                     );
                   })}
@@ -314,115 +396,141 @@ export default function SettingsScreen() {
               </View>
             </>
           )}
+        </View>
 
-          <View style={styles.divider} />
-
-          <Pressable
-            style={styles.settingRowPressable}
-            onPress={() => openExportPrompt('share')}
-            disabled={dataBusy}
-            accessibilityRole="button"
-            accessibilityLabel="Export Encrypted Backup"
-          >
-            <View style={styles.settingTextCol}>
-              <Text style={styles.settingLabel}>Export Encrypted Backup</Text>
-              <Text style={[styles.settingSub, showBackupDueNotice && { color: Palette.warmApricot }]}>
-                {`${formatLastBackupLabel(lastBackupAt)} · Includes entries & photos`}
-              </Text>
+        <Text style={styles.groupEyebrow}>BACKUPS</Text>
+        <View style={styles.settingsGroup}>
+          {Platform.OS === 'android' && androidBackupFolderUri ? (
+            <View style={styles.settingRowSplit}>
+              <Pressable
+                style={({ pressed }) => [styles.settingRowSplitMain, pressed && styles.rowPressed]}
+                onPress={() => openExportPrompt('saf')}
+                disabled={dataBusy}
+                accessibilityRole="button"
+                accessibilityLabel="Export Backup to Saved Folder"
+              >
+                <RowInfo
+                  icon={<Download size={15} color={Palette.warmApricot} strokeWidth={1.9} />}
+                  title="Export Backup"
+                  sub={`${formatLastBackupLabel(lastBackupAt)} · Saves to folder`}
+                  highlightSub={showBackupDueNotice}
+                />
+              </Pressable>
+              <Pressable
+                onPress={() => openExportPrompt('share')}
+                disabled={dataBusy}
+                style={styles.inlineChangeChipWrap}
+                hitSlop={6}
+                accessibilityLabel="Share backup copy"
+              >
+                <Text style={styles.inlineChangeChipText}>Share</Text>
+              </Pressable>
             </View>
-            <Download size={18} color={Palette.obsidianTextMuted} />
-          </Pressable>
+          ) : (
+            <Pressable
+              style={({ pressed }) => [styles.settingRow, pressed && styles.rowPressed]}
+              onPress={() => openExportPrompt('share')}
+              disabled={dataBusy}
+              accessibilityRole="button"
+              accessibilityLabel="Export Encrypted Backup"
+            >
+              <RowInfo
+                icon={<Download size={15} color={Palette.warmApricot} strokeWidth={1.9} />}
+                title="Export Backup"
+                sub={`${formatLastBackupLabel(lastBackupAt)} · Entries & photos`}
+                highlightSub={showBackupDueNotice}
+              />
+              <ChevronRight size={16} color="#7A7068" />
+            </Pressable>
+          )}
 
           {Platform.OS === 'android' && (
             <>
               <View style={styles.divider} />
               <Pressable
-                style={styles.settingRowPressable}
-                onPress={() => openExportPrompt('saf')}
+                style={({ pressed }) => [styles.settingRow, pressed && styles.rowPressed]}
+                onPress={handleChooseAndroidFolder}
                 disabled={dataBusy}
                 accessibilityRole="button"
-                accessibilityLabel="Save Backup to Folder"
+                accessibilityLabel={androidBackupFolderUri ? 'Change Backup Folder' : 'Choose Backup Folder'}
               >
-                <View style={styles.settingTextCol}>
-                  <Text style={styles.settingLabel}>
-                    {androidBackupFolderUri ? 'One-Tap Save to Folder' : 'Choose Backup Folder'}
-                  </Text>
-                  <Text style={styles.settingSub}>
-                    {androidBackupFolderUri
-                      ? 'Save encrypted backup + photos directly to your folder'
-                      : 'Pick a device folder for one-tap offline backups'}
-                  </Text>
-                </View>
-                <FolderOpen size={18} color={Palette.obsidianTextMuted} />
+                <RowInfo
+                  icon={<FolderOpen size={15} color="#C7B9AB" strokeWidth={1.8} />}
+                  title="Backup Folder"
+                  sub={androidBackupFolderUri ? 'Folder connected · Tap to change' : 'Choose a local folder'}
+                />
+                {androidBackupFolderUri ? (
+                  <View style={styles.inlineChangeChipWrap}>
+                    <Text style={styles.inlineChangeChipText}>Change</Text>
+                  </View>
+                ) : (
+                  <ChevronRight size={16} color="#7A7068" />
+                )}
               </Pressable>
-              {androidBackupFolderUri && (
-                <Pressable
-                  style={styles.subActionRow}
-                  onPress={handleChooseAndroidFolder}
-                  disabled={dataBusy}
-                >
-                  <Text style={styles.subActionText}>Change saved backup folder</Text>
-                </Pressable>
-              )}
             </>
           )}
 
           <View style={styles.divider} />
 
-          <Pressable style={styles.settingRowPressable} onPress={handleImport} disabled={dataBusy} accessibilityRole="button" accessibilityLabel="Import Backup">
-            <View style={styles.settingTextCol}>
-              <Text style={styles.settingLabel}>Restore from Backup</Text>
-              <Text style={styles.settingSub}>Import encrypted (.void.json), .zip, or .json backup</Text>
-            </View>
-            <Upload size={18} color={Palette.obsidianTextMuted} />
+          <Pressable
+            style={({ pressed }) => [styles.settingRow, pressed && styles.rowPressed]}
+            onPress={handleImport}
+            disabled={dataBusy}
+            accessibilityRole="button"
+            accessibilityLabel="Restore Backup"
+          >
+            <RowInfo
+              icon={<Upload size={15} color="#C7B9AB" strokeWidth={1.8} />}
+              title="Restore Backup"
+              sub=".void.json, .zip, or .json"
+            />
+            <ChevronRight size={16} color="#7A7068" />
           </Pressable>
         </View>
 
-        <Text style={styles.groupTitle}>Experience & Accessibility</Text>
+        <Text style={styles.groupEyebrow}>PREFERENCES</Text>
         <View style={styles.settingsGroup}>
           <View style={styles.settingRow}>
-            <View style={styles.settingTextCol}>
-              <Text style={styles.settingLabel}>Reduced Motion</Text>
-              <Text style={styles.settingSub}>Disable garden animations and page slide effects</Text>
-            </View>
-            <Switch
-              value={reducedMotion}
-              onValueChange={(v) => update({ reducedMotion: v })}
-              trackColor={{ false: 'rgba(255, 255, 255, 0.16)', true: Palette.warmApricot }}
-              thumbColor="#FAF5EE"
+            <RowInfo
+              icon={<Bell size={15} color="#C7B9AB" strokeWidth={1.8} />}
+              title="Gentle Reminders"
+              sub="Quiet offline habit nudges"
             />
+            <MinimalSwitch value={gentleRemindersEnabled} onValueChange={handleToggleReminders} accessibilityLabel="Gentle Reminders" />
           </View>
 
           <View style={styles.divider} />
 
           <View style={styles.settingRow}>
-            <View style={styles.settingTextCol}>
-              <Text style={styles.settingLabel}>Gentle Habit Reminders</Text>
-              <Text style={styles.settingSub}>Scheduled offline. Never uses guilt language</Text>
-            </View>
-            <Switch
-              value={gentleRemindersEnabled}
-              onValueChange={handleToggleReminders}
-              trackColor={{ false: 'rgba(255, 255, 255, 0.16)', true: Palette.warmApricot }}
-              thumbColor="#FAF5EE"
+            <RowInfo
+              icon={<Sparkles size={15} color="#C7B9AB" strokeWidth={1.8} />}
+              title="Reduced Motion"
+              sub="Soften transitions & garden effects"
             />
+            <MinimalSwitch value={reducedMotion} onValueChange={(v) => update({ reducedMotion: v })} accessibilityLabel="Reduced Motion" />
           </View>
         </View>
 
-        <Text style={[styles.groupTitle, { color: Palette.destructiveText }]}>Danger Zone</Text>
         <View style={styles.settingsGroup}>
-          <Pressable style={styles.settingRowPressable} onPress={handleEraseAll} disabled={dataBusy} accessibilityRole="button" accessibilityLabel="Erase All Local Data">
-            <View style={styles.settingTextCol}>
-              <Text style={[styles.settingLabel, { color: Palette.destructiveText }]}>Erase All Local Data</Text>
-              <Text style={styles.settingSub}>Irreversible wipe of all local entries, photos, and tasks</Text>
-            </View>
-            <Trash2 size={18} color={Palette.destructiveText} />
+          <Pressable
+            style={({ pressed }) => [styles.settingRow, pressed && styles.rowPressed]}
+            onPress={handleEraseAll}
+            disabled={dataBusy}
+            accessibilityRole="button"
+            accessibilityLabel="Erase Local Data"
+          >
+            <RowInfo
+              icon={<Trash2 size={15} color={Palette.destructiveText} strokeWidth={1.8} />}
+              title="Erase Local Data"
+              sub="Permanently remove all device data"
+              destructive
+            />
           </Pressable>
         </View>
 
         <View style={styles.aboutFooter}>
           <Text style={styles.aboutBrand}>VOID</Text>
-          <Text style={styles.aboutTagline}>Version 1.0.0 • A little space to grow.</Text>
+          <Text style={styles.aboutTagline}>v1.0.0 · Private by default</Text>
         </View>
 
       <BackupPassphraseModal
@@ -438,27 +546,13 @@ export default function SettingsScreen() {
           setPassphraseError(null);
         }}
         onSubmit={(passphrase) => {
-          if (passphraseMode === 'export') {
-            runExport(passphrase);
-          } else if (pendingRestoreSource) {
-            finishRestore(pendingRestoreSource, passphrase);
-          }
+          if (passphraseMode === 'export') runExport(passphrase);
+          else if (pendingRestoreSource) finishRestore(pendingRestoreSource, passphrase);
         }}
-        onExportUnencrypted={
-          passphraseMode === 'export'
-            ? () => {
-                runExport(undefined);
-              }
-            : undefined
-        }
+        onExportUnencrypted={passphraseMode === 'export' ? () => runExport(undefined) : undefined}
       />
 
-      <Modal
-        visible={dialog !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setDialog(null)}
-      >
+      <Modal visible={dialog !== null} transparent animationType="fade" onRequestClose={() => setDialog(null)}>
         <View style={styles.dialogBackdrop}>
           <View style={styles.dialogCard}>
             <Text style={styles.dialogTitle}>{dialog?.title}</Text>
@@ -466,38 +560,24 @@ export default function SettingsScreen() {
             <View style={styles.dialogActions}>
               {dialog?.onConfirm ? (
                 <>
-                  <Pressable
-                    style={styles.dialogCancelBtn}
-                    onPress={() => setDialog(null)}
-                  >
+                  <Pressable style={styles.dialogCancelBtn} onPress={() => setDialog(null)}>
                     <Text style={styles.dialogCancelText}>Cancel</Text>
                   </Pressable>
                   <Pressable
-                    style={[
-                      styles.dialogConfirmBtn,
-                      dialog.destructive && styles.dialogDestructiveBtn
-                    ]}
+                    style={[styles.dialogConfirmBtn, dialog.destructive && styles.dialogDestructiveBtn]}
                     onPress={() => {
                       const fn = dialog.onConfirm;
                       setDialog(null);
                       fn?.();
                     }}
                   >
-                    <Text
-                      style={[
-                        styles.dialogConfirmText,
-                        dialog.destructive && styles.dialogDestructiveText
-                      ]}
-                    >
+                    <Text style={[styles.dialogConfirmText, dialog.destructive && styles.dialogDestructiveText]}>
                       {dialog.confirmLabel || 'Continue'}
                     </Text>
                   </Pressable>
                 </>
               ) : (
-                <Pressable
-                  style={styles.dialogConfirmBtn}
-                  onPress={() => setDialog(null)}
-                >
+                <Pressable style={styles.dialogConfirmBtn} onPress={() => setDialog(null)}>
                   <Text style={styles.dialogConfirmText}>OK</Text>
                 </Pressable>
               )}
@@ -511,18 +591,13 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: Palette.obsidianBg,
-  },
+  root: { flex: 1, backgroundColor: Palette.obsidianBg },
   headerBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.base,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: Palette.obsidianBorder,
+    paddingBottom: 10,
     backgroundColor: Palette.obsidianBg,
   },
   backButton: {
@@ -531,152 +606,84 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  headerTitle: {
-    ...font('serif', '600'),
-    fontSize: 19,
-    color: Palette.obsidianText,
-  },
-  headerSpacer: {
-    width: 36,
-  },
-  container: {
-    flex: 1,
-    backgroundColor: Palette.obsidianBg,
-  },
-  contentContainer: {
-    padding: Spacing.base,
-  },
-  securityBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: Spacing.base,
-    borderRadius: Radius.lg,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
     borderWidth: 1,
-    borderColor: Palette.obsidianBorder,
-    backgroundColor: Palette.obsidianSurfaceElevated,
-    marginBottom: Spacing.xl,
+    borderColor: 'rgba(255, 255, 255, 0.07)',
   },
-  securityTitle: {
-    ...font('serif', '600'),
-    fontSize: 14,
-    color: Palette.obsidianText,
-  },
-  securityDesc: {
-    ...font('sans', '400'),
-    fontSize: 12.5,
-    lineHeight: 18,
-    marginTop: 2,
-    color: Palette.obsidianTextMuted,
-  },
-  groupTitle: {
-    ...font('serif', '600'),
-    fontSize: 14,
-    marginBottom: Spacing.xs,
-    marginLeft: 4,
-    color: Palette.obsidianText,
-  },
-  settingsGroup: {
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Palette.obsidianBorder,
-    backgroundColor: Palette.obsidianSurface,
-    marginBottom: Spacing.xl,
-    overflow: 'hidden',
-  },
-  settingRow: {
+  headerTitle: { ...font('serif', '600'), fontSize: 20, color: Palette.obsidianText, letterSpacing: -0.2 },
+  headerSpacer: { width: 36 },
+  container: { flex: 1, backgroundColor: Palette.obsidianBg },
+  contentContainer: { paddingHorizontal: Spacing.base, paddingTop: 8 },
+  privacyPill: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    padding: Spacing.base,
-  },
-  settingRowPressable: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: Spacing.base,
-  },
-  settingTextCol: {
-    flex: 1,
-    marginRight: Spacing.md,
-  },
-  settingLabel: {
-    ...font('sans', '600'),
-    fontSize: 14,
-    color: Palette.obsidianText,
-  },
-  settingSub: {
-    ...font('sans', '400'),
-    fontSize: 12,
-    lineHeight: 17,
-    marginTop: 2,
-    color: Palette.obsidianTextMuted,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: Palette.obsidianBorderSubtle,
-  },
-  delayBlock: {
-    padding: Spacing.base,
-  },
-  delayRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    justifyContent: 'center',
     gap: 8,
-    marginTop: Spacing.md,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: 'rgba(138, 154, 134, 0.20)',
+    backgroundColor: 'rgba(138, 154, 134, 0.07)',
+    marginBottom: 22,
   },
-  delayPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+  privacyPillText: { ...font('sans', '500'), fontSize: 12, color: '#C7D1C3' },
+  groupEyebrow: { ...font('mono', '500'), fontSize: 10.5, letterSpacing: 1.2, marginBottom: 8, marginLeft: 4, color: '#82776E' },
+  settingsGroup: {
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: Palette.obsidianBorder,
+    borderColor: 'rgba(255, 255, 255, 0.07)',
+    backgroundColor: Palette.obsidianSurface,
+    marginBottom: 20,
+    overflow: 'hidden',
   },
-  delayPillActive: {
-    borderColor: Palette.pillActiveBorder,
+  settingRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 13 },
+  settingRowSplit: { flexDirection: 'row', alignItems: 'center', paddingRight: 14 },
+  settingRowSplitMain: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingVertical: 13, paddingRight: 8 },
+  inlineChangeChipWrap: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.full,
     backgroundColor: Palette.pillActiveBg,
+    borderWidth: 1,
+    borderColor: Palette.pillActiveBorder,
   },
-  delayPillText: {
-    ...font('sans', '600'),
-    fontSize: 12,
-    color: Palette.obsidianTextMuted,
-  },
-  delayPillTextActive: {
-    color: Palette.pillActiveText,
-  },
-  aboutFooter: {
+  rowPressed: { backgroundColor: 'rgba(255, 255, 255, 0.03)' },
+  rowIconBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
     alignItems: 'center',
-    paddingVertical: Spacing.xl,
-  },
-  aboutBrand: {
-    ...font('serif', '700'),
-    fontSize: 20,
-    letterSpacing: 2,
-    color: Palette.obsidianText,
-  },
-  aboutTagline: {
-    ...font('sans', '400'),
-    fontSize: 12,
-    marginTop: 4,
-    color: Palette.obsidianTextMuted,
-  },
-  subActionRow: {
-    paddingHorizontal: Spacing.base,
-    paddingBottom: Spacing.md,
-  },
-  subActionText: {
-    ...font('sans', '400'),
-    fontSize: 12,
-    color: Palette.warmApricot,
-    textDecorationLine: 'underline',
-  },
-  dialogBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.78)',
     justifyContent: 'center',
-    padding: Spacing.lg,
+    marginRight: 12,
   },
+  rowIconBadgeDestructive: { backgroundColor: 'rgba(224, 109, 94, 0.12)' },
+  settingTextCol: { flex: 1, marginRight: Spacing.md },
+  settingLabel: { ...font('sans', '500'), fontSize: 14.5, color: Palette.obsidianText },
+  settingSub: { ...font('sans', '400'), fontSize: 12, lineHeight: 16, marginTop: 1.5, color: '#8E837A' },
+  divider: { height: 1, backgroundColor: 'rgba(255, 255, 255, 0.05)', marginLeft: 58 },
+  switchTrack: { width: 44, height: 26, borderRadius: 13, borderWidth: 1, padding: 2, justifyContent: 'center' },
+  switchThumb: { width: 20, height: 20, borderRadius: 10 },
+  inlineChangeChipText: { ...font('sans', '500'), fontSize: 11.5, color: Palette.pillActiveText },
+  segmentedTrack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    padding: 2,
+    gap: 2,
+  },
+  segmentedItem: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 8, borderWidth: 1, borderColor: 'transparent' },
+  segmentedItemActive: { backgroundColor: Palette.pillActiveBg, borderColor: Palette.pillActiveBorder },
+  segmentedText: { ...font('sans', '500'), fontSize: 12, color: '#8E837A' },
+  segmentedTextActive: { color: Palette.pillActiveText, fontWeight: '600' },
+  aboutFooter: { alignItems: 'center', paddingTop: 8, paddingBottom: 20 },
+  aboutBrand: { ...font('serif', '600'), fontSize: 16, letterSpacing: 3, color: '#968C83' },
+  aboutTagline: { ...font('sans', '400'), fontSize: 11.5, marginTop: 4, color: '#6E655E' },
+  dialogBackdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.78)', justifyContent: 'center', padding: Spacing.lg },
   dialogCard: {
     backgroundColor: Palette.obsidianSurface,
     borderRadius: Radius.xl,
@@ -684,24 +691,9 @@ const styles = StyleSheet.create({
     borderColor: Palette.obsidianBorder,
     padding: Spacing.lg,
   },
-  dialogTitle: {
-    ...font('serif', '600'),
-    fontSize: 18,
-    color: Palette.obsidianText,
-    marginBottom: Spacing.xs,
-  },
-  dialogMessage: {
-    ...font('sans', '400'),
-    fontSize: 13,
-    lineHeight: 19,
-    color: Palette.obsidianTextMuted,
-    marginBottom: Spacing.lg,
-  },
-  dialogActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 10,
-  },
+  dialogTitle: { ...font('serif', '600'), fontSize: 18, color: Palette.obsidianText, marginBottom: Spacing.xs },
+  dialogMessage: { ...font('sans', '400'), fontSize: 13, lineHeight: 19, color: Palette.obsidianTextMuted, marginBottom: Spacing.lg },
+  dialogActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10 },
   dialogCancelBtn: {
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -709,26 +701,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Palette.obsidianBorder,
   },
-  dialogCancelText: {
-    ...font('sans', '500'),
-    fontSize: 13,
-    color: Palette.obsidianTextMuted,
-  },
-  dialogConfirmBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: Radius.md,
-    backgroundColor: Palette.ctaBg,
-  },
-  dialogConfirmText: {
-    ...font('sans', '600'),
-    fontSize: 13,
-    color: Palette.ctaText,
-  },
-  dialogDestructiveBtn: {
-    backgroundColor: Palette.destructiveText,
-  },
-  dialogDestructiveText: {
-    color: '#FFFFFF',
-  },
+  dialogCancelText: { ...font('sans', '500'), fontSize: 13, color: Palette.obsidianTextMuted },
+  dialogConfirmBtn: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: Radius.md, backgroundColor: Palette.ctaBg },
+  dialogConfirmText: { ...font('sans', '600'), fontSize: 13, color: Palette.ctaText },
+  dialogDestructiveBtn: { backgroundColor: Palette.destructiveText },
+  dialogDestructiveText: { color: '#FFFFFF' },
 });

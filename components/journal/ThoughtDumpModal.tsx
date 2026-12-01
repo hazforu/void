@@ -11,8 +11,9 @@ import {
   Platform
 } from 'react-native';
 import { X, Trash2 } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Palette } from '@/constants/Colors';
-import { font, Radius, Spacing } from '@/constants/Theme';
+import { font } from '@/constants/Theme';
 import { useFolders } from '@/constants/FoldersStore';
 import { formatRelativeDayTag, formatRelativeTimeLabel } from '@/utils/date';
 
@@ -25,6 +26,7 @@ interface ThoughtDumpModalProps {
 export function ThoughtDumpModal({ visible, onClose, onItemAdded }: ThoughtDumpModalProps) {
   const [input, setInput] = useState('');
   const { dumpItems, addDumpItem, deleteDumpItem } = useFolders();
+  const insets = useSafeAreaInsets();
 
   const handleSave = () => {
     const trimmed = input.trim();
@@ -45,7 +47,7 @@ export function ThoughtDumpModal({ visible, onClose, onItemAdded }: ThoughtDumpM
         style={styles.overlay}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, { paddingBottom: Math.max(24, insets.bottom + 12) }]}>
           <View style={styles.headerRow}>
             <View>
               <Text style={styles.title}>Thought Dump</Text>
@@ -63,9 +65,10 @@ export function ThoughtDumpModal({ visible, onClose, onItemAdded }: ThoughtDumpM
           </View>
 
           <View style={styles.inputCard}>
+            <Text style={styles.inputEyebrow}>A PRIVATE SPACE</Text>
             <TextInput
               style={styles.textInput}
-              placeholder="Type whatever is weighing on you... no formatting, no judgment."
+              placeholder="Spill whatever is weighing on you..."
               placeholderTextColor={Palette.obsidianTextSubtle}
               multiline
               autoFocus
@@ -81,17 +84,25 @@ export function ThoughtDumpModal({ visible, onClose, onItemAdded }: ThoughtDumpM
                 ]}
                 onPress={handleSave}
               >
-                <Text style={styles.saveBtnText}>Save</Text>
+                <Text style={[styles.saveBtnText, input.trim() ? styles.saveBtnTextActive : null]}>
+                  Let it go
+                </Text>
               </Pressable>
             </View>
           </View>
 
-          <Text style={styles.sectionHeading}>Earlier dumps</Text>
+          <View style={styles.historyHeader}>
+            <Text style={styles.sectionHeading}>Earlier thoughts</Text>
+            <Text style={styles.historyCount}>{dumpItems.length}</Text>
+          </View>
 
           <ScrollView style={styles.streamScroll} showsVerticalScrollIndicator={false}>
             {dumpItems.length === 0 ? (
               <View style={styles.emptyWrap}>
-                <Text style={styles.emptyText}>No thoughts dumped yet.</Text>
+                <Text style={styles.emptyTitle}>A little more room to breathe.</Text>
+                <Text style={styles.emptyText}>
+                  Anything you leave here stays private until you decide what to do with it.
+                </Text>
               </View>
             ) : (
               dumpItems.map((item) => (
@@ -126,13 +137,14 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: '#120F16',
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
-    paddingHorizontal: Spacing.base,
-    paddingTop: 20,
-    paddingBottom: 36,
-    maxHeight: '85%',
+    backgroundColor: '#100D0A',
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    paddingHorizontal: 22,
+    paddingTop: 24,
+    paddingBottom: 28,
+    height: '91%',
+    maxHeight: '91%',
     borderTopWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
   },
@@ -144,14 +156,15 @@ const styles = StyleSheet.create({
   },
   title: {
     ...font('serif', '600'),
-    fontSize: 22,
+    fontSize: 25,
     color: '#FAF5EE',
   },
   subtitle: {
     ...font('sans', '400'),
     fontSize: 13,
+    lineHeight: 19,
     color: '#A89E96',
-    marginTop: 2,
+    marginTop: 5,
   },
   closeBtn: {
     width: 32,
@@ -162,19 +175,44 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   inputCard: {
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderRadius: Radius.lg,
-    padding: 14,
+    backgroundColor: '#17120E',
+    borderRadius: 18,
+    padding: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    marginBottom: 20,
+    borderColor: 'rgba(255,255,255,0.07)',
+    marginBottom: 24,
+  },
+  inputEyebrow: {
+    ...font('sans', '600'),
+    fontSize: 10,
+    letterSpacing: 1.5,
+    color: '#968C83',
+    marginBottom: 8,
+  },
+  historyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 10,
+  },
+  historyCount: {
+    ...font('sans', '500'),
+    fontSize: 11.5,
+    color: '#968C83',
+  },
+  emptyTitle: {
+    ...font('serif', '600'),
+    fontSize: 18,
+    color: '#EDE3D8',
+    marginBottom: 7,
+    textAlign: 'center',
   },
   textInput: {
     ...font('sans', '400'),
     color: '#FAF5EE',
-    fontSize: 14.5,
-    lineHeight: 22,
-    minHeight: 80,
+    fontSize: 15,
+    lineHeight: 24,
+    minHeight: 112,
   },
   inputFooter: {
     flexDirection: 'row',
@@ -182,9 +220,9 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   saveBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 7,
-    borderRadius: Radius.full,
+    paddingHorizontal: 18,
+    paddingVertical: 9,
+    borderRadius: 14,
     backgroundColor: 'rgba(255,255,255,0.08)',
   },
   saveBtnActive: {
@@ -192,42 +230,48 @@ const styles = StyleSheet.create({
   },
   saveBtnText: {
     ...font('sans', '600'),
-    fontSize: 13,
+    fontSize: 12.5,
+    color: '#A89E96',
+  },
+  saveBtnTextActive: {
     color: '#0C0A09',
   },
   sectionHeading: {
-    ...font('mono', '400'),
-    fontSize: 11,
-    letterSpacing: 1.2,
+    ...font('sans', '600'),
+    fontSize: 10,
+    letterSpacing: 1.5,
     color: '#A89E96',
-    marginBottom: 12,
     textTransform: 'uppercase',
   },
   streamScroll: {
-    maxHeight: 280,
+    flex: 1,
+    maxHeight: 360,
   },
   emptyWrap: {
-    paddingVertical: 24,
+    paddingVertical: 34,
+    paddingHorizontal: 22,
     alignItems: 'center',
   },
   emptyText: {
     ...font('sans', '400'),
     fontSize: 13,
+    lineHeight: 20,
     color: Palette.obsidianTextSubtle,
+    textAlign: 'center',
   },
   dumpCard: {
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderRadius: Radius.md,
+    backgroundColor: '#17120E',
+    borderRadius: 14,
     padding: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
+    borderColor: 'rgba(255,255,255,0.06)',
     marginBottom: 10,
   },
   dumpText: {
     ...font('sans', '400'),
     color: '#FAF5EE',
-    fontSize: 13.5,
-    lineHeight: 20,
+    fontSize: 14,
+    lineHeight: 22,
   },
   metaRow: {
     flexDirection: 'row',

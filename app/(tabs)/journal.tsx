@@ -6,7 +6,8 @@ import {
   ScrollView,
   Pressable,
   TextInput,
-  Modal
+  Modal,
+  Platform
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -16,20 +17,18 @@ import {
   Plus,
   X,
   Check,
-  Feather,
-  Moon,
-  BookOpen,
   Eye,
   Flower2,
   CloudMoon,
   RotateCcw,
   Camera,
-  DoorOpen
+  DoorOpen,
+  ArrowUpRight
 } from 'lucide-react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
 
 import { Palette } from '@/constants/Colors';
-import { font, Radius, Spacing } from '@/constants/Theme';
+import { font, FontFamily, Radius, Spacing } from '@/constants/Theme';
 import { useScale } from '@/constants/Responsive';
 import { useMoodStore, moodConfig } from '@/constants/MoodStore';
 import {
@@ -49,6 +48,7 @@ import {
 import { JournalEditor, JournalEditorSaveData } from '@/components/journal/JournalEditor';
 import { ThoughtDumpModal } from '@/components/journal/ThoughtDumpModal';
 import { AnimatedPagerView, PagerTabBar, usePagerNav } from '@/components/navigation/PagerTabs';
+import { stripBlockPrefixes, EditorBlock } from '@/components/richText';
 import { formatRelativeDayTag } from '@/utils/date';
 import { resolveJournalPhotoUri } from '@/utils/media';
 
@@ -65,9 +65,47 @@ interface NoteItem {
   categoryColor: string;
   isWritingType?: boolean;
   photos?: (number | string)[];
-  fontFamily?: 'serif' | 'sans' | 'mono';
+  fontFamily?: FontFamily;
+  fontSize?: number;
   dumpSnippets?: string[];
   formats?: any[];
+  blocks?: EditorBlock[];
+}
+
+function SearchMatch({
+  value,
+  query,
+  style,
+  numberOfLines
+}: {
+  value: string;
+  query: string;
+  style: any;
+  numberOfLines?: number;
+}) {
+  const term = query.trim();
+  if (!term) {
+    return (
+      <Text style={style} numberOfLines={numberOfLines} ellipsizeMode="tail">
+        {value}
+      </Text>
+    );
+  }
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const parts = value.split(new RegExp(`(${escaped})`, 'ig'));
+  return (
+    <Text style={style} numberOfLines={numberOfLines} ellipsizeMode="tail">
+      {parts.map((part, index) =>
+        part.toLowerCase() === term.toLowerCase() ? (
+          <Text key={index} style={styles.searchMatch}>
+            {part}
+          </Text>
+        ) : (
+          part
+        )
+      )}
+    </Text>
+  );
 }
 
 function ThoughtDumpIcon({ size = 20, color = '#A89E96' }: { size?: number; color?: string }) {
@@ -140,6 +178,8 @@ export default function JournalScreen() {
   const [newFolderModalVisible, setNewFolderModalVisible] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchCategory, setSearchCategory] = useState<'all' | 'entries' | 'dreams' | 'notes' | 'dumps'>('all');
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [editingItem, setEditingItem] = useState<any | null>(null);
   const [editorType, setEditorType] = useState<'entry' | 'dream' | 'note'>('entry');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -210,9 +250,11 @@ export default function JournalScreen() {
                 mood: data.mood,
                 moodColor: data.moodColor,
                 fontFamily: data.fontFamily,
+                fontSize: data.fontSize,
                 photos: data.photos,
                 dumpSnippets: data.dumpSnippets,
-                formats: data.formats
+                formats: data.formats,
+                blocks: data.blocks
               }
               : e
           )
@@ -227,9 +269,11 @@ export default function JournalScreen() {
           mood: data.mood,
           moodColor: data.moodColor,
           fontFamily: data.fontFamily,
+          fontSize: data.fontSize,
           photos: data.photos,
           dumpSnippets: data.dumpSnippets,
-          formats: data.formats
+          formats: data.formats,
+          blocks: data.blocks
         };
         setJournalEntries((prev) => [newEntry, ...prev]);
         showToast('Entry saved');
@@ -247,9 +291,11 @@ export default function JournalScreen() {
                 mood: data.mood,
                 moodColor: data.moodColor || d.moodColor,
                 fontFamily: data.fontFamily,
+                fontSize: data.fontSize,
                 photos: data.photos,
                 dumpSnippets: data.dumpSnippets,
-                formats: data.formats
+                formats: data.formats,
+                blocks: data.blocks
               }
               : d
           )
@@ -265,9 +311,11 @@ export default function JournalScreen() {
           mood: data.mood,
           moodColor: data.moodColor || Palette.moodGrateful,
           fontFamily: data.fontFamily,
+          fontSize: data.fontSize,
           photos: data.photos,
           dumpSnippets: data.dumpSnippets,
-          formats: data.formats
+          formats: data.formats,
+          blocks: data.blocks
         };
         setDreamEntries((prev) => [newDream, ...prev]);
         showToast('Dream saved');
@@ -289,9 +337,11 @@ export default function JournalScreen() {
                 isWritingType: isWriting,
                 categoryColor: data.moodColor || n.categoryColor,
                 fontFamily: data.fontFamily,
+                fontSize: data.fontSize,
                 photos: data.photos,
                 dumpSnippets: data.dumpSnippets,
-                formats: data.formats
+                formats: data.formats,
+                blocks: data.blocks
               }
               : n
           )
@@ -309,9 +359,11 @@ export default function JournalScreen() {
           categoryColor: data.moodColor || Palette.moodCalm,
           isWritingType: isWriting,
           fontFamily: data.fontFamily,
+          fontSize: data.fontSize,
           photos: data.photos,
           dumpSnippets: data.dumpSnippets,
-          formats: data.formats
+          formats: data.formats,
+          blocks: data.blocks
         };
         setNotes((prev) => [newNote, ...prev]);
         showToast('Note saved');
@@ -401,6 +453,97 @@ export default function JournalScreen() {
     (dm) => dm.text.toLowerCase().includes(q)
   );
 
+  const renderEntryCard = ({
+    keyId,
+    borderColor,
+    title,
+    preview,
+    dumpSnippets,
+    photos,
+    footerLabel,
+    titleAccessory,
+    serifPreview,
+    onPress
+  }: {
+    keyId: string;
+    borderColor?: string;
+    title: string;
+    preview?: string;
+    dumpSnippets?: string[];
+    photos?: (number | string)[];
+    footerLabel: string;
+    titleAccessory?: React.ReactNode;
+    serifPreview?: boolean;
+    onPress: () => void;
+  }) => (
+    <Pressable
+      key={keyId}
+      style={[
+        styles.journalCardSurface,
+        borderColor ? { borderLeftWidth: 3.5, borderLeftColor: borderColor } : null
+      ]}
+      onPress={onPress}
+    >
+      <View style={styles.cardContentRow}>
+        <View style={styles.cardTextCol}>
+          {titleAccessory ? (
+            <View style={styles.cardTitleRow}>
+              <Text style={[styles.cardTitleSerif, { flex: 1 }]} numberOfLines={1}>
+                {title}
+              </Text>
+              <View style={styles.cardTitleIconSlot}>{titleAccessory}</View>
+            </View>
+          ) : (
+            <Text style={styles.cardTitleSerif} numberOfLines={1}>
+              {title}
+            </Text>
+          )}
+          {(Boolean(preview) || Boolean(dumpSnippets && dumpSnippets.length > 0)) && (
+            <View style={styles.cardPreviewRow}>
+              {Boolean(preview) && (
+                <Text
+                  style={serifPreview ? styles.cardBodyPreviewSerif : styles.cardBodyPreview}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                >
+                  {stripBlockPrefixes(preview || '')}
+                </Text>
+              )}
+              {Boolean(dumpSnippets && dumpSnippets.length > 0) && (
+                <Pressable
+                  style={styles.cardDumpMarkerBadge}
+                  onPress={(e) => {
+                    e.stopPropagation?.();
+                    setDumpModalVisible(true);
+                  }}
+                  hitSlop={8}
+                  accessibilityLabel="View in Thought Dump"
+                >
+                  <ThoughtDumpIcon size={13} color={Palette.warmApricot} />
+                </Pressable>
+              )}
+            </View>
+          )}
+          <Text style={styles.cardTimestampMono}>{footerLabel}</Text>
+        </View>
+        {Boolean(photos?.length) && (
+          <Image
+            source={resolveJournalPhotoUri(photos![0])}
+            style={styles.cardPhotoThumbnail}
+            contentFit="cover"
+            transition={150}
+          />
+        )}
+      </View>
+    </Pressable>
+  );
+
+  const recordRecentSearch = (rawQuery: string) => {
+    const cleaned = rawQuery.trim();
+    if (!cleaned) return;
+    setRecentSearches((prev) => [cleaned, ...prev.filter((x) => x.toLowerCase() !== cleaned.toLowerCase())].slice(0, 6));
+  };
+
   return (
     <View style={[styles.mainScreenWrapper, { backgroundColor: Palette.obsidianBg }]}>
       <View style={[styles.headerWrap, { paddingTop: insets.top + 16 }]}>
@@ -412,7 +555,7 @@ export default function JournalScreen() {
               onPress={() => setSearchModalVisible(true)}
               accessibilityLabel="Search journal"
             >
-              <Search size={20} color="#A89E96" strokeWidth={1.6} />
+              <Search size={19} color="#A89E96" strokeWidth={1.6} />
             </Pressable>
 
             <Pressable
@@ -420,7 +563,7 @@ export default function JournalScreen() {
               onPress={() => setDumpModalVisible(true)}
               accessibilityLabel="Open Thought Dump"
             >
-              <ThoughtDumpIcon size={20} color="#A89E96" />
+              <ThoughtDumpIcon size={19} color="#A89E96" />
             </Pressable>
           </View>
         </View>
@@ -452,93 +595,55 @@ export default function JournalScreen() {
             contentContainerStyle={styles.contentContainer}
             showsVerticalScrollIndicator={false}
           >
-          <View>
-            <HeroImage hero={HERO.daily} />
+            <View>
+              <HeroImage hero={HERO.daily} />
 
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionHeadingSerif}>Recent Entries</Text>
-              {journalEntries.length > 20 && (
-                <Pressable
-                  onPress={() => setShowAllDaily((prev) => !prev)}
-                  accessibilityLabel="Toggle view all entries"
-                >
-                  <Text style={styles.seeAllText}>
-                    {showAllDaily ? 'Show less' : `See all (${journalEntries.length})`}
-                  </Text>
-                </Pressable>
-              )}
-            </View>
-
-            {groupedDaily.length === 0 ? (
-              <View style={styles.emptyContainer}>
-                <Text style={styles.emptyTitle}>Your pages are waiting</Text>
-                <Text style={styles.emptySubtitle}>Tap the + icon to begin your first entry.</Text>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={styles.sectionHeadingSerif}>Recent Entries</Text>
+                {journalEntries.length > 20 && (
+                  <Pressable
+                    onPress={() => setShowAllDaily((prev) => !prev)}
+                    accessibilityLabel="Toggle view all entries"
+                  >
+                    <Text style={styles.seeAllText}>
+                      {showAllDaily ? 'Show less' : `See all (${journalEntries.length})`}
+                    </Text>
+                  </Pressable>
+                )}
               </View>
-            ) : (
-              groupedDaily.map((group) => (
-                <View key={group.dateTitle} style={styles.dateGroupBlock}>
-                  <Text style={styles.dayLabelMono}>{group.dateTitle}</Text>
-                  <View style={styles.cardsStack}>
-                    {group.items.map((entry) => {
-                      const color = entry.mood ? moodConfig[entry.mood]?.color : (entry.moodColor || Palette.moodJoyful);
-                      const timeLabel = formatEntryTime(entry.createdAt);
-                      return (
-                        <Pressable
-                          key={entry.id}
-                          style={[
-                            styles.journalCardSurface,
-                            color ? { borderLeftWidth: 3.5, borderLeftColor: color } : null
-                          ]}
-                          onPress={() => {
+
+              {groupedDaily.length === 0 ? (
+                <View style={styles.emptyContainer}>
+                  <Text style={styles.emptyTitle}>Your pages are waiting</Text>
+                  <Text style={styles.emptySubtitle}>Tap the + icon to begin your first entry.</Text>
+                </View>
+              ) : (
+                groupedDaily.map((group) => (
+                  <View key={group.dateTitle} style={styles.dateGroupBlock}>
+                    <Text style={styles.dayLabelMono}>{group.dateTitle}</Text>
+                    <View style={styles.cardsStack}>
+                      {group.items.map((entry) => {
+                        const color = entry.mood ? moodConfig[entry.mood]?.color : (entry.moodColor || Palette.moodJoyful);
+                        return renderEntryCard({
+                          keyId: entry.id,
+                          borderColor: color,
+                          title: entry.title,
+                          preview: entry.preview,
+                          dumpSnippets: entry.dumpSnippets,
+                          photos: entry.photos,
+                          footerLabel: formatEntryTime(entry.createdAt),
+                          onPress: () => {
                             setEditingItem(entry);
                             setEditorType('entry');
                             setEditorModalVisible(true);
-                          }}
-                        >
-                          <View style={styles.cardContentRow}>
-                            <View style={styles.cardTextCol}>
-                              <Text style={styles.cardTitleSerif} numberOfLines={1}>{entry.title}</Text>
-                              {(Boolean(entry.preview) || Boolean(entry.dumpSnippets && entry.dumpSnippets.length > 0)) && (
-                                <View style={styles.cardPreviewRow}>
-                                  {Boolean(entry.preview) && (
-                                    <Text style={styles.cardBodyPreview} numberOfLines={1} ellipsizeMode="tail">
-                                      {entry.preview}
-                                    </Text>
-                                  )}
-                                  {Boolean(entry.dumpSnippets && entry.dumpSnippets.length > 0) && (
-                                    <Pressable
-                                      style={styles.cardDumpMarkerBadge}
-                                      onPress={(e) => {
-                                        e.stopPropagation?.();
-                                        setDumpModalVisible(true);
-                                      }}
-                                      hitSlop={8}
-                                      accessibilityLabel="View in Thought Dump"
-                                    >
-                                      <ThoughtDumpIcon size={13} color={Palette.warmApricot} />
-                                    </Pressable>
-                                  )}
-                                </View>
-                              )}
-                              <Text style={styles.cardTimestampMono}>{timeLabel}</Text>
-                            </View>
-                            {Boolean(entry.photos?.length) && (
-                              <Image
-                                source={resolveJournalPhotoUri(entry.photos![0])}
-                                style={styles.cardPhotoThumbnail}
-                                contentFit="cover"
-                                transition={150}
-                              />
-                            )}
-                          </View>
-                        </Pressable>
-                      );
-                    })}
+                          }
+                        });
+                      })}
+                    </View>
                   </View>
-                </View>
-              ))
-            )}
-          </View>
+                ))
+              )}
+            </View>
           </ScrollView>
         </View>
         <View key="dream" collapsable={false} style={styles.page}>
@@ -547,98 +652,56 @@ export default function JournalScreen() {
             contentContainerStyle={styles.contentContainer}
             showsVerticalScrollIndicator={false}
           >
-          <View>
-            <HeroImage hero={HERO.dream} />
+            <View>
+              <HeroImage hero={HERO.dream} />
 
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionHeadingSerif}>Recent Dreams</Text>
-              {dreamEntries.length > 20 && (
-                <Pressable
-                  onPress={() => setShowAllDreams((prev) => !prev)}
-                  accessibilityLabel="Toggle view all dreams"
-                >
-                  <Text style={styles.seeAllText}>
-                    {showAllDreams ? 'Show less' : `See all (${dreamEntries.length})`}
-                  </Text>
-                </Pressable>
-              )}
-            </View>
-
-            {groupedDreams.length === 0 ? (
-              <View style={styles.emptyContainer}>
-                <Text style={styles.emptyTitle}>No dreams recorded yet</Text>
-                <Text style={styles.emptySubtitle}>Tap the + icon to capture night visions.</Text>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={styles.sectionHeadingSerif}>Recent Dreams</Text>
+                {dreamEntries.length > 20 && (
+                  <Pressable
+                    onPress={() => setShowAllDreams((prev) => !prev)}
+                    accessibilityLabel="Toggle view all dreams"
+                  >
+                    <Text style={styles.seeAllText}>
+                      {showAllDreams ? 'Show less' : `See all (${dreamEntries.length})`}
+                    </Text>
+                  </Pressable>
+                )}
               </View>
-            ) : (
-              groupedDreams.map((group) => (
-                <View key={group.dateTitle} style={styles.dateGroupBlock}>
-                  <Text style={styles.dayLabelMono}>{group.dateTitle}</Text>
-                  <View style={styles.cardsStack}>
-                    {group.items.map((dream) => {
-                      const color = dream.mood ? moodConfig[dream.mood]?.color : (dream.moodColor || Palette.moodGrateful);
-                      const timeLabel = formatEntryTime(dream.createdAt) || '7:00 AM';
-                      return (
-                        <Pressable
-                          key={dream.id}
-                          style={[
-                            styles.journalCardSurface,
-                            color ? { borderLeftWidth: 3.5, borderLeftColor: color } : null
-                          ]}
-                          onPress={() => {
+
+              {groupedDreams.length === 0 ? (
+                <View style={styles.emptyContainer}>
+                  <Text style={styles.emptyTitle}>No dreams recorded yet</Text>
+                  <Text style={styles.emptySubtitle}>Tap the + icon to capture night visions.</Text>
+                </View>
+              ) : (
+                groupedDreams.map((group) => (
+                  <View key={group.dateTitle} style={styles.dateGroupBlock}>
+                    <Text style={styles.dayLabelMono}>{group.dateTitle}</Text>
+                    <View style={styles.cardsStack}>
+                      {group.items.map((dream) => {
+                        const color = dream.mood ? moodConfig[dream.mood]?.color : (dream.moodColor || Palette.moodGrateful);
+                        return renderEntryCard({
+                          keyId: dream.id,
+                          borderColor: color,
+                          title: dream.title,
+                          preview: dream.preview,
+                          dumpSnippets: dream.dumpSnippets,
+                          photos: dream.photos,
+                          footerLabel: formatEntryTime(dream.createdAt) || '7:00 AM',
+                          titleAccessory: renderThemeIcon(dream.theme),
+                          onPress: () => {
                             setEditingItem(dream);
                             setEditorType('dream');
                             setEditorModalVisible(true);
-                          }}
-                        >
-                          <View style={styles.cardContentRow}>
-                            <View style={styles.cardTextCol}>
-                              <View style={styles.dreamCardTitleRow}>
-                                <Text style={[styles.cardTitleSerif, { flex: 1 }]} numberOfLines={1}>{dream.title}</Text>
-                                <View style={styles.dreamThemeIconSlot}>
-                                  {renderThemeIcon(dream.theme)}
-                                </View>
-                              </View>
-                              {(Boolean(dream.preview) || Boolean(dream.dumpSnippets && dream.dumpSnippets.length > 0)) && (
-                                <View style={styles.cardPreviewRow}>
-                                  {Boolean(dream.preview) && (
-                                    <Text style={styles.cardBodyPreview} numberOfLines={1} ellipsizeMode="tail">
-                                      {dream.preview}
-                                    </Text>
-                                  )}
-                                  {Boolean(dream.dumpSnippets && dream.dumpSnippets.length > 0) && (
-                                    <Pressable
-                                      style={styles.cardDumpMarkerBadge}
-                                      onPress={(e) => {
-                                        e.stopPropagation?.();
-                                        setDumpModalVisible(true);
-                                      }}
-                                      hitSlop={8}
-                                      accessibilityLabel="View in Thought Dump"
-                                    >
-                                      <ThoughtDumpIcon size={13} color={Palette.warmApricot} />
-                                    </Pressable>
-                                  )}
-                                </View>
-                              )}
-                              <Text style={styles.cardTimestampMono}>{timeLabel}</Text>
-                            </View>
-                            {Boolean(dream.photos?.length) && (
-                              <Image
-                                source={resolveJournalPhotoUri(dream.photos![0])}
-                                style={styles.cardPhotoThumbnail}
-                                contentFit="cover"
-                                transition={150}
-                              />
-                            )}
-                          </View>
-                        </Pressable>
-                      );
-                    })}
+                          }
+                        });
+                      })}
+                    </View>
                   </View>
-                </View>
-              ))
-            )}
-          </View>
+                ))
+              )}
+            </View>
           </ScrollView>
         </View>
         <View key="notes" collapsable={false} style={styles.page}>
@@ -647,140 +710,92 @@ export default function JournalScreen() {
             contentContainerStyle={styles.contentContainer}
             showsVerticalScrollIndicator={false}
           >
-          <View>
-            <HeroImage hero={HERO.notes} />
+            <View>
+              <HeroImage hero={HERO.notes} />
 
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionHeadingSerif}>Folders</Text>
-              {folders.length > 3 && (
-                <Pressable
-                  onPress={() => router.push('/notes/folders')}
-                  accessibilityLabel="See all folders"
-                >
-                  <Text style={styles.seeAllText}>See all ({folders.length})</Text>
-                </Pressable>
-              )}
-            </View>
-
-            <View style={styles.folderGrid}>
-              {displayFolders.map((folder) => {
-                const isSel =
-                  selectedFolderFilter?.trim().toLowerCase() ===
-                  folder.name.trim().toLowerCase();
-                return (
-                  <FolderCard
-                    key={folder.id}
-                    folder={folder}
-                    isSelected={isSel}
-                    onPress={() => {
-                      const norm = folder.name.trim().toLowerCase();
-                      setSelectedFolderFilter((cur) =>
-                        cur?.trim().toLowerCase() === norm ? null : folder.name
-                      );
-                    }}
-                  />
-                );
-              })}
-              <NewFolderTile onPress={() => setNewFolderModalVisible(true)} />
-            </View>
-
-            <View style={styles.sectionHeaderRowSimple}>
-              <Text style={styles.sectionHeadingSerif}>
-                {selectedFolderFilter ? `${selectedFolderFilter} Notes` : 'Recent Notes'}
-              </Text>
-              {selectedFolderFilter && (
-                <Pressable
-                  onPress={() => setSelectedFolderFilter(null)}
-                  style={styles.clearFilterChip}
-                  accessibilityLabel="Clear folder filter"
-                >
-                  <X size={12} color="#A89E96" />
-                  <Text style={styles.clearFilterChipText}>Show all</Text>
-                </Pressable>
-              )}
-            </View>
-
-            <View style={styles.cardsStack}>
-              {displayedNotes.length === 0 ? (
-                <View style={styles.emptyContainer}>
-                  <Text style={styles.emptyTitle}>
-                    No notes in {selectedFolderFilter || 'this section'} yet
-                  </Text>
-                  <Text style={styles.emptySubtitle}>
-                    Tap the + icon to write down an idea.
-                  </Text>
-                </View>
-              ) : (
-                displayedNotes.map((note) => (
+              <View style={styles.sectionHeaderRow}>
+                <Text style={styles.sectionHeadingSerif}>Folders</Text>
+                {folders.length > 3 && (
                   <Pressable
-                    key={note.id}
-                    style={[
-                      styles.journalCardSurface,
-                      { borderLeftWidth: 3.5, borderLeftColor: note.categoryColor }
-                    ]}
-                    onPress={() => {
-                      setEditingItem(note);
-                      setEditorType('note');
-                      setEditorModalVisible(true);
-                    }}
+                    onPress={() => router.push('/notes/folders')}
+                    accessibilityLabel="See all folders"
                   >
-                    <View style={styles.cardContentRow}>
-                      <View style={styles.cardTextCol}>
-                        <View style={styles.noteCardTitleRow}>
-                          <Text style={[styles.cardTitleSerif, { flex: 1 }]} numberOfLines={1}>
-                            {note.title}
-                          </Text>
-                          {Boolean(note.folder) && (
-                            <View style={styles.noteFolderIconSlot}>
-                              {renderNoteFolderIcon(note.folder)}
-                            </View>
-                          )}
-                        </View>
-                        {(Boolean(note.preview) || Boolean(note.dumpSnippets && note.dumpSnippets.length > 0)) && (
-                          <View style={styles.cardPreviewRow}>
-                            {Boolean(note.preview) && (
-                              <Text
-                                style={note.isWritingType ? styles.cardBodyPreviewSerif : styles.cardBodyPreview}
-                                numberOfLines={1}
-                                ellipsizeMode="tail"
-                              >
-                                {note.preview}
-                              </Text>
-                            )}
-                            {Boolean(note.dumpSnippets && note.dumpSnippets.length > 0) && (
-                              <Pressable
-                                style={styles.cardDumpMarkerBadge}
-                                onPress={(e) => {
-                                  e.stopPropagation?.();
-                                  setDumpModalVisible(true);
-                                }}
-                                hitSlop={8}
-                                accessibilityLabel="View in Thought Dump"
-                              >
-                                <ThoughtDumpIcon size={13} color={Palette.warmApricot} />
-                              </Pressable>
-                            )}
-                          </View>
-                        )}
-                        <Text style={styles.cardTimestampMono}>
-                          {note.folder
-                            ? `${note.folder} · ${formatRelativeDayTag(note.createdAt, note.dateTag)}`
-                            : formatRelativeDayTag(note.createdAt, note.dateTag)}
-                        </Text>
-                      </View>
-                      {Boolean(note.photos?.length) && (
-                        <Image
-                          source={resolveJournalPhotoUri(note.photos![0])}
-                          style={styles.cardPhotoThumbnail}
-                          contentFit="cover"
-                          transition={150}
-                        />
-                      )}
-                    </View>
+                    <Text style={styles.seeAllText}>See all ({folders.length})</Text>
                   </Pressable>
-                ))
-              )}
-            </View>
+                )}
+              </View>
+
+              <View style={styles.folderGrid}>
+                {displayFolders.map((folder) => {
+                  const isSel =
+                    selectedFolderFilter?.trim().toLowerCase() ===
+                    folder.name.trim().toLowerCase();
+                  return (
+                    <FolderCard
+                      key={folder.id}
+                      folder={folder}
+                      isSelected={isSel}
+                      onPress={() => {
+                        const norm = folder.name.trim().toLowerCase();
+                        setSelectedFolderFilter((cur) =>
+                          cur?.trim().toLowerCase() === norm ? null : folder.name
+                        );
+                      }}
+                    />
+                  );
+                })}
+                <NewFolderTile onPress={() => setNewFolderModalVisible(true)} />
+              </View>
+
+              <View style={styles.sectionHeaderRowSimple}>
+                <Text style={styles.sectionHeadingSerif}>
+                  {selectedFolderFilter ? `${selectedFolderFilter} Notes` : 'Recent Notes'}
+                </Text>
+                {selectedFolderFilter && (
+                  <Pressable
+                    onPress={() => setSelectedFolderFilter(null)}
+                    style={styles.clearFilterChip}
+                    accessibilityLabel="Clear folder filter"
+                  >
+                    <X size={12} color="#A89E96" />
+                    <Text style={styles.clearFilterChipText}>Show all</Text>
+                  </Pressable>
+                )}
+              </View>
+
+              <View style={styles.cardsStack}>
+                {displayedNotes.length === 0 ? (
+                  <View style={styles.emptyContainer}>
+                    <Text style={styles.emptyTitle}>
+                      No notes in {selectedFolderFilter || 'this section'} yet
+                    </Text>
+                    <Text style={styles.emptySubtitle}>
+                      Tap the + icon to write down an idea.
+                    </Text>
+                  </View>
+                ) : (
+                  displayedNotes.map((note) =>
+                    renderEntryCard({
+                      keyId: note.id,
+                      borderColor: note.categoryColor,
+                      title: note.title,
+                      preview: note.preview,
+                      dumpSnippets: note.dumpSnippets,
+                      photos: note.photos,
+                      serifPreview: note.isWritingType,
+                      titleAccessory: note.folder ? renderNoteFolderIcon(note.folder) : undefined,
+                      footerLabel: note.folder
+                        ? `${note.folder} · ${formatRelativeDayTag(note.createdAt, note.dateTag)}`
+                        : formatRelativeDayTag(note.createdAt, note.dateTag),
+                      onPress: () => {
+                        setEditingItem(note);
+                        setEditorType('note');
+                        setEditorModalVisible(true);
+                      }
+                    })
+                  )
+                )}
+              </View>
           </View>
           </ScrollView>
         </View>
@@ -847,119 +862,171 @@ export default function JournalScreen() {
         visible={searchModalVisible}
         animationType="fade"
         transparent={true}
-        onRequestClose={() => setSearchModalVisible(false)}
+        onRequestClose={() => {
+          setSearchModalVisible(false);
+          setSearchQuery('');
+        }}
       >
         <View style={styles.fullModalOverlay}>
-          <View style={styles.searchModalSheet}>
+          <View
+            style={[
+              styles.searchModalSheet,
+              {
+                paddingTop: Platform.OS === 'ios' ? Math.max(insets.top + 8, 16) : 14,
+                paddingBottom: Math.max(insets.bottom + 12, 20)
+              }
+            ]}
+          >
             <View style={styles.searchHeaderBar}>
-              <Search size={18} color="#A89E96" />
+              <Search size={19} color="#B7A99B" />
               <TextInput
                 style={styles.searchModalInput}
-                placeholder="Search entries, dreams, notes, dumps..."
+                placeholder="Search your pages..."
                 placeholderTextColor={Palette.obsidianTextSubtle}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
+                onSubmitEditing={() => recordRecentSearch(searchQuery)}
+                returnKeyType="search"
                 autoFocus
               />
-              <Pressable onPress={() => setSearchModalVisible(false)}>
-                <X size={18} color="#FAF5EE" />
+              {searchQuery.length > 0 && (
+                <Pressable onPress={() => setSearchQuery('')} hitSlop={8} accessibilityLabel="Clear search">
+                  <X size={17} color="#A89E96" />
+                </Pressable>
+              )}
+              <Pressable
+                onPress={() => {
+                  setSearchModalVisible(false);
+                  setSearchQuery('');
+                }}
+                hitSlop={8}
+                accessibilityLabel="Close search"
+              >
+                <X size={19} color="#FAF5EE" />
               </Pressable>
             </View>
 
-            <ScrollView style={styles.searchResultsScroll} showsVerticalScrollIndicator={false}>
-              {searchQuery.trim().length > 0 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.searchFiltersScroll}
+              contentContainerStyle={styles.searchFilters}
+            >
+              {([
+                ['all', 'All'],
+                ['entries', 'Journal'],
+                ['dreams', 'Dreams'],
+                ['notes', 'Notes'],
+                ['dumps', 'Thought Dump']
+              ] as const).map(([key, label]) => (
+                <Pressable
+                  key={key}
+                  onPress={() => setSearchCategory(key)}
+                  style={[styles.searchFilterChip, searchCategory === key && styles.searchFilterChipActive]}
+                >
+                  <Text style={[styles.searchFilterText, searchCategory === key && styles.searchFilterTextActive]}>
+                    {label}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+
+            <ScrollView style={styles.searchResultsScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              {searchQuery.trim().length === 0 ? (
                 <View>
-                  {filteredEntries.length > 0 && (
-                    <Text style={styles.searchCategoryHeader}>Journal Entries ({filteredEntries.length})</Text>
-                  )}
-                  {filteredEntries.map((e) => (
-                    <Pressable
-                      key={e.id}
-                      style={styles.searchResultRow}
-                      onPress={() => {
-                        setSearchModalVisible(false);
-                        setActiveSegment('daily');
-                        pager.goTo(0);
-                        setEditorType('entry');
-                        setEditingItem(e);
-                        setEditorModalVisible(true);
-                      }}
-                    >
-                      <Text style={styles.searchResultTitle}>{e.title}</Text>
-                      {Boolean(e.preview) && (
-                        <Text style={styles.searchResultDesc} numberOfLines={1}>{e.preview}</Text>
-                      )}
-                    </Pressable>
-                  ))}
-
-                  {filteredDreams.length > 0 && (
-                    <Text style={styles.searchCategoryHeader}>Dreams ({filteredDreams.length})</Text>
-                  )}
-                  {filteredDreams.map((d) => (
-                    <Pressable
-                      key={d.id}
-                      style={styles.searchResultRow}
-                      onPress={() => {
-                        setSearchModalVisible(false);
-                        setActiveSegment('dream');
-                        pager.goTo(1);
-                        setEditorType('dream');
-                        setEditingItem(d);
-                        setEditorModalVisible(true);
-                      }}
-                    >
-                      <Text style={styles.searchResultTitle}>{d.title}</Text>
-                      {Boolean(d.preview) && (
-                        <Text style={styles.searchResultDesc} numberOfLines={1}>{d.preview}</Text>
-                      )}
-                    </Pressable>
-                  ))}
-
-                  {filteredNotes.length > 0 && (
-                    <Text style={styles.searchCategoryHeader}>Notes ({filteredNotes.length})</Text>
-                  )}
-                  {filteredNotes.map((n) => (
-                    <Pressable
-                      key={n.id}
-                      style={styles.searchResultRow}
-                      onPress={() => {
-                        setSearchModalVisible(false);
-                        setActiveSegment('notes');
-                        pager.goTo(2);
-                        setEditorType('note');
-                        setEditingItem(n);
-                        setEditorModalVisible(true);
-                      }}
-                    >
-                      <Text style={styles.searchResultTitle}>{n.title}</Text>
-                      {Boolean(n.preview) && (
-                        <Text style={styles.searchResultDesc} numberOfLines={1}>{n.preview}</Text>
-                      )}
-                    </Pressable>
-                  ))}
-
-                  {filteredDumps.length > 0 && (
-                    <Text style={styles.searchCategoryHeader}>Thought Dumps ({filteredDumps.length})</Text>
-                  )}
-                  {filteredDumps.map((dm) => (
-                    <Pressable
-                      key={dm.id}
-                      style={styles.searchResultRow}
-                      onPress={() => {
-                        setSearchModalVisible(false);
-                        setDumpModalVisible(true);
-                      }}
-                    >
-                      <Text style={styles.searchResultDesc} numberOfLines={2}>{dm.text}</Text>
-                    </Pressable>
-                  ))}
-                  {filteredEntries.length + filteredDreams.length + filteredNotes.length + filteredDumps.length === 0 && (
-                    <Text style={styles.searchEmptyText}>No matches for "{searchQuery.trim()}"</Text>
+                  {recentSearches.length > 0 ? (
+                    <>
+                      <Text style={styles.searchCategoryHeader}>Recent searches</Text>
+                      {recentSearches.map((recentTerm) => (
+                        <Pressable
+                          key={recentTerm}
+                          style={styles.recentSearchRow}
+                          onPress={() => setSearchQuery(recentTerm)}
+                        >
+                          <Text style={styles.recentSearchText}>{recentTerm}</Text>
+                          <ArrowUpRight size={15} color="#968C83" />
+                        </Pressable>
+                      ))}
+                    </>
+                  ) : (
+                    <View style={styles.searchEmptyState}>
+                      <Text style={styles.searchEmptyTitle}>Find a moment</Text>
+                      <Text style={styles.searchEmptyText}>
+                        Search across journal entries, dreams, notes and thoughts.
+                      </Text>
+                    </View>
                   )}
                 </View>
-              )}
-              {searchQuery.trim().length === 0 && (
-                <Text style={styles.searchEmptyText}>Search across entries, dreams, notes and thought dumps.</Text>
+              ) : (
+                <View>
+                  {[
+                    { key: 'entries', label: 'Journal Entries', items: filteredEntries, seg: 'daily' as const, page: 0, type: 'entry' as const },
+                    { key: 'dreams', label: 'Dreams', items: filteredDreams, seg: 'dream' as const, page: 1, type: 'dream' as const },
+                    { key: 'notes', label: 'Notes', items: filteredNotes, seg: 'notes' as const, page: 2, type: 'note' as const },
+                  ].map(({ key, label, items, seg, page, type }) =>
+                    (searchCategory === 'all' || searchCategory === key) && items.length > 0 ? (
+                      <View key={key}>
+                        <Text style={styles.searchCategoryHeader}>{label} ({items.length})</Text>
+                        {items.map((item) => (
+                          <Pressable
+                            key={item.id}
+                            style={styles.searchResultRow}
+                            onPress={() => {
+                              recordRecentSearch(searchQuery);
+                              setSearchModalVisible(false);
+                              setActiveSegment(seg);
+                              pager.goTo(page);
+                              setEditorType(type);
+                              setEditingItem(item);
+                              setEditorModalVisible(true);
+                            }}
+                          >
+                            <SearchMatch value={item.title} query={searchQuery} style={styles.searchResultTitle} numberOfLines={1} />
+                            {Boolean(item.preview) && (
+                              <SearchMatch
+                                value={stripBlockPrefixes(item.preview)}
+                                query={searchQuery}
+                                style={styles.searchResultDesc}
+                                numberOfLines={1}
+                              />
+                            )}
+                          </Pressable>
+                        ))}
+                      </View>
+                    ) : null
+                  )}
+
+                  {(searchCategory === 'all' || searchCategory === 'dumps') && filteredDumps.length > 0 && (
+                    <>
+                      <Text style={styles.searchCategoryHeader}>Thought Dump ({filteredDumps.length})</Text>
+                      {filteredDumps.map((dm) => (
+                        <Pressable
+                          key={dm.id}
+                          style={styles.searchResultRow}
+                          onPress={() => {
+                            recordRecentSearch(searchQuery);
+                            setSearchModalVisible(false);
+                            setDumpModalVisible(true);
+                          }}
+                        >
+                          <SearchMatch value={dm.text} query={searchQuery} style={styles.searchResultDesc} numberOfLines={2} />
+                        </Pressable>
+                      ))}
+                    </>
+                  )}
+
+                  {((searchCategory === 'all' &&
+                    filteredEntries.length + filteredDreams.length + filteredNotes.length + filteredDumps.length === 0) ||
+                    (searchCategory === 'entries' && filteredEntries.length === 0) ||
+                    (searchCategory === 'dreams' && filteredDreams.length === 0) ||
+                    (searchCategory === 'notes' && filteredNotes.length === 0) ||
+                    (searchCategory === 'dumps' && filteredDumps.length === 0)) && (
+                      <View style={styles.searchEmptyState}>
+                        <Text style={styles.searchEmptyTitle}>No matches found</Text>
+                        <Text style={styles.searchEmptyText}>Try another word or choose a different category.</Text>
+                      </View>
+                    )}
+                </View>
               )}
             </ScrollView>
           </View>
@@ -970,39 +1037,14 @@ export default function JournalScreen() {
 }
 
 const styles = StyleSheet.create({
-  mainScreenWrapper: {
-    flex: 1,
-  },
-  container: {
-    flex: 1,
-  },
-  headerWrap: {
-    paddingHorizontal: Spacing.base,
-  },
-  page: {
-    flex: 1,
-  },
-  contentContainer: {
-    paddingHorizontal: Spacing.base,
-    paddingTop: 18,
-    paddingBottom: Spacing.huge + 40,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  headerTitle: {
-    ...font('serif', '600'),
-    fontSize: 28,
-    color: '#FAF5EE',
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
+  mainScreenWrapper: { flex: 1 },
+  container: { flex: 1 },
+  headerWrap: { paddingHorizontal: Spacing.base },
+  page: { flex: 1 },
+  contentContainer: { paddingHorizontal: Spacing.base, paddingTop: 14, paddingBottom: Spacing.huge + 40 },
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 38, marginBottom: 14 },
+  headerTitle: { ...font('serif', '600'), fontSize: 26, lineHeight: 32, letterSpacing: -0.3, color: '#FAF5EE' },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerActionButton: {
     width: 38,
     height: 38,
@@ -1013,62 +1055,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segmentTabBar: {
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.06)',
-  },
-  segmentTabItem: {
-    paddingVertical: 10,
-    alignItems: 'center',
-    position: 'relative',
-  },
-  segmentTabText: {
-    ...font('sans', '500'),
-    fontSize: 14.5,
-  },
-  segmentTabTextActive: {
-    color: '#FAF5EE',
-  },
-  segmentTabTextInactive: {
-    color: Palette.obsidianTextSubtle,
-  },
-  activeUnderline: {
-    position: 'absolute',
-    bottom: -1,
-    left: 0,
-    right: 0,
-    height: 2,
-    backgroundColor: Palette.warmApricot,
-  },
-  heroFrame: {
-    alignSelf: 'center',
-    aspectRatio: 1536 / 600,
-    overflow: 'hidden',
-    marginBottom: 18,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  sectionHeaderRowSimple: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 18,
-    marginBottom: 12,
-  },
-  sectionHeadingSerif: {
-    ...font('serif', '600'),
-    fontSize: 18,
-    color: '#FAF5EE',
-  },
-  seeAllText: {
-    ...font('sans', '400'),
-    fontSize: 13,
-    color: Palette.warmApricot,
-  },
+  segmentTabBar: { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' },
+  segmentTabText: { ...font('sans', '500'), fontSize: 14.5 },
+  heroFrame: { alignSelf: 'center', aspectRatio: 1536 / 600, overflow: 'hidden', marginBottom: 14 },
+  sectionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  sectionHeaderRowSimple: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 18, marginBottom: 12 },
+  sectionHeadingSerif: { ...font('serif', '600'), fontSize: 18, color: '#FAF5EE' },
+  seeAllText: { ...font('sans', '400'), fontSize: 13, color: Palette.warmApricot },
   clearFilterChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1078,99 +1071,30 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
     backgroundColor: 'rgba(255,255,255,0.05)',
   },
-  clearFilterChipText: {
-    ...font('sans', '400'),
-    fontSize: 12,
-    color: '#A89E96',
-  },
-  dateGroupBlock: {
-    marginBottom: 16,
-  },
-  dayLabelMono: {
-    ...font('mono', '400'),
-    fontSize: 11,
-    letterSpacing: 1.2,
-    color: '#A89E96',
-    marginBottom: 10,
-    textTransform: 'uppercase',
-  },
-  cardsStack: {
-    gap: 10,
-  },
+  clearFilterChipText: { ...font('sans', '400'), fontSize: 12, color: '#A89E96' },
+  dateGroupBlock: { marginBottom: 14 },
+  dayLabelMono: { ...font('mono', '400'), fontSize: 11, letterSpacing: 1.2, color: '#A89E96', marginBottom: 9, textTransform: 'uppercase' },
+  cardsStack: { gap: 7 },
   journalCardSurface: {
     backgroundColor: Palette.obsidianSurface,
-    borderRadius: Radius.md,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
-    padding: 14,
+    borderColor: 'rgba(255,255,255,0.07)',
+    paddingVertical: 9,
+    paddingHorizontal: 13,
   },
-  cardContentRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  cardTextCol: {
-    flex: 1,
-    marginRight: 10,
-  },
-  cardTitleSerif: {
-    ...font('serif', '600'),
-    fontSize: 16,
-    color: '#FAF5EE',
-    marginBottom: 4,
-  },
-  cardPreviewRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  cardBodyPreview: {
-    ...font('sans', '400'),
-    fontSize: 13.5,
-    color: '#A89E96',
-    flex: 1,
-  },
-  cardBodyPreviewSerif: {
-    ...font('serif', '400'),
-    fontSize: 13.5,
-    color: '#A89E96',
-    flex: 1,
-  },
-  cardDumpMarkerBadge: {
-    marginLeft: 6,
-    padding: 2,
-  },
-  cardTimestampMono: {
-    ...font('mono', '400'),
-    fontSize: 11,
-    color: Palette.obsidianTextSubtle,
-  },
-  cardPhotoThumbnail: {
-    width: 54,
-    height: 54,
-    borderRadius: 8,
-  },
-  dreamCardTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  dreamThemeIconSlot: {
-    marginLeft: 6,
-  },
-  folderGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    marginBottom: 10,
-  },
-  noteCardTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  noteFolderIconSlot: {
-    marginLeft: 6,
-  },
+  cardContentRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  cardTextCol: { flex: 1, marginRight: 0, gap: 2.5 },
+  cardTitleSerif: { ...font('serif', '600'), fontSize: 14.5, lineHeight: 19, color: '#FAF5EE', flex: 1 },
+  cardPreviewRow: { flexDirection: 'row', alignItems: 'center' },
+  cardBodyPreview: { ...font('sans', '400'), fontSize: 12.5, lineHeight: 17, color: '#A89E96', flex: 1 },
+  cardBodyPreviewSerif: { ...font('serif', '400'), fontSize: 12.5, lineHeight: 17, color: '#A89E96', flex: 1 },
+  cardDumpMarkerBadge: { marginLeft: 6, padding: 2 },
+  cardTimestampMono: { ...font('mono', '400'), fontSize: 10.5, lineHeight: 14, letterSpacing: 0.3, color: '#8A7F75' },
+  cardPhotoThumbnail: { width: 38, height: 38, borderRadius: 7, marginLeft: 10 },
+  cardTitleRow: { flexDirection: 'row', alignItems: 'center' },
+  cardTitleIconSlot: { marginLeft: 6 },
+  folderGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 10 },
   emptyContainer: {
     alignItems: 'center',
     paddingVertical: 28,
@@ -1181,20 +1105,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.05)',
     marginBottom: 20,
   },
-  emptyTitle: {
-    ...font('serif', '500'),
-    fontSize: 16,
-    color: '#FAF5EE',
-    marginBottom: 6,
-    textAlign: 'center',
-  },
-  emptySubtitle: {
-    ...font('sans', '400'),
-    fontSize: 13,
-    color: '#A89E96',
-    textAlign: 'center',
-    lineHeight: 19,
-  },
+  emptyTitle: { ...font('serif', '500'), fontSize: 16, color: '#FAF5EE', marginBottom: 6, textAlign: 'center' },
+  emptySubtitle: { ...font('sans', '400'), fontSize: 13, color: '#A89E96', textAlign: 'center', lineHeight: 19 },
   floatingAddButton: {
     position: 'absolute',
     bottom: 30,
@@ -1227,11 +1139,7 @@ const styles = StyleSheet.create({
     gap: 8,
     zIndex: 99,
   },
-  toastText: {
-    ...font('sans', '400'),
-    fontSize: 13,
-    color: '#FAF5EE',
-  },
+  toastText: { ...font('sans', '400'), fontSize: 13, color: '#FAF5EE' },
   undoToastContainer: {
     position: 'absolute',
     bottom: 96,
@@ -1247,36 +1155,11 @@ const styles = StyleSheet.create({
     gap: 12,
     zIndex: 99,
   },
-  undoToastText: {
-    ...font('sans', '400'),
-    fontSize: 13,
-    color: '#FAF5EE',
-  },
-  undoButton: {
-    backgroundColor: Palette.warmApricot,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radius.full,
-  },
-  undoButtonText: {
-    ...font('sans', '600'),
-    fontSize: 12,
-    color: '#0C0A09',
-  },
-  fullModalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    justifyContent: 'center',
-    padding: 16,
-  },
-  searchModalSheet: {
-    backgroundColor: '#120F16',
-    borderRadius: Radius.lg,
-    padding: 16,
-    maxHeight: '80%',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-  },
+  undoToastText: { ...font('sans', '400'), fontSize: 13, color: '#FAF5EE' },
+  undoButton: { backgroundColor: Palette.warmApricot, paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.full },
+  undoButtonText: { ...font('sans', '600'), fontSize: 12, color: '#0C0A09' },
+  fullModalOverlay: { flex: 1, backgroundColor: '#0C0A09', justifyContent: 'flex-start' },
+  searchModalSheet: { flex: 1, backgroundColor: '#0C0A09', paddingHorizontal: 22 },
   searchHeaderBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1285,24 +1168,26 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255,255,255,0.06)',
   },
-  searchModalInput: {
-    flex: 1,
-    ...font('sans', '400'),
-    fontSize: 14.5,
-    color: '#FAF5EE',
+  searchModalInput: { flex: 1, ...font('sans', '400'), fontSize: 14.5, color: '#FAF5EE' },
+  searchFiltersScroll: { flexGrow: 0 },
+  searchFilters: { gap: 8, paddingTop: 14, paddingBottom: 6 },
+  searchFilterChip: { paddingHorizontal: 13, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: '#302720', backgroundColor: '#171310' },
+  searchFilterChipActive: { borderColor: '#D4A373', backgroundColor: 'rgba(212,163,115,0.13)' },
+  searchFilterText: { ...font('sans', '500'), fontSize: 12, color: '#A89E96' },
+  searchFilterTextActive: { color: '#E1B486' },
+  searchResultsScroll: { flex: 1, marginTop: 12 },
+  recentSearchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.05)',
   },
-  searchResultsScroll: {
-    marginTop: 12,
-  },
-  searchEmptyText: {
-    ...font('sans', '400'),
-    fontSize: 13.5,
-    lineHeight: 20,
-    color: '#A89E96',
-    textAlign: 'center',
-    marginTop: 28,
-    paddingHorizontal: 24,
-  },
+  recentSearchText: { ...font('sans', '400'), fontSize: 14, color: '#D6CBC0' },
+  searchEmptyState: { alignItems: 'center', paddingHorizontal: 26, paddingVertical: 58 },
+  searchEmptyTitle: { ...font('serif', '600'), fontSize: 21, color: '#F5EEE5', marginBottom: 8 },
+  searchEmptyText: { ...font('sans', '400'), fontSize: 13, lineHeight: 20, color: '#A89E96', textAlign: 'center' },
   searchCategoryHeader: {
     ...font('mono', '400'),
     fontSize: 11,
@@ -1312,20 +1197,8 @@ const styles = StyleSheet.create({
     marginTop: 12,
     marginBottom: 6,
   },
-  searchResultRow: {
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.04)',
-  },
-  searchResultTitle: {
-    ...font('serif', '500'),
-    fontSize: 14,
-    color: '#FAF5EE',
-    marginBottom: 2,
-  },
-  searchResultDesc: {
-    ...font('sans', '400'),
-    fontSize: 12.5,
-    color: Palette.obsidianTextSubtle,
-  },
+  searchResultRow: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.04)' },
+  searchResultTitle: { ...font('serif', '500'), fontSize: 14, color: '#FAF5EE', marginBottom: 2 },
+  searchResultDesc: { ...font('sans', '400'), fontSize: 12.5, color: Palette.obsidianTextSubtle },
+  searchMatch: { color: '#F1C18F', backgroundColor: 'rgba(212,163,115,0.16)' },
 });

@@ -80,7 +80,7 @@ export default function ThoughtDumpScreen() {
         <View style={styles.editorCard}>
           <TextInput
             style={styles.editor}
-            placeholder="Type whatever comes to mind... let it all out here."
+            placeholder="Spill whatever is weighing on you..."
             placeholderTextColor={Palette.obsidianTextSubtle}
             multiline
             autoFocus

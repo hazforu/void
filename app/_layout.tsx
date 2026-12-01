@@ -15,6 +15,30 @@ import {
   PlusJakartaSans_400Regular_Italic,
   PlusJakartaSans_700Bold_Italic,
 } from '@expo-google-fonts/plus-jakarta-sans';
+import {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+  Inter_400Regular_Italic,
+  Inter_700Bold_Italic,
+} from '@expo-google-fonts/inter';
+import {
+  Lora_400Regular,
+  Lora_500Medium,
+  Lora_600SemiBold,
+  Lora_700Bold,
+  Lora_400Regular_Italic,
+  Lora_500Medium_Italic,
+  Lora_600SemiBold_Italic,
+  Lora_700Bold_Italic,
+} from '@expo-google-fonts/lora';
+import {
+  Caveat_400Regular,
+  Caveat_500Medium,
+  Caveat_600SemiBold,
+  Caveat_700Bold,
+} from '@expo-google-fonts/caveat';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
@@ -51,6 +75,24 @@ export default function RootLayout() {
     PlusJakartaSans_700Bold,
     PlusJakartaSans_400Regular_Italic,
     PlusJakartaSans_700Bold_Italic,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    Inter_400Regular_Italic,
+    Inter_700Bold_Italic,
+    Lora_400Regular,
+    Lora_500Medium,
+    Lora_600SemiBold,
+    Lora_700Bold,
+    Lora_400Regular_Italic,
+    Lora_500Medium_Italic,
+    Lora_600SemiBold_Italic,
+    Lora_700Bold_Italic,
+    Caveat_400Regular,
+    Caveat_500Medium,
+    Caveat_600SemiBold,
+    Caveat_700Bold,
   });
 
   useEffect(() => {

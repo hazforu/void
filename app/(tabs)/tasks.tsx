@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Search, Plus } from 'lucide-react-native';
 
 import { Palette } from '@/constants/Colors';
-import { font } from '@/constants/Theme';
+import { Spacing, font } from '@/constants/Theme';
 import { useScale } from '@/constants/Responsive';
 import { useTasksStore } from '@/constants/TasksStore';
 import { TodosTab } from '@/components/tasks/TodosTab';
@@ -23,7 +23,7 @@ const PRIMARY_TABS: PrimaryTab[] = ['todos', 'habits', 'letgo'];
 
 export default function TasksScreen() {
   const insets = useSafeAreaInsets();
-  const { sc, fs } = useScale();
+  const { sc } = useScale();
 
   const {
     tasks,
@@ -60,30 +60,32 @@ export default function TasksScreen() {
   });
 
   return (
-    <View style={[styles.rootContainer, { paddingTop: insets.top }]}>
-      <View style={styles.headerRow}>
-        <Text style={[styles.headerTitle, { fontSize: fs(24) }]}>Everyday Tasks</Text>
-        <View style={styles.headerRightActions}>
-          <Pressable
-            style={styles.headerSearchBtn}
-            onPress={() => setShowSearchModal(true)}
-            accessibilityLabel="Search tasks"
-          >
-            <Search size={sc(20)} color={Palette.obsidianTextMuted} strokeWidth={1.8} />
-          </Pressable>
+    <View style={styles.rootContainer}>
+      <View style={[styles.headerWrap, { paddingTop: insets.top + 16 }]}>
+        <View style={styles.headerRow}>
+          <Text style={styles.headerTitle}>Everyday Tasks</Text>
+          <View style={styles.headerRightActions}>
+            <Pressable
+              style={styles.headerActionButton}
+              onPress={() => setShowSearchModal(true)}
+              accessibilityLabel="Search tasks"
+            >
+              <Search size={19} color="#A89E96" strokeWidth={1.6} />
+            </Pressable>
+          </View>
         </View>
-      </View>
 
-      <PagerTabBar
-        labels={['To-dos', 'Habits', 'Let Go']}
-        position={pager.position}
-        onPress={pager.goTo}
-        style={[styles.primaryTabsBar, activeTab === 'letgo' && styles.primaryTabsBarLetGo]}
-        textStyle={[styles.primaryTabText, { fontSize: fs(15) }]}
-        activeColor={Palette.obsidianText}
-        inactiveColor={Palette.obsidianTextMuted}
-        underlineColor={Palette.warmApricot}
-      />
+        <PagerTabBar
+          labels={['To-dos', 'Habits', 'Let Go']}
+          position={pager.position}
+          onPress={pager.goTo}
+          style={styles.segmentTabBar}
+          textStyle={styles.segmentTabText}
+          activeColor="#FAF5EE"
+          inactiveColor={Palette.obsidianTextSubtle}
+          underlineColor={Palette.warmApricot}
+        />
+      </View>
 
       <AnimatedPagerView
         ref={pager.pagerRef}
@@ -179,42 +181,45 @@ const styles = StyleSheet.create({
   page: {
     flex: 1
   },
+  headerWrap: {
+    paddingHorizontal: Spacing.base
+  },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 14
+    minHeight: 38,
+    marginBottom: 14
   },
   headerTitle: {
     ...font('serif', '600'),
-    color: Palette.obsidianText,
-    letterSpacing: -0.3
+    fontSize: 26,
+    lineHeight: 32,
+    letterSpacing: -0.3,
+    color: '#FAF5EE'
   },
   headerRightActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8
   },
-  headerSearchBtn: {
-    width: 36,
-    height: 36,
+  headerActionButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
     alignItems: 'center',
     justifyContent: 'center'
   },
-  primaryTabsBar: {
+  segmentTabBar: {
     borderBottomWidth: 1,
-    borderBottomColor: Palette.obsidianBorderSubtle,
-    paddingHorizontal: 12,
-    marginTop: 8,
-    marginBottom: 16
+    borderBottomColor: 'rgba(255,255,255,0.06)'
   },
-  primaryTabsBarLetGo: {
-    marginBottom: 0
-  },
-  primaryTabText: {
-    ...font('sans', '500')
+  segmentTabText: {
+    ...font('sans', '500'),
+    fontSize: 14.5
   },
   floatingQuickAddButton: {
     position: 'absolute',

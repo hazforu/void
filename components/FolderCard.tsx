@@ -10,7 +10,7 @@ import {
 } from 'lucide-react-native';
 
 import { Palette } from '@/constants/Colors';
-import { Typography } from '@/constants/Theme';
+import { font, Typography } from '@/constants/Theme';
 import { FolderItem } from '@/constants/FoldersStore';
 
 export function FolderIconBadge({
@@ -98,8 +98,13 @@ export function NewFolderTile({ onPress }: { onPress: () => void }) {
       onPress={onPress}
       accessibilityLabel="Create new folder"
     >
-      <FolderPlus size={18} color="#A89E96" strokeWidth={1.6} />
-      <Text style={styles.newFolderTileText}>New folder</Text>
+      <View style={styles.newFolderIconWrapper}>
+        <FolderPlus size={16} color={Palette.warmApricot} strokeWidth={1.8} />
+      </View>
+      <View style={styles.folderTileTextColumn}>
+        <Text style={styles.newFolderTileText} numberOfLines={1}>New folder</Text>
+        <Text style={styles.newFolderTileSub} numberOfLines={1}>Create</Text>
+      </View>
     </Pressable>
   );
 }
@@ -114,9 +119,10 @@ export function CreateFolderModal({
   onCreate: (name: string) => void;
 }) {
   const [folderName, setFolderName] = useState('');
+  const canCreate = folderName.trim().length > 0;
 
   const handleConfirm = () => {
-    if (folderName.trim()) {
+    if (canCreate) {
       onCreate(folderName.trim());
       setFolderName('');
       onClose();
@@ -131,7 +137,7 @@ export function CreateFolderModal({
       onRequestClose={onClose}
     >
       <Pressable style={styles.modalBackdropOverlay} onPress={onClose}>
-        <View style={styles.newFolderDialog}>
+        <Pressable style={styles.newFolderDialog} onPress={() => {}}>
           <Text style={styles.newFolderDialogTitle}>Create New Folder</Text>
           <TextInput
             style={styles.newFolderInput}
@@ -139,17 +145,25 @@ export function CreateFolderModal({
             placeholderTextColor={Palette.obsidianTextSubtle}
             value={folderName}
             onChangeText={setFolderName}
+            onSubmitEditing={handleConfirm}
+            returnKeyType="done"
             autoFocus
           />
           <View style={styles.newFolderButtonsRow}>
             <Pressable style={styles.newFolderCancelBtn} onPress={onClose}>
               <Text style={styles.newFolderCancelText}>Cancel</Text>
             </Pressable>
-            <Pressable style={styles.newFolderConfirmBtn} onPress={handleConfirm}>
-              <Text style={styles.newFolderConfirmText}>Create</Text>
+            <Pressable
+              style={[styles.newFolderConfirmBtn, !canCreate && styles.newFolderConfirmBtnDisabled]}
+              onPress={handleConfirm}
+              disabled={!canCreate}
+            >
+              <Text style={[styles.newFolderConfirmText, !canCreate && styles.newFolderConfirmTextDisabled]}>
+                Create
+              </Text>
             </Pressable>
           </View>
-        </View>
+        </Pressable>
       </Pressable>
     </Modal>
   );
@@ -170,8 +184,8 @@ const styles = StyleSheet.create({
     minHeight: 50,
   },
   folderTileSelected: {
-    borderColor: '#FAF5EE',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: Palette.warmApricot,
+    backgroundColor: Palette.pillActiveBg,
   },
   folderTileIconWrapper: {
     width: 30,
@@ -182,7 +196,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   folderTileIconWrapperSelected: {
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    backgroundColor: 'rgba(212, 163, 115, 0.22)',
   },
   folderTileTextColumn: {
     flex: 1,
@@ -203,25 +217,37 @@ const styles = StyleSheet.create({
     width: '48.5%',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
-    borderStyle: 'dashed',
-    backgroundColor: 'transparent',
+    borderColor: 'rgba(212, 163, 115, 0.24)',
+    backgroundColor: 'rgba(212, 163, 115, 0.05)',
     paddingVertical: 9.5,
     paddingHorizontal: 11,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+    gap: 10,
     minHeight: 50,
   },
+  newFolderIconWrapper: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    backgroundColor: 'rgba(212, 163, 115, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   newFolderTileText: {
-    fontFamily: Typography.sans,
-    fontSize: 13,
-    color: '#A89E96',
+    ...font('sans', '500'),
+    fontSize: 13.5,
+    color: Palette.pillActiveText,
+  },
+  newFolderTileSub: {
+    fontFamily: Typography.mono,
+    fontSize: 11,
+    color: '#968C83',
+    marginTop: 1.5,
   },
   modalBackdropOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    backgroundColor: 'rgba(6, 5, 4, 0.78)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
@@ -229,56 +255,63 @@ const styles = StyleSheet.create({
   newFolderDialog: {
     width: '100%',
     maxWidth: 340,
-    backgroundColor: '#161310',
-    borderRadius: 18,
+    backgroundColor: '#16120F',
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: Palette.obsidianBorder,
+    borderColor: 'rgba(255, 255, 255, 0.10)',
     padding: 20,
   },
   newFolderDialogTitle: {
-    fontFamily: Typography.serif,
+    ...font('serif', '600'),
     fontSize: 17,
-    fontWeight: '600',
     color: '#FAF5EE',
-    marginBottom: 16,
+    marginBottom: 14,
   },
   newFolderInput: {
     backgroundColor: Palette.obsidianSurface,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: Palette.obsidianBorder,
+    borderColor: 'rgba(255, 255, 255, 0.09)',
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 11,
     color: '#FAF5EE',
-    fontFamily: Typography.sans,
+    ...font('sans', '400'),
     fontSize: 14,
-    marginBottom: 18,
+    marginBottom: 16,
   },
   newFolderButtonsRow: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
-    gap: 12,
+    alignItems: 'center',
+    gap: 10,
   },
   newFolderCancelBtn: {
-    paddingVertical: 8,
+    paddingVertical: 9,
     paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
   },
   newFolderCancelText: {
-    fontFamily: Typography.sans,
-    fontSize: 14,
-    color: '#A89E96',
+    ...font('sans', '500'),
+    fontSize: 13.5,
+    color: '#C7B9AB',
   },
   newFolderConfirmBtn: {
-    backgroundColor: '#FAF5EE',
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 8,
+    backgroundColor: Palette.ctaBg,
+    paddingVertical: 9,
+    paddingHorizontal: 18,
+    borderRadius: 10,
+  },
+  newFolderConfirmBtnDisabled: {
+    backgroundColor: 'rgba(212, 163, 115, 0.22)',
   },
   newFolderConfirmText: {
-    fontFamily: Typography.sans,
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#0C0A09',
+    ...font('sans', '600'),
+    fontSize: 13.5,
+    color: Palette.ctaText,
+  },
+  newFolderConfirmTextDisabled: {
+    color: '#9A826B',
   },
 });
 

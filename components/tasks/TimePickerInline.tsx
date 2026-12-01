@@ -5,10 +5,10 @@ import {
   Text,
   TextInput,
   Pressable,
-  Platform
+  Modal
 } from 'react-native';
-import DateTimePicker from '@react-native-community/datetimepicker';
-import { Clock } from 'lucide-react-native';
+import Svg, { Circle, Line } from 'react-native-svg';
+import { Clock, Minus, Plus } from 'lucide-react-native';
 
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
@@ -33,19 +33,11 @@ function parseInitialTime(timeStr?: string): { h: number; m: number; p: 'AM' | '
   return { h, m, p: period };
 }
 
-function clockToDate(h: number, m: number, p: 'AM' | 'PM'): Date {
-  const d = new Date();
-  let hh = h % 12;
-  if (p === 'PM') hh += 12;
-  d.setHours(hh, m, 0, 0);
-  return d;
-}
-
-function dateToClock(d: Date): { h: number; m: number; p: 'AM' | 'PM' } {
-  const h24 = d.getHours();
-  const h = h24 % 12 === 0 ? 12 : h24 % 12;
-  return { h, m: d.getMinutes(), p: h24 >= 12 ? 'PM' : 'AM' };
-}
+const DIAL_SIZE = 224;
+const DIAL_CENTER = DIAL_SIZE / 2;
+const DIAL_RADIUS = 84;
+const DIAL_HOURS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+const DIAL_MINUTES = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
 
 export function TimePickerInline({
   initialTime,
@@ -59,199 +51,246 @@ export function TimePickerInline({
   const [hourStr, setHourStr] = useState(parsed.h.toString().padStart(2, '0'));
   const [minuteStr, setMinuteStr] = useState(parsed.m.toString().padStart(2, '0'));
   const [period, setPeriod] = useState<'AM' | 'PM'>(parsed.p);
-  const [showNativeDial, setShowNativeDial] = useState(false);
+  const [showDialModal, setShowDialModal] = useState(false);
+  const [dialUnit, setDialUnit] = useState<'hour' | 'minute'>('hour');
+  const [dialHour, setDialHour] = useState(parsed.h);
+  const [dialMinute, setDialMinute] = useState(parsed.m);
+  const [dialPeriod, setDialPeriod] = useState<'AM' | 'PM'>(parsed.p);
   const [focusedField, setFocusedField] = useState<'hour' | 'minute' | null>(null);
 
   const hourInputRef = useRef<React.ElementRef<typeof TextInput>>(null);
   const minuteInputRef = useRef<React.ElementRef<typeof TextInput>>(null);
 
+  const pad2 = (n: number) => n.toString().padStart(2, '0');
+  const clampHour = (s: string) => {
+    const n = parseInt(s, 10);
+    return !n || n <= 0 ? 12 : Math.min(12, n);
+  };
+  const clampMinute = (s: string) => {
+    const n = parseInt(s, 10);
+    return isNaN(n) || n < 0 ? 0 : Math.min(59, n);
+  };
+
+  const openObsidianDial = () => {
+    setDialHour(clampHour(hourStr));
+    setDialMinute(clampMinute(minuteStr));
+    setDialPeriod(period);
+    setDialUnit('hour');
+    setShowDialModal(true);
+  };
+
   const handleHourChange = (val: string) => {
     const digits = val.replace(/[^0-9]/g, '');
-    if (digits === '') {
-      setHourStr('');
-      return;
-    }
+    if (digits === '') return setHourStr('');
     if (digits.length === 1) {
       const digitNum = parseInt(digits, 10);
       if (digitNum >= 2 && digitNum <= 9) {
-        setHourStr(digits.padStart(2, '0'));
+        setHourStr(pad2(digitNum));
         minuteInputRef.current?.focus();
       } else {
         setHourStr(digits);
       }
-    } else {
-      let num = parseInt(digits.slice(0, 2), 10);
-      if (num > 12) num = 12;
-      if (num === 0) num = 12;
-      setHourStr(num.toString().padStart(2, '0'));
-      minuteInputRef.current?.focus();
+      return;
     }
+    let num = parseInt(digits.slice(0, 2), 10);
+    if (num > 12) num = 12;
+    if (num === 0) num = 12;
+    setHourStr(pad2(num));
+    minuteInputRef.current?.focus();
   };
 
   const handleHourBlur = () => {
     setFocusedField(null);
-    let num = parseInt(hourStr, 10);
-    if (isNaN(num) || num <= 0) num = 12;
-    if (num > 12) num = 12;
-    setHourStr(num.toString().padStart(2, '0'));
+    setHourStr(pad2(clampHour(hourStr)));
   };
 
   const handleMinuteChange = (val: string) => {
     const digits = val.replace(/[^0-9]/g, '');
-    if (digits === '') {
-      setMinuteStr('');
-      return;
-    }
-    let num = parseInt(digits.slice(0, 2), 10);
-    if (num > 59) num = 59;
-    if (digits.length >= 2) {
-      setMinuteStr(num.toString().padStart(2, '0'));
-    } else {
-      setMinuteStr(digits);
-    }
+    if (digits === '') return setMinuteStr('');
+    const num = Math.min(59, parseInt(digits.slice(0, 2), 10));
+    setMinuteStr(digits.length >= 2 ? pad2(num) : digits);
   };
 
   const handleMinuteBlur = () => {
     setFocusedField(null);
-    let num = parseInt(minuteStr, 10);
-    if (isNaN(num) || num < 0) num = 0;
-    if (num > 59) num = 59;
-    setMinuteStr(num.toString().padStart(2, '0'));
+    setMinuteStr(pad2(clampMinute(minuteStr)));
   };
 
-  const handleDone = () => {
-    let h = parseInt(hourStr, 10);
-    if (isNaN(h) || h <= 0) h = 12;
-    if (h > 12) h = 12;
+  const handleDone = () => onApply(`${clampHour(hourStr)}:${pad2(clampMinute(minuteStr))} ${period}`);
 
-    let m = parseInt(minuteStr, 10);
-    if (isNaN(m) || m < 0) m = 0;
-    if (m > 59) m = 59;
-
-    const formatted = `${h}:${m.toString().padStart(2, '0')} ${period}`;
-    onApply(formatted);
-  };
+  const handAngle =
+    dialUnit === 'hour'
+      ? ((dialHour % 12) * 30 - 90) * (Math.PI / 180)
+      : (dialMinute * 6 - 90) * (Math.PI / 180);
+  const hx = DIAL_CENTER + Math.cos(handAngle) * (DIAL_RADIUS - 2);
+  const hy = DIAL_CENTER + Math.sin(handAngle) * (DIAL_RADIUS - 2);
 
   return (
     <View style={styles.cardContainer}>
       <View style={styles.headerRow}>
         <Text style={[styles.headerLabel, { fontSize: fs(11) }]}>SET TIME</Text>
-        {Platform.OS === 'android' && (
-          <Pressable
-            style={styles.dialToggleBtn}
-            onPress={() => setShowNativeDial(true)}
-            accessibilityLabel="Open clock dial"
-          >
-            <Clock size={sc(12)} color={Palette.warmApricot} />
-            <Text style={[styles.dialToggleBtnText, { fontSize: fs(11) }]}>Clock dial</Text>
-          </Pressable>
-        )}
+        <Pressable style={styles.dialToggleBtn} onPress={openObsidianDial} accessibilityLabel="Open clock dial">
+          <Clock size={sc(12)} color={Palette.warmApricot} />
+          <Text style={[styles.dialToggleBtnText, { fontSize: fs(11) }]}>Clock dial</Text>
+        </Pressable>
       </View>
 
       <View style={styles.inputRow}>
-        <View style={styles.inputColumn}>
-          <TextInput
-            ref={hourInputRef}
-            style={[
-              styles.timeInputBox,
-              focusedField === 'hour' ? styles.timeInputBoxFocused : null
-            ]}
-            value={hourStr}
-            onChangeText={handleHourChange}
-            onFocus={() => setFocusedField('hour')}
-            onBlur={handleHourBlur}
-            keyboardType="number-pad"
-            maxLength={2}
-            selectTextOnFocus
-            accessibilityLabel="Hour"
-          />
-          <Text style={[styles.inputSubLabel, { fontSize: fs(11) }]}>hr</Text>
-        </View>
-
-        <Text style={styles.colonSeparator}>:</Text>
-
-        <View style={styles.inputColumn}>
-          <TextInput
-            ref={minuteInputRef}
-            style={[
-              styles.timeInputBox,
-              focusedField === 'minute' ? styles.timeInputBoxFocused : null
-            ]}
-            value={minuteStr}
-            onChangeText={handleMinuteChange}
-            onFocus={() => setFocusedField('minute')}
-            onBlur={handleMinuteBlur}
-            keyboardType="number-pad"
-            maxLength={2}
-            selectTextOnFocus
-            accessibilityLabel="Minute"
-          />
-          <Text style={[styles.inputSubLabel, { fontSize: fs(11) }]}>min</Text>
-        </View>
+        {[
+          { key: 'hour' as const, ref: hourInputRef, val: hourStr, onChange: handleHourChange, onBlur: handleHourBlur, sub: 'hr', a11y: 'Hour' },
+          { key: 'minute' as const, ref: minuteInputRef, val: minuteStr, onChange: handleMinuteChange, onBlur: handleMinuteBlur, sub: 'min', a11y: 'Minute' },
+        ].map((f, idx) => (
+          <React.Fragment key={f.key}>
+            {idx === 1 && <Text style={styles.colonSeparator}>:</Text>}
+            <View style={styles.inputColumn}>
+              <TextInput
+                ref={f.ref}
+                style={[styles.timeInputBox, focusedField === f.key && styles.timeInputBoxFocused]}
+                value={f.val}
+                onChangeText={f.onChange}
+                onFocus={() => setFocusedField(f.key)}
+                onBlur={f.onBlur}
+                keyboardType="number-pad"
+                maxLength={2}
+                selectTextOnFocus
+                accessibilityLabel={f.a11y}
+              />
+              <Text style={[styles.inputSubLabel, { fontSize: fs(11) }]}>{f.sub}</Text>
+            </View>
+          </React.Fragment>
+        ))}
 
         <View style={styles.periodCol}>
-          <Pressable
-            style={[styles.periodBtn, period === 'AM' ? styles.periodBtnActive : null]}
-            onPress={() => setPeriod('AM')}
-            accessibilityLabel="Select AM"
-          >
-            <Text style={[styles.periodBtnText, period === 'AM' ? styles.periodBtnTextActive : null, { fontSize: fs(11) }]}>
-              AM
-            </Text>
-          </Pressable>
-          <Pressable
-            style={[styles.periodBtn, period === 'PM' ? styles.periodBtnActive : null]}
-            onPress={() => setPeriod('PM')}
-            accessibilityLabel="Select PM"
-          >
-            <Text style={[styles.periodBtnText, period === 'PM' ? styles.periodBtnTextActive : null, { fontSize: fs(11) }]}>
-              PM
-            </Text>
-          </Pressable>
+          {(['AM', 'PM'] as const).map((p) => (
+            <Pressable
+              key={p}
+              style={[styles.periodBtn, period === p && styles.periodBtnActive]}
+              onPress={() => setPeriod(p)}
+              accessibilityLabel={`Select ${p}`}
+            >
+              <Text style={[styles.periodBtnText, period === p && styles.periodBtnTextActive, { fontSize: fs(11) }]}>{p}</Text>
+            </Pressable>
+          ))}
         </View>
       </View>
 
       <View style={styles.actionsRow}>
-        <Pressable
-          style={styles.clearBtn}
-          onPress={onClear}
-          accessibilityLabel={clearLabel}
-        >
+        <Pressable style={styles.clearBtn} onPress={onClear} accessibilityLabel={clearLabel}>
           <Text style={[styles.clearBtnText, { fontSize: fs(12) }]}>{clearLabel}</Text>
         </Pressable>
-
-        <Pressable
-          style={styles.doneBtn}
-          onPress={handleDone}
-          accessibilityLabel="Done"
-        >
+        <Pressable style={styles.doneBtn} onPress={handleDone} accessibilityLabel="Done">
           <Text style={[styles.doneBtnText, { fontSize: fs(12) }]}>Done</Text>
         </Pressable>
       </View>
 
-      {Platform.OS === 'android' && showNativeDial && (
-        <DateTimePicker
-          mode="time"
-          is24Hour={false}
-          value={clockToDate(
-            parseInt(hourStr, 10) || 12,
-            parseInt(minuteStr, 10) || 0,
-            period
-          )}
-          neutralButton={{ label: clearLabel }}
-          onChange={(event, date) => {
-            setShowNativeDial(false);
-            if (event.type === 'set' && date) {
-              const c = dateToClock(date);
-              setHourStr(c.h.toString().padStart(2, '0'));
-              setMinuteStr(c.m.toString().padStart(2, '0'));
-              setPeriod(c.p);
-            } else if (event.type === 'neutralButtonPressed') {
-              onClear();
-            }
-          }}
-        />
-      )}
+      <Modal visible={showDialModal} transparent animationType="fade" onRequestClose={() => setShowDialModal(false)}>
+        <View style={styles.dialOverlay}>
+          <View style={styles.dialCard}>
+            <Text style={styles.dialTitle}>SELECT TIME</Text>
+
+            <View style={styles.dialReadoutRow}>
+              {(['hour', 'minute'] as const).map((unit, idx) => {
+                const active = dialUnit === unit;
+                const val = unit === 'hour' ? dialHour : dialMinute;
+                return (
+                  <React.Fragment key={unit}>
+                    {idx === 1 && <Text style={styles.dialColon}>:</Text>}
+                    <Pressable style={[styles.dialDigitBox, active && styles.dialDigitBoxActive]} onPress={() => setDialUnit(unit)}>
+                      <Text style={[styles.dialDigitText, active && styles.dialDigitTextActive]}>{pad2(val)}</Text>
+                    </Pressable>
+                  </React.Fragment>
+                );
+              })}
+
+              <View style={styles.dialPeriodCol}>
+                {(['AM', 'PM'] as const).map((p) => (
+                  <Pressable
+                    key={p}
+                    style={[styles.dialPeriodPill, dialPeriod === p && styles.dialPeriodPillActive]}
+                    onPress={() => setDialPeriod(p)}
+                  >
+                    <Text style={[styles.dialPeriodText, dialPeriod === p && styles.dialPeriodTextActive]}>{p}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+
+            <View style={styles.dialFace}>
+              <Svg width={DIAL_SIZE} height={DIAL_SIZE} style={StyleSheet.absoluteFill}>
+                <Line x1={DIAL_CENTER} y1={DIAL_CENTER} x2={hx} y2={hy} stroke={Palette.warmApricot} strokeWidth={2} strokeLinecap="round" />
+                <Circle cx={DIAL_CENTER} cy={DIAL_CENTER} r={4} fill={Palette.warmApricot} />
+                {dialUnit === 'minute' && dialMinute % 5 !== 0 && <Circle cx={hx} cy={hy} r={6} fill={Palette.warmApricot} />}
+              </Svg>
+
+              {(dialUnit === 'hour' ? DIAL_HOURS : DIAL_MINUTES).map((val, idx) => {
+                const angle = (idx * 30 - 90) * (Math.PI / 180);
+                const cx = DIAL_CENTER + Math.cos(angle) * DIAL_RADIUS;
+                const cy = DIAL_CENTER + Math.sin(angle) * DIAL_RADIUS;
+                const isSelected = dialUnit === 'hour' ? dialHour === val : dialMinute === val;
+                return (
+                  <Pressable
+                    key={val}
+                    onPress={() => {
+                      if (dialUnit === 'hour') {
+                        setDialHour(val);
+                        setDialUnit('minute');
+                      } else {
+                        setDialMinute(val);
+                      }
+                    }}
+                    style={[styles.dialNode, { left: cx - 18, top: cy - 18 }, isSelected && styles.dialNodeActive]}
+                  >
+                    <Text style={[styles.dialNodeText, isSelected && styles.dialNodeTextActive]}>
+                      {dialUnit === 'minute' ? pad2(val) : val}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {dialUnit === 'minute' && (
+              <View style={styles.minuteStepRow}>
+                <Pressable style={styles.minuteStepBtn} onPress={() => setDialMinute((m) => (m + 59) % 60)} accessibilityLabel="Decrease minute">
+                  <Minus size={14} color="#D6CBC0" />
+                </Pressable>
+                <Text style={styles.minuteStepLabel}>Fine tune minute</Text>
+                <Pressable style={styles.minuteStepBtn} onPress={() => setDialMinute((m) => (m + 1) % 60)} accessibilityLabel="Increase minute">
+                  <Plus size={14} color="#D6CBC0" />
+                </Pressable>
+              </View>
+            )}
+
+            <View style={styles.dialFooter}>
+              <Pressable
+                style={styles.clearBtn}
+                onPress={() => {
+                  setShowDialModal(false);
+                  onClear();
+                }}
+              >
+                <Text style={styles.clearBtnText}>{clearLabel}</Text>
+              </Pressable>
+              <View style={styles.dialFooterRight}>
+                <Pressable style={styles.clearBtn} onPress={() => setShowDialModal(false)}>
+                  <Text style={styles.clearBtnText}>Cancel</Text>
+                </Pressable>
+                <Pressable
+                  style={styles.doneBtn}
+                  onPress={() => {
+                    setHourStr(pad2(dialHour));
+                    setMinuteStr(pad2(dialMinute));
+                    setPeriod(dialPeriod);
+                    setShowDialModal(false);
+                    onApply(`${dialHour}:${pad2(dialMinute)} ${dialPeriod}`);
+                  }}
+                >
+                  <Text style={styles.doneBtnText}>Set time</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -263,19 +302,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Palette.obsidianBorder,
     padding: 14,
-    marginBottom: 12
+    marginBottom: 12,
   },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12
-  },
-  headerLabel: {
-    ...font('sans', '600'),
-    color: Palette.obsidianTextMuted,
-    letterSpacing: 0.8
-  },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  headerLabel: { ...font('sans', '600'), color: Palette.obsidianTextMuted, letterSpacing: 0.8 },
   dialToggleBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -285,22 +315,11 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: 'rgba(212, 163, 115, 0.1)',
     borderWidth: 1,
-    borderColor: 'rgba(212, 163, 115, 0.25)'
+    borderColor: 'rgba(212, 163, 115, 0.25)',
   },
-  dialToggleBtnText: {
-    ...font('sans', '500'),
-    color: Palette.warmApricot
-  },
-  inputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginBottom: 14
-  },
-  inputColumn: {
-    alignItems: 'center'
-  },
+  dialToggleBtnText: { ...font('sans', '500'), color: Palette.warmApricot },
+  inputRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 14 },
+  inputColumn: { alignItems: 'center' },
   timeInputBox: {
     width: 60,
     height: 48,
@@ -312,73 +331,106 @@ const styles = StyleSheet.create({
     fontSize: 22,
     color: Palette.obsidianText,
     textAlign: 'center',
-    padding: 0
+    padding: 0,
   },
-  timeInputBoxFocused: {
-    borderColor: Palette.warmApricot,
-    backgroundColor: 'rgba(212, 163, 115, 0.08)'
-  },
-  inputSubLabel: {
-    ...font('sans', '500'),
-    color: Palette.obsidianTextMuted,
-    marginTop: 4
-  },
-  colonSeparator: {
-    ...font('mono', '700'),
-    fontSize: 22,
-    color: Palette.obsidianTextMuted,
-    marginBottom: 16
-  },
-  periodCol: {
-    flexDirection: 'column',
-    gap: 4,
-    marginLeft: 4,
-    marginBottom: 16
-  },
+  timeInputBoxFocused: { borderColor: Palette.warmApricot, backgroundColor: 'rgba(212, 163, 115, 0.08)' },
+  inputSubLabel: { ...font('sans', '500'), color: Palette.obsidianTextMuted, marginTop: 4 },
+  colonSeparator: { ...font('mono', '700'), fontSize: 22, color: Palette.obsidianTextMuted, marginBottom: 16 },
+  periodCol: { flexDirection: 'column', gap: 4, marginLeft: 4, marginBottom: 16 },
   periodBtn: {
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 6,
     backgroundColor: Palette.obsidianSurfaceElevated,
     borderWidth: 1,
-    borderColor: 'transparent'
+    borderColor: 'transparent',
   },
-  periodBtnActive: {
-    borderColor: Palette.warmApricot,
-    backgroundColor: 'rgba(212, 163, 115, 0.16)'
-  },
-  periodBtnText: {
-    ...font('mono', '600'),
-    color: Palette.obsidianTextMuted
-  },
-  periodBtnTextActive: {
-    color: Palette.warmApricot
-  },
+  periodBtnActive: { borderColor: Palette.warmApricot, backgroundColor: 'rgba(212, 163, 115, 0.16)' },
+  periodBtnText: { ...font('mono', '600'), color: Palette.obsidianTextMuted },
+  periodBtnTextActive: { color: Palette.warmApricot },
   actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)'
+    borderTopColor: 'rgba(255, 255, 255, 0.06)',
   },
-  clearBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8
+  clearBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
+  clearBtnText: { ...font('sans', '500'), color: Palette.obsidianTextMuted },
+  doneBtn: { paddingHorizontal: 18, paddingVertical: 6, borderRadius: 14, backgroundColor: Palette.ctaBg },
+  doneBtnText: { ...font('sans', '600'), color: Palette.ctaText },
+  dialOverlay: { flex: 1, backgroundColor: 'rgba(6, 5, 4, 0.82)', alignItems: 'center', justifyContent: 'center', padding: 20 },
+  dialCard: {
+    width: '100%',
+    maxWidth: 320,
+    backgroundColor: '#16120F',
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+    padding: 20,
+    alignItems: 'center',
   },
-  clearBtnText: {
-    ...font('sans', '500'),
-    color: Palette.obsidianTextMuted
+  dialTitle: { ...font('sans', '600'), fontSize: 10.5, letterSpacing: 1.4, color: '#968C83', alignSelf: 'flex-start', marginBottom: 12 },
+  dialReadoutRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 18 },
+  dialDigitBox: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: '#211B16',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
   },
-  doneBtn: {
-    paddingHorizontal: 18,
-    paddingVertical: 6,
-    borderRadius: 14,
-    backgroundColor: Palette.ctaBg
+  dialDigitBoxActive: { backgroundColor: 'rgba(212, 163, 115, 0.16)', borderColor: Palette.warmApricot },
+  dialDigitText: { ...font('mono', '700'), fontSize: 28, color: '#A89E96' },
+  dialDigitTextActive: { color: Palette.warmApricot },
+  dialColon: { ...font('mono', '700'), fontSize: 26, color: '#968C83' },
+  dialPeriodCol: { gap: 5, marginLeft: 6 },
+  dialPeriodPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: '#211B16',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
   },
-  doneBtnText: {
-    ...font('sans', '600'),
-    color: Palette.ctaText
-  }
+  dialPeriodPillActive: { backgroundColor: 'rgba(212, 163, 115, 0.18)', borderColor: Palette.warmApricot },
+  dialPeriodText: { ...font('sans', '600'), fontSize: 11, color: '#968C83' },
+  dialPeriodTextActive: { color: Palette.warmApricot },
+  dialFace: {
+    width: DIAL_SIZE,
+    height: DIAL_SIZE,
+    borderRadius: DIAL_SIZE / 2,
+    backgroundColor: '#1E1814',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.07)',
+    position: 'relative',
+    marginBottom: 14,
+  },
+  dialNode: { position: 'absolute', width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  dialNodeActive: { backgroundColor: Palette.warmApricot },
+  dialNodeText: { ...font('sans', '500'), fontSize: 14, color: '#D6CBC0' },
+  dialNodeTextActive: { ...font('sans', '700'), color: '#0C0A09' },
+  minuteStepRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
+  minuteStepBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#211B16',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  minuteStepLabel: { ...font('sans', '400'), fontSize: 12, color: '#968C83' },
+  dialFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.07)',
+  },
+  dialFooterRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });

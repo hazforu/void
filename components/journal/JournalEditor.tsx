@@ -8,13 +8,19 @@ import {
   Modal,
   ScrollView,
   KeyboardAvoidingView,
-  Platform,
-  Alert
+  Platform
 } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  Easing
+} from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   X,
   Trash2,
@@ -30,14 +36,27 @@ import {
   RotateCcw,
   Camera,
   DoorOpen,
-  Type
+  ChevronDown,
+  ChevronUp,
+  Folder,
+  Maximize2,
+  Minimize2,
+  Undo2,
+  Redo2,
+  List,
+  SquareCheck,
+  Square,
+  ListOrdered,
+  Minus,
+  Diamond,
+  Palette as PaletteIcon
 } from 'lucide-react-native';
-import Svg, { Path, Circle } from 'react-native-svg';
+import Svg, { Path, Circle, Line, Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 
 import { Palette } from '@/constants/Colors';
-import { font, Radius, Spacing } from '@/constants/Theme';
-import { MoodType, moodConfig } from '@/constants/MoodStore';
-import { JournalEntry, DreamEntry } from '@/constants/JournalStore';
+import { font, FontFamily, Radius } from '@/constants/Theme';
+import { MoodType } from '@/constants/MoodStore';
+import { DreamEntry } from '@/constants/JournalStore';
 import { FolderItem } from '@/constants/FoldersStore';
 import { storage } from '@/services/storage/storageAdapter';
 import {
@@ -46,15 +65,26 @@ import {
   resolveJournalPhotoUri
 } from '@/utils/media';
 import {
+  EditorBlock,
   FormatRange,
+  ListStyleKind,
   TextSpan,
   TypingOverride,
   applyTextEdit,
+  blocksFromEntryData,
   buildSpans,
+  detectTypographicListLine,
+  findInsertedNewlinePos,
   getActiveFormats,
+  getLineRangeAtCursor,
+  handleTypographicListEdit,
   legacySnippetsToRanges,
+  makeBlockId,
+  normalizeRanges,
+  serializeBlocksForSave,
+  sliceRangesBetween,
   toggleFormat,
-  trimWithRanges
+  toggleTypographicListAtCursor
 } from '@/components/richText';
 
 const STORAGE_KEY_DRAFT = '@void_journal_draft_v1';
@@ -75,72 +105,101 @@ function ThoughtDumpIcon({ size = 20, color = '#A89E96' }: { size?: number; colo
   );
 }
 
-const EMOTION_THEMES: { id: string; label: MoodType | 'Default'; color: string }[] = [
-  { id: 'none', label: 'Default', color: Palette.obsidianBorder },
-  { id: 'joyful', label: 'Joyful', color: Palette.moodJoyful },
-  { id: 'calm', label: 'Calm', color: Palette.moodCalm },
-  { id: 'loved', label: 'Loved', color: Palette.moodLoved },
-  { id: 'grateful', label: 'Grateful', color: Palette.moodGrateful },
-  { id: 'tired', label: 'Tired', color: Palette.moodTired },
-  { id: 'anxious', label: 'Anxious', color: Palette.moodAnxious },
-  { id: 'heavy', label: 'Heavy', color: Palette.moodHeavy },
-  { id: 'angry', label: 'Angry', color: Palette.moodAngry },
+function TypographyGlyph({ size = 18, color = '#C7B9AB' }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M5.5 19L11.2 5H12.8L18.5 19"
+        stroke={color}
+        strokeWidth={1.55}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M8.4 19L12.6 8.2"
+        stroke={color}
+        strokeWidth={1.1}
+        strokeLinecap="round"
+      />
+      <Line x1="7.8" y1="14.5" x2="16.2" y2="14.5" stroke={color} strokeWidth={1.45} strokeLinecap="round" />
+      <Line x1="4" y1="19" x2="9" y2="19" stroke={color} strokeWidth={1.45} strokeLinecap="round" />
+      <Line x1="15.5" y1="19" x2="20" y2="19" stroke={color} strokeWidth={1.45} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+function renderListMarkerIcon(kind: ListStyleKind, color: string) {
+  if (kind === 'numbered') return <ListOrdered size={14} color={color} />;
+  if (kind === 'dash') return <Minus size={14} color={color} />;
+  if (kind === 'diamond') return <Diamond size={12} color={color} />;
+  const square = kind === 'square';
+  return <View style={{ width: square ? 8 : 7, height: square ? 8 : 7, borderRadius: square ? 1.5 : 3.5, backgroundColor: color }} />;
+}
+
+const PAGE_THEMES: { id: string; label: string; color: string }[] = [
+  { id: 'none', label: 'Obsidian', color: '#2B2521' },
+  { id: 'amber', label: 'Warm Amber', color: '#E6A95C' },
+  { id: 'sage', label: 'Deep Sage', color: '#7EB896' },
+  { id: 'rose', label: 'Dusk Rose', color: '#DF7C8E' },
+  { id: 'terracotta', label: 'Terracotta', color: '#DF835E' },
+  { id: 'ocean', label: 'Twilight Sea', color: '#6DA8C4' },
+  { id: 'lavender', label: 'Violet Dusk', color: '#9E8CD8' },
+  { id: 'plum', label: 'Velvet Plum', color: '#C87CB6' },
+  { id: 'ruby', label: 'Warm Ruby', color: '#D96B6B' },
+];
+
+const FONT_OPTIONS: { id: FontFamily; label: string; subtitle: string }[] = [
+  { id: 'sans', label: 'Jakarta', subtitle: 'Warm Sans' },
+  { id: 'inter', label: 'Inter', subtitle: 'Clean UI Sans' },
+  { id: 'serif', label: 'Fraunces', subtitle: 'Editorial Serif' },
+  { id: 'lora', label: 'Lora', subtitle: 'Literary Serif' },
+  { id: 'mono', label: 'Space Mono', subtitle: 'Typewriter' },
+  { id: 'hand', label: 'Caveat', subtitle: 'Handwritten' },
+];
+
+const FONT_SIZE_NUMBERS = [13, 14, 15, 16, 17, 18, 20, 22] as const;
+
+const LIST_STYLE_OPTIONS: { id: ListStyleKind; label: string }[] = [
+  { id: 'bullet', label: 'Bullet' },
+  { id: 'numbered', label: 'Numbered' },
+  { id: 'dash', label: 'Dash' },
+  { id: 'diamond', label: 'Diamond' },
+  { id: 'square', label: 'Square' },
 ];
 
 const DREAM_MODES = [
-  { id: 'lucid', label: 'Lucid', color: Palette.moodGrateful, Icon: Eye },
-  { id: 'happy', label: 'Peaceful', color: Palette.moodJoyful, Icon: Flower2 },
-  { id: 'nightmare', label: 'Nightmare', color: Palette.moodAngry, Icon: CloudMoon },
-  { id: 'recurring', label: 'Recurring', color: Palette.moodTired, Icon: RotateCcw },
-  { id: 'memories', label: 'Memories', color: Palette.moodLoved, Icon: Camera },
-  { id: 'surreal', label: 'Surreal', color: Palette.moodHeavy, Icon: DoorOpen },
+  { id: 'lucid', label: 'Lucid', color: '#6DA8C4', Icon: Eye },
+  { id: 'happy', label: 'Peaceful', color: '#E6A95C', Icon: Flower2 },
+  { id: 'nightmare', label: 'Nightmare', color: '#D96B6B', Icon: CloudMoon },
+  { id: 'recurring', label: 'Recurring', color: '#9E8CD8', Icon: RotateCcw },
+  { id: 'memories', label: 'Memories', color: '#DF7C8E', Icon: Camera },
+  { id: 'surreal', label: 'Surreal', color: '#DF835E', Icon: DoorOpen },
 ] as const;
 
-function spanTextStyle(span: TextSpan, family: 'serif' | 'sans' | 'mono', isPaperMode: boolean) {
-  const st: any = { ...font(family, span.isBold ? '600' : '400') };
-  if (span.isItalic) st.fontStyle = 'italic';
-  if (span.isHighlight) {
-    st.backgroundColor = isPaperMode ? 'rgba(212, 163, 115, 0.35)' : 'rgba(212, 163, 115, 0.28)';
-    st.color = isPaperMode ? '#1C2421' : '#FAF5EE';
-  }
-  return st;
+function computeLineHeight(size: number, family: FontFamily): number {
+  const base = Math.round(size * 1.56);
+  return family === 'hand' ? base + 3 : base;
 }
 
-function FormattedTextView({
-  text,
-  formats,
-  dumpSnippets = [],
-  fontFamily = 'sans',
-  isPaperMode = false,
-  onOpenDump
-}: {
-  text: string;
-  formats: FormatRange[];
-  dumpSnippets?: string[];
-  fontFamily?: 'serif' | 'sans' | 'mono';
-  isPaperMode?: boolean;
-  onOpenDump?: () => void;
-}) {
-  const spans = useMemo(() => buildSpans(text, formats, dumpSnippets), [text, formats, dumpSnippets]);
+function spanTextStyle(span: TextSpan, family: FontFamily, checkedTodo: boolean, accentColor?: string) {
+  return {
+    ...font(family, span.isBold ? '700' : '400', span.isItalic),
+    color: checkedTodo && !span.isHighlight ? '#7D746D' : '#FAF5EE',
+    ...(checkedTodo ? { textDecorationLine: 'line-through' as const } : {}),
+    ...(span.isHighlight ? { backgroundColor: accentColor ? `${accentColor}44` : 'rgba(212, 163, 115, 0.30)' } : {}),
+  };
+}
 
-  return (
-    <View style={styles.formattedTextWrapper}>
-      <Text
-        style={[
-          styles.formattedTextRoot,
-          font(fontFamily, '400'),
-          fontFamily === 'serif' ? { fontSize: 16.5, lineHeight: 25 } : null,
-          { color: isPaperMode ? '#2B3530' : '#FAF5EE' }
-        ]}
-      >
-        {spans.map((span, idx) => (
-          <Text key={idx} style={spanTextStyle(span, fontFamily, isPaperMode)}>
-            {span.text}
-          </Text>
-        ))}
-      </Text>
-    </View>
-  );
+interface EditorDialogAction {
+  label: string;
+  variant?: 'primary' | 'destructive' | 'secondary';
+  onPress: () => void;
+}
+
+interface EditorDialogState {
+  title: string;
+  message: string;
+  actions: EditorDialogAction[];
 }
 
 export interface JournalEditorSaveData {
@@ -149,12 +208,14 @@ export interface JournalEditorSaveData {
   body: string;
   mood?: MoodType;
   moodColor?: string;
-  fontFamily: 'serif' | 'sans' | 'mono';
+  fontFamily: FontFamily;
+  fontSize?: number;
   photos: (number | string)[];
   formats: FormatRange[];
   dumpSnippets: string[];
   dreamTheme?: DreamEntry['theme'];
   folder?: string;
+  blocks?: EditorBlock[];
 }
 
 export interface JournalEditorProps {
@@ -170,77 +231,198 @@ export interface JournalEditorProps {
   onSendSelectionToDump: (text: string) => void;
 }
 
+interface HistorySnapshot {
+  blocks: EditorBlock[];
+}
+
 export function JournalEditor({
   visible,
   editorType,
   initialData,
   folders,
-  defaultMood,
   onClose,
   onSave,
   onDelete,
   onOpenDump,
   onSendSelectionToDump
 }: JournalEditorProps) {
+  const insets = useSafeAreaInsets();
   const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
+  const [blocks, setBlocks] = useState<EditorBlock[]>([{ id: 'init_0', kind: 'text', text: '', formats: [] }]);
+  const [activeBlockId, setActiveBlockId] = useState<string>('init_0');
   const [themeColor, setThemeColor] = useState<string>('');
   const [moodName, setMoodName] = useState<MoodType | undefined>(undefined);
-  const [fontFamily, setFontFamily] = useState<'serif' | 'sans' | 'mono'>('sans');
-  const [photos, setPhotos] = useState<(number | string)[]>([]);
+  const [fontFamily, setFontFamily] = useState<FontFamily>('sans');
+  const [fontSize, setFontSize] = useState<number>(16);
   const [dreamTheme, setDreamTheme] = useState<DreamEntry['theme']>('lucid');
   const [folder, setFolder] = useState<string>('');
-  const [paperMode, setPaperMode] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
   const [dumpSnippets, setDumpSnippets] = useState<string[]>([]);
-  const [formats, setFormats] = useState<FormatRange[]>([]);
-  const [showTypographyMenu, setShowTypographyMenu] = useState(false);
+  const [openDropdown, setOpenDropdown] = useState<
+    null | 'theme' | 'dream' | 'folder' | 'typography'
+  >(null);
+  const [openSubPicker, setOpenSubPicker] = useState<null | 'font' | 'list' | 'size'>(null);
+  const [toolbarHeight, setToolbarHeight] = useState(96);
+  const [lightboxUri, setLightboxUri] = useState<string | null>(null);
+  const [lightboxBlockId, setLightboxBlockId] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<EditorDialogState | null>(null);
+  const [pendingFocusId, setPendingFocusId] = useState<string | null>(null);
+  const [syncRevMap, setSyncRevMap] = useState<Record<string, number>>({});
 
   const [selection, setSelection] = useState<{ start: number; end: number }>({ start: 0, end: 0 });
-  const [forcedSelection, setForcedSelection] = useState<{ start: number; end: number } | undefined>(undefined);
+  const [forcedSelection, setForcedSelection] = useState<{ blockId: string; range: { start: number; end: number } } | null>(null);
   const [typingOverride, setTypingOverrideState] = useState<TypingOverride>(null);
   const typingOverrideRef = useRef<TypingOverride>(null);
-  const typingAnchorRef = useRef<number | null>(null);
+  const typingAnchorRef = useRef<{ blockId: string; pos: number } | null>(null);
   const selectionRef = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
-  const bodyInputRef = useRef<React.ElementRef<typeof TextInput>>(null);
-  const snapshotRef = useRef({ title: '', body: '', photoKey: '' });
+  const blockInputRefs = useRef<Record<string, any>>({});
+  const snapshotRef = useRef({ title: '', blocksSig: '' });
+
+  const historyRef = useRef<HistorySnapshot[]>([]);
+  const historyIdxRef = useRef(0);
+  const historyDebounceRef = useRef<any>(null);
+  const [historyMeta, setHistoryMeta] = useState({ canUndo: false, canRedo: false });
+
+  const trayProgress = useSharedValue(0);
+
+  useEffect(() => {
+    trayProgress.value = withTiming(openDropdown === 'typography' ? 1 : 0, {
+      duration: 210,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [openDropdown, trayProgress]);
+
+  const trayAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: trayProgress.value,
+    transform: [{ translateY: (1 - trayProgress.value) * 18 }],
+  }));
+
+  const cloneBlocks = (list: EditorBlock[]): EditorBlock[] =>
+    list.map((b) => ({
+      ...b,
+      formats: Array.isArray(b.formats) ? b.formats.map((f) => ({ ...f })) : [],
+    }));
+
+  const syncHistoryMeta = () => {
+    setHistoryMeta({
+      canUndo: historyIdxRef.current > 0,
+      canRedo: historyIdxRef.current < historyRef.current.length - 1,
+    });
+  };
+
+  const resetHistory = (initBlocks: EditorBlock[]) => {
+    if (historyDebounceRef.current) clearTimeout(historyDebounceRef.current);
+    historyRef.current = [{ blocks: cloneBlocks(initBlocks) }];
+    historyIdxRef.current = 0;
+    syncHistoryMeta();
+  };
+
+  const pushHistoryNow = (nextBlocks: EditorBlock[]) => {
+    if (historyDebounceRef.current) {
+      clearTimeout(historyDebounceRef.current);
+      historyDebounceRef.current = null;
+    }
+    const serializedNext = JSON.stringify(nextBlocks);
+    const cur = historyRef.current[historyIdxRef.current];
+    if (cur && JSON.stringify(cur.blocks) === serializedNext) {
+      return;
+    }
+    const sliced = historyRef.current.slice(0, historyIdxRef.current + 1);
+    sliced.push({ blocks: cloneBlocks(nextBlocks) });
+    if (sliced.length > 60) sliced.shift();
+    historyRef.current = sliced;
+    historyIdxRef.current = sliced.length - 1;
+    syncHistoryMeta();
+  };
+
+  const scheduleHistoryPush = (nextBlocks: EditorBlock[]) => {
+    if (historyDebounceRef.current) clearTimeout(historyDebounceRef.current);
+    historyDebounceRef.current = setTimeout(() => {
+      pushHistoryNow(nextBlocks);
+    }, 450);
+  };
 
   const setTypingOverride = (val: TypingOverride) => {
     typingOverrideRef.current = val;
     setTypingOverrideState(val);
   };
 
+  const applySelection = (start: number, end = start) => {
+    const range = { start, end };
+    selectionRef.current = range;
+    setSelection(range);
+    return range;
+  };
+
+  const flashForcedSelection = (blockId: string, range: { start: number; end: number }, ms = 40) => {
+    setForcedSelection({ blockId, range });
+    setTimeout(() => setForcedSelection(null), ms);
+  };
+
+  const focusBlockAt = (blockId: string, cursorPos?: number) => {
+    setActiveBlockId(blockId);
+    setPendingFocusId(blockId);
+    if (cursorPos !== undefined) {
+      flashForcedSelection(blockId, applySelection(cursorPos), 50);
+    }
+    requestAnimationFrame(() => blockInputRefs.current[blockId]?.focus?.());
+  };
+
+  const bumpBlockSync = (blockId: string) => {
+    setSyncRevMap((prev) => ({ ...prev, [blockId]: (prev[blockId] || 0) + 1 }));
+  };
+
+  const getTargetTextBlockIndex = () => {
+    let i = blocks.findIndex((b) => b.id === activeBlockId);
+    if (i === -1) i = blocks.findIndex((b) => b.kind !== 'image');
+    return i !== -1 && blocks[i].kind !== 'image' ? i : -1;
+  };
+
   useEffect(() => {
     if (!visible) return;
 
     if (initialData) {
-      setTitle(initialData.title || '');
-      setBody(initialData.preview || initialData.body || '');
-      setThemeColor(initialData.moodColor || initialData.categoryColor || '');
-      setMoodName(initialData.mood);
-      setFontFamily(initialData.fontFamily || (editorType === 'dream' ? 'serif' : 'sans'));
-      setPhotos(initialData.photos || []);
-      setDreamTheme(initialData.theme || 'lucid');
-      setFolder(initialData.folder || '');
-      setDumpSnippets(initialData.dumpSnippets || []);
-      setFormats(
+      const initBody = initialData.preview || initialData.body || '';
+      const initFormats =
         initialData.formats ??
         legacySnippetsToRanges(
-          initialData.preview || initialData.body || '',
+          initBody,
           initialData.highlightSnippets,
           initialData.boldSnippets,
           initialData.italicSnippets
-        )
+        );
+      const initBlocks = blocksFromEntryData(
+        initialData.blocks,
+        initBody,
+        initFormats,
+        initialData.photos || []
       );
+      setTitle(initialData.title || '');
+      setBlocks(initBlocks);
+      const firstText = initBlocks.find((b) => b.kind !== 'image');
+      setActiveBlockId(firstText ? firstText.id : initBlocks[0].id);
+      setThemeColor(initialData.moodColor || initialData.categoryColor || '');
+      setMoodName(initialData.mood);
+      setFontFamily(initialData.fontFamily || 'sans');
+      setFontSize(
+        typeof initialData.fontSize === 'number' && initialData.fontSize >= 12 && initialData.fontSize <= 26
+          ? initialData.fontSize
+          : 16
+      );
+      setDreamTheme(initialData.theme || 'lucid');
+      setFolder(initialData.folder || '');
+      setDumpSnippets(initialData.dumpSnippets || []);
       setPreviewMode(false);
+      setFocusMode(false);
+      resetHistory(initBlocks);
       snapshotRef.current = {
         title: initialData.title || '',
-        body: initialData.preview || initialData.body || '',
-        photoKey: (initialData.photos || []).map(String).join('|')
+        blocksSig: JSON.stringify(initBlocks),
       };
     } else {
-      snapshotRef.current = { title: '', body: '', photoKey: '' };
       let draftTitle = '';
+      let draftBlocks: EditorBlock[] | undefined;
       let draftBody = '';
       try {
         const rawDraft = storage.getItem(STORAGE_KEY_DRAFT);
@@ -249,30 +431,38 @@ export function JournalEditor({
           if (parsed && parsed.type === editorType) {
             draftTitle = parsed.title || '';
             draftBody = parsed.body || '';
+            if (Array.isArray(parsed.blocks) && parsed.blocks.length > 0) {
+              draftBlocks = parsed.blocks;
+            }
           }
         }
-      } catch {}
+      } catch { }
 
+      const initBlocks = blocksFromEntryData(draftBlocks, draftBody, [], []);
       setTitle(draftTitle);
-      setBody(draftBody);
-      setPhotos([]);
+      setBlocks(initBlocks);
+      setActiveBlockId(initBlocks[0].id);
+      snapshotRef.current = {
+        title: '',
+        blocksSig: JSON.stringify(blocksFromEntryData(undefined, '', [], []))
+      };
       setDumpSnippets([]);
-      setFormats([]);
       setPreviewMode(false);
+      setFocusMode(false);
+      setFontSize(16);
+      resetHistory(initBlocks);
 
+      setMoodName(undefined);
+      setThemeColor('');
       if (editorType === 'entry') {
-        const initialMood = defaultMood || 'Joyful';
-        setMoodName(initialMood);
-        setThemeColor(moodConfig[initialMood]?.color || Palette.moodJoyful);
         setFontFamily('sans');
       } else if (editorType === 'dream') {
         setDreamTheme('lucid');
-        setThemeColor(Palette.moodGrateful);
-        setFontFamily('serif');
+        setThemeColor(DREAM_MODES[0].color);
+        setFontFamily('sans');
       } else {
         const target = folders[0]?.name || 'Ideas';
         setFolder(target);
-        setThemeColor(Palette.moodCalm);
         setFontFamily('sans');
       }
     }
@@ -280,39 +470,52 @@ export function JournalEditor({
     selectionRef.current = { start: 0, end: 0 };
     typingAnchorRef.current = null;
     setSelection({ start: 0, end: 0 });
-    setForcedSelection(undefined);
+    setForcedSelection(null);
     setTypingOverride(null);
-    setShowTypographyMenu(false);
-  }, [visible, initialData, editorType, defaultMood]);
+    setOpenDropdown(null);
+    setOpenSubPicker(null);
+    setLightboxUri(null);
+    setLightboxBlockId(null);
+    setDialog(null);
+  }, [visible, initialData, editorType]);
+
+  const serializedPreview = useMemo(() => serializeBlocksForSave(blocks), [blocks]);
 
   const writeDraft = () => {
-    if (initialData || (!title && !body)) return;
+    if (initialData) return;
+    if (!title && !serializedPreview.body && serializedPreview.photos.length === 0) return;
     try {
       storage.setItem(
         STORAGE_KEY_DRAFT,
-        JSON.stringify({ type: editorType, title, body, updatedAt: new Date().toISOString() })
+        JSON.stringify({
+          type: editorType,
+          title,
+          body: serializedPreview.body,
+          blocks,
+          updatedAt: new Date().toISOString()
+        })
       );
-    } catch {}
+    } catch { }
   };
 
   useEffect(() => {
     if (!visible || initialData) return;
-    if (!title && !body) return;
+    if (!title && !serializedPreview.body && serializedPreview.photos.length === 0) return;
     const t = setTimeout(writeDraft, 600);
     return () => clearTimeout(t);
-  }, [title, body, visible, initialData, editorType]);
+  }, [title, blocks, visible, initialData, editorType]);
 
   const clearDraft = () => {
     try {
       storage.removeItem(STORAGE_KEY_DRAFT);
-    } catch {}
+    } catch { }
   };
 
   const hasUnsavedChanges = initialData
-    ? title !== snapshotRef.current.title ||
-      body !== snapshotRef.current.body ||
-      photos.map(String).join('|') !== snapshotRef.current.photoKey
-    : title.trim().length > 0 || body.trim().length > 0;
+    ? title !== snapshotRef.current.title || JSON.stringify(blocks) !== snapshotRef.current.blocksSig
+    : title.trim().length > 0 ||
+    serializedPreview.body.trim().length > 0 ||
+    serializedPreview.photos.length > 0;
 
   const handleCloseAttempt = () => {
     if (!hasUnsavedChanges) {
@@ -321,75 +524,88 @@ export function JournalEditor({
     }
 
     if (initialData) {
-      if (Platform.OS === 'web') {
-        if (window.confirm('Discard your changes?')) onClose();
-      } else {
-        Alert.alert('Discard changes?', 'Your edits to this page have not been saved.', [
-          { text: 'Keep Editing', style: 'cancel' },
-          { text: 'Discard', style: 'destructive', onPress: onClose }
-        ]);
-      }
+      setDialog({
+        title: 'Discard changes?',
+        message: 'Your edits to this page have not been saved.',
+        actions: [
+          { label: 'Keep editing', variant: 'secondary', onPress: () => setDialog(null) },
+          {
+            label: 'Discard',
+            variant: 'destructive',
+            onPress: () => {
+              setDialog(null);
+              onClose();
+            }
+          }
+        ]
+      });
       return;
     }
 
-    if (Platform.OS === 'web') {
-      if (window.confirm('Discard unsaved draft?')) {
-        clearDraft();
-        onClose();
-      }
-    } else {
-      Alert.alert('Unsaved Writing', 'Would you like to keep your draft or discard it?', [
+    setDialog({
+      title: 'Unsaved writing',
+      message: 'Keep this draft for later or discard it?',
+      actions: [
         {
-          text: 'Keep Draft',
+          label: 'Discard',
+          variant: 'destructive',
           onPress: () => {
-            writeDraft();
+            setDialog(null);
+            clearDraft();
             onClose();
           }
         },
         {
-          text: 'Discard',
-          style: 'destructive',
+          label: 'Keep draft',
+          variant: 'primary',
           onPress: () => {
-            clearDraft();
+            setDialog(null);
+            writeDraft();
             onClose();
           }
         }
-      ]);
-    }
+      ]
+    });
   };
 
-  const canSave = title.trim().length > 0 || body.trim().length > 0 || photos.length > 0;
+  const canSave =
+    title.trim().length > 0 ||
+    serializedPreview.body.trim().length > 0 ||
+    serializedPreview.photos.length > 0;
 
   const handleSave = () => {
     if (!canSave) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
     const finalTitle = title.trim() || 'Untitled';
-    const finalBody = body.trim();
-    const finalFormats = trimWithRanges(body, formats).ranges;
+    const packed = serializeBlocksForSave(blocks);
 
     clearDraft();
     onSave({
       id: initialData?.id,
       title: finalTitle,
-      body: finalBody,
+      body: packed.body,
       mood: moodName,
       moodColor: themeColor,
       fontFamily,
-      photos,
-      formats: finalFormats,
+      fontSize,
+      photos: packed.photos,
+      formats: packed.formats,
       dumpSnippets,
       dreamTheme,
-      folder
+      folder,
+      blocks: packed.blocks
     });
   };
 
+  const imageCount = useMemo(() => blocks.filter((b) => b.kind === 'image').length, [blocks]);
+
   const handlePickPhoto = async () => {
-    if (photos.length >= 4) {
-      if (Platform.OS === 'web') {
-        window.alert('You can add up to 4 photos to one page.');
-      } else {
-        Alert.alert('Photo limit', 'You can add up to 4 photos to one page.');
-      }
+    if (imageCount >= 4) {
+      setDialog({
+        title: 'Photo limit reached',
+        message: 'You can add up to 4 photos on one page.',
+        actions: [{ label: 'Okay', variant: 'primary', onPress: () => setDialog(null) }]
+      });
       return;
     }
     try {
@@ -400,7 +616,7 @@ export function JournalEditor({
       });
       if (!res.canceled && res.assets && res.assets.length > 0) {
         const sourceUri = res.assets[0].uri;
-        if (sourceUri && photos.length < 4) {
+        if (sourceUri && imageCount < 4) {
           let persistentUri = sourceUri;
           try {
             const dir = getJournalPhotosDir();
@@ -409,93 +625,406 @@ export function JournalEditor({
               if (!dirInfo.exists) {
                 await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
               }
-              const ext = sourceUri.split('.').pop() || 'jpg';
-              const filename = `journal_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
-              const targetUri = `${dir}${filename}`;
-              await FileSystem.copyAsync({ from: sourceUri, to: targetUri });
-              persistentUri = extractJournalPhotoFilename(targetUri);
+              const filename = extractJournalPhotoFilename(sourceUri);
+              const destUri = `${dir}${filename}`;
+              await FileSystem.copyAsync({ from: sourceUri, to: destUri });
+              persistentUri = filename;
             }
-          } catch (copyErr) {
-            if (__DEV__) {
-              console.warn('Failed to copy journal photo to document directory:', copyErr);
+          } catch { }
+
+          const curIdx = blocks.findIndex((b) => b.id === activeBlockId);
+          const targetIdx = curIdx >= 0 ? curIdx : blocks.length - 1;
+          const curBlock = blocks[targetIdx];
+          const imgBlock: EditorBlock = { id: makeBlockId(), kind: 'image', photo: persistentUri };
+          let nextFocusId = makeBlockId();
+          const nextBlocks = [...blocks];
+
+          if (curBlock && curBlock.kind !== 'image') {
+            const txt = curBlock.text || '';
+            const fmts = curBlock.formats || [];
+            const splitPos = Math.max(0, Math.min(selectionRef.current.start, txt.length));
+            const beforeRaw = txt.slice(0, splitPos).replace(/\n+$/, '');
+            const afterRaw = txt.slice(splitPos).replace(/^\n+/, '');
+            const beforeFmts = sliceRangesBetween(fmts, 0, beforeRaw.length);
+            const afterOffset = txt.length - afterRaw.length;
+            const afterFmts = sliceRangesBetween(fmts, afterOffset, txt.length);
+
+            if (beforeRaw.length === 0 && afterRaw.length === 0) {
+              const afterBlock: EditorBlock = { id: nextFocusId, kind: 'text', text: '', formats: [] };
+              nextBlocks.splice(targetIdx, 1, imgBlock, afterBlock);
+            } else {
+              const updatedCurrent: EditorBlock = {
+                ...curBlock,
+                text: beforeRaw,
+                formats: beforeFmts,
+              };
+              const afterBlock: EditorBlock = {
+                id: nextFocusId,
+                kind: 'text',
+                text: afterRaw,
+                formats: afterFmts,
+              };
+              nextBlocks.splice(targetIdx, 1, updatedCurrent, imgBlock, afterBlock);
             }
+          } else {
+            const afterBlock: EditorBlock = { id: nextFocusId, kind: 'text', text: '', formats: [] };
+            nextBlocks.splice(targetIdx + 1, 0, imgBlock, afterBlock);
           }
-          setPhotos((prev) => [...prev, persistentUri]);
+
+          setBlocks(nextBlocks);
+          pushHistoryNow(nextBlocks);
+          setOpenDropdown(null);
+          focusBlockAt(nextFocusId, 0);
         }
       }
-    } catch (pickerErr) {
-      if (__DEV__) {
-        console.warn('Image picker error:', pickerErr);
+    } catch { }
+  };
+
+  const handleRemoveImageBlock = (blockId: string) => {
+    Haptics.selectionAsync().catch(() => { });
+    const idx = blocks.findIndex((b) => b.id === blockId);
+    if (idx === -1) return;
+    let next = blocks.filter((b) => b.id !== blockId);
+    if (next.length === 0 || !next.some((b) => b.kind !== 'image')) {
+      const fresh: EditorBlock = { id: makeBlockId(), kind: 'text', text: '', formats: [] };
+      next = [...next, fresh];
+    }
+    setBlocks(next);
+    pushHistoryNow(next);
+    if (lightboxBlockId === blockId) {
+      setLightboxUri(null);
+      setLightboxBlockId(null);
+    }
+    const nearestText = next[Math.max(0, idx - 1)]?.kind !== 'image'
+      ? next[Math.max(0, idx - 1)]
+      : next.find((b) => b.kind !== 'image');
+    if (nearestText) setActiveBlockId(nearestText.id);
+  };
+
+  const handleBlockTextChange = (blockId: string, newText: string) => {
+    const idx = blocks.findIndex((b) => b.id === blockId);
+    if (idx === -1) return;
+    const block = blocks[idx];
+    const oldText = block.text || '';
+    if (newText === oldText) return;
+
+    const oldFormats = block.formats || [];
+
+    if (block.kind === 'todo') {
+      const nlPos = findInsertedNewlinePos(oldText, newText);
+      if (nlPos !== -1) {
+        const before = newText.slice(0, nlPos);
+        const after = newText.slice(nlPos + 1).replace(/^\n+/, '');
+
+        if (before.trim().length === 0 && after.trim().length === 0) {
+          const prevBlock = idx > 0 ? blocks[idx - 1] : null;
+          if (prevBlock?.kind === 'todo') {
+            const next = [...blocks];
+            next[idx] = { ...block, kind: 'text', checked: undefined, text: '', formats: [] };
+            setBlocks(next);
+            pushHistoryNow(next);
+            bumpBlockSync(blockId);
+            focusBlockAt(blockId, 0);
+          } else {
+            bumpBlockSync(blockId);
+            focusBlockAt(blockId, 0);
+          }
+          return;
+        }
+
+        const editedAll = applyTextEdit(oldFormats, oldText, newText, typingOverrideRef.current);
+        const newItemId = makeBlockId();
+        const beforeFormats = sliceRangesBetween(editedAll.ranges, 0, before.length);
+        const afterStart = nlPos + 1 + (newText.slice(nlPos + 1).length - after.length);
+        const afterFormats = sliceRangesBetween(editedAll.ranges, afterStart, newText.length);
+
+        const currentUpdated: EditorBlock = {
+          ...block,
+          text: before,
+          formats: beforeFormats,
+        };
+        const nextBlock: EditorBlock = {
+          id: newItemId,
+          kind: 'todo',
+          checked: false,
+          text: after,
+          formats: afterFormats,
+        };
+        const next = [...blocks];
+        next.splice(idx, 1, currentUpdated, nextBlock);
+        setBlocks(next);
+        pushHistoryNow(next);
+        if (beforeFormats.length > 0) bumpBlockSync(blockId);
+        focusBlockAt(newItemId, 0);
+        return;
+      }
+
+      const editRes = applyTextEdit(oldFormats, oldText, newText, typingOverrideRef.current);
+      const next = [...blocks];
+      next[idx] = { ...block, text: newText, formats: editRes.ranges };
+      setBlocks(next);
+      scheduleHistoryPush(next);
+      applySelection(editRes.cursor);
+      if (typingOverrideRef.current !== null) typingAnchorRef.current = { blockId, pos: editRes.cursor };
+      return;
+    }
+
+    const listEdit = handleTypographicListEdit(oldFormats, oldText, newText, typingOverrideRef.current);
+    const next = [...blocks];
+    next[idx] = { ...block, text: listEdit.text, formats: listEdit.ranges };
+    setBlocks(next);
+    const nextCursor = applySelection(listEdit.cursor);
+    if (listEdit.didTransform) {
+      pushHistoryNow(next);
+      if (listEdit.ranges.length > 0 || oldFormats.length > 0) bumpBlockSync(blockId);
+      flashForcedSelection(blockId, nextCursor);
+    } else {
+      scheduleHistoryPush(next);
+    }
+    if (typingOverrideRef.current !== null) typingAnchorRef.current = { blockId, pos: listEdit.cursor };
+  };
+
+  const unwrapTodoBlock = (blockId: string) => {
+    Haptics.selectionAsync().catch(() => { });
+    const idx = blocks.findIndex((b) => b.id === blockId);
+    if (idx === -1) return;
+    const block = blocks[idx];
+    if (block.kind !== 'todo') return;
+
+    const curText = block.text || '';
+    const prev = idx > 0 ? blocks[idx - 1] : null;
+    if (curText.length === 0 && prev && prev.kind === 'text') {
+      const prevLen = (prev.text || '').length;
+      const next = blocks.filter((b) => b.id !== blockId);
+      setBlocks(next);
+      pushHistoryNow(next);
+      focusBlockAt(prev.id, prevLen);
+      return;
+    }
+
+    const next = [...blocks];
+    next[idx] = { ...block, kind: 'text', checked: undefined };
+    setBlocks(next);
+    pushHistoryNow(next);
+    focusBlockAt(blockId, 0);
+  };
+
+  const handleBlockKeyPress = (blockId: string, e: any) => {
+    if (e?.nativeEvent?.key !== 'Backspace') return;
+    const idx = blocks.findIndex((b) => b.id === blockId);
+    if (idx === -1) return;
+    const block = blocks[idx];
+    const atStart = selectionRef.current.start === 0 && selectionRef.current.end === 0;
+    if (!atStart) return;
+
+    if (block.kind === 'todo') {
+      unwrapTodoBlock(blockId);
+      return;
+    }
+
+    if (block.kind === 'text' && (block.text || '').length === 0 && idx > 0) {
+      const prev = blocks[idx - 1];
+      if (prev.kind !== 'image') {
+        const prevLen = (prev.text || '').length;
+        const next = blocks.filter((b) => b.id !== blockId);
+        setBlocks(next);
+        pushHistoryNow(next);
+        focusBlockAt(prev.id, prevLen);
       }
     }
   };
 
-  const handleBodyChange = (nextText: string) => {
-    const prevText = body;
-    typingAnchorRef.current = null;
-
-    const edit = applyTextEdit(formats, prevText, nextText, typingOverrideRef.current);
-    setBody(nextText);
-    setFormats(edit.ranges);
-
-    const nextCursor = Math.max(0, Math.min(nextText.length, edit.cursor));
-    selectionRef.current = { start: nextCursor, end: nextCursor };
-    setSelection({ start: nextCursor, end: nextCursor });
-
-    if (Platform.OS === 'web') {
-      setForcedSelection(undefined);
-    } else {
-      setForcedSelection({ start: nextCursor, end: nextCursor });
-      requestAnimationFrame(() => setForcedSelection(undefined));
+  const handleBlockSelectionChange = (blockId: string, e: any) => {
+    const sel = e?.nativeEvent?.selection;
+    if (!sel) return;
+    if (activeBlockId !== blockId) {
+      setActiveBlockId(blockId);
     }
-  };
-
-  const handleBodySelectionChange = (e: any) => {
-    const sel = e.nativeEvent.selection;
     selectionRef.current = sel;
     setSelection(sel);
-    if (sel.start === sel.end) {
-      typingAnchorRef.current = sel.start;
+    if (
+      typingOverrideRef.current !== null &&
+      typingAnchorRef.current &&
+      (typingAnchorRef.current.blockId !== blockId || typingAnchorRef.current.pos !== sel.start)
+    ) {
+      typingAnchorRef.current = null;
       setTypingOverride(null);
     }
   };
 
-  const activeFormats = useMemo(() => {
-    return getActiveFormats(formats, selection.start, selection.end, typingOverride);
-  }, [formats, selection, typingOverride]);
+  const activeBlock = useMemo(
+    () => blocks.find((b) => b.id === activeBlockId) || blocks.find((b) => b.kind !== 'image') || blocks[0],
+    [blocks, activeBlockId]
+  );
+
+  const activeFormats = useMemo(
+    () =>
+      getActiveFormats(
+        activeBlock?.formats || [],
+        selection.start,
+        selection.end,
+        typingOverride
+      ),
+    [activeBlock, selection, typingOverride]
+  );
 
   const handleToggleFormat = (type: 'bold' | 'italic' | 'highlight') => {
-    const sStart = Math.min(selection.start, selection.end);
-    const sEnd = Math.max(selection.start, selection.end);
-    if (sEnd > sStart) {
-      setFormats(toggleFormat(formats, type, sStart, sEnd));
+    if (!activeBlock || activeBlock.kind === 'image') return;
+    const s = Math.min(selection.start, selection.end);
+    const e = Math.max(selection.start, selection.end);
+    if (e > s) {
+      const nextFormats = toggleFormat(activeBlock.formats || [], type, s, e);
+      const next = blocks.map((b) => (b.id === activeBlock.id ? { ...b, formats: nextFormats } : b));
+      setBlocks(next);
+      pushHistoryNow(next);
+      flashForcedSelection(activeBlock.id, { start: s, end: e }, 30);
+      blockInputRefs.current[activeBlock.id]?.focus?.();
     } else {
-      const nextActive = !activeFormats[type];
-      setTypingOverride({ ...(typingOverride || {}), [type]: nextActive });
+      typingAnchorRef.current = { blockId: activeBlock.id, pos: selectionRef.current.start };
+      setTypingOverride({ ...(typingOverride || {}), [type]: !activeFormats[type] });
     }
   };
 
-  const hasSelection = selection.end > selection.start;
-  const selectedSnippet = hasSelection ? body.slice(selection.start, selection.end) : '';
+  const curLineListInfo = useMemo(() => {
+    if (!activeBlock || activeBlock.kind !== 'text') return null;
+    const { lineText } = getLineRangeAtCursor(activeBlock.text || '', selection.start);
+    return detectTypographicListLine(lineText);
+  }, [activeBlock, selection.start]);
+
+  const handleToggleTodoMode = () => {
+    Haptics.selectionAsync().catch(() => { });
+    const idx = getTargetTextBlockIndex();
+    if (idx === -1) return;
+    const cur = blocks[idx];
+    if (cur.kind === 'todo') {
+      unwrapTodoBlock(cur.id);
+      return;
+    }
+
+    const fullText = cur.text || '';
+    const fullFormats = cur.formats || [];
+    const { lineStart, lineEnd, lineText } = getLineRangeAtCursor(fullText, selectionRef.current.start);
+    const listInfo = detectTypographicListLine(lineText);
+    const cleanLine = listInfo ? lineText.slice(listInfo.prefixLen) : lineText;
+    const cleanStart = lineStart + (listInfo ? listInfo.prefixLen : 0);
+    const todoId = makeBlockId();
+    const replacement: EditorBlock[] = [];
+    if (lineStart > 0) {
+      const aboveEnd = lineStart - 1;
+      replacement.push({ id: makeBlockId(), kind: 'text', text: fullText.slice(0, aboveEnd), formats: sliceRangesBetween(fullFormats, 0, aboveEnd) });
+    }
+    replacement.push({ id: todoId, kind: 'todo', checked: false, text: cleanLine, formats: sliceRangesBetween(fullFormats, cleanStart, lineEnd) });
+    if (lineEnd < fullText.length) {
+      const belowStart = lineEnd + 1;
+      replacement.push({ id: makeBlockId(), kind: 'text', text: fullText.slice(belowStart), formats: sliceRangesBetween(fullFormats, belowStart, fullText.length) });
+    }
+
+    const next = [...blocks];
+    next.splice(idx, 1, ...replacement);
+    setBlocks(next);
+    pushHistoryNow(next);
+    focusBlockAt(todoId, cleanLine.length);
+  };
+
+  const handleApplyListStyle = (targetKind: ListStyleKind) => {
+    Haptics.selectionAsync().catch(() => { });
+    const idx = getTargetTextBlockIndex();
+    if (idx === -1) return;
+    const cur = blocks[idx];
+    const wasTodo = cur.kind === 'todo';
+    const curFormats = cur.formats || [];
+    const res = toggleTypographicListAtCursor(cur.text || '', curFormats, wasTodo ? 0 : selectionRef.current.start, targetKind);
+    const next = [...blocks];
+    next[idx] = wasTodo
+      ? { id: cur.id, kind: 'text', text: res.text, formats: normalizeRanges(res.ranges, res.text.length) }
+      : { ...cur, text: res.text, formats: res.ranges };
+    setBlocks(next);
+    pushHistoryNow(next);
+    if (curFormats.length > 0) bumpBlockSync(cur.id);
+    focusBlockAt(cur.id, res.cursor);
+  };
+
+  const handleToggleTodoCheck = (blockId: string) => {
+    Haptics.selectionAsync().catch(() => { });
+    const next = blocks.map((b) =>
+      b.id === blockId && b.kind === 'todo' ? { ...b, checked: !b.checked } : b
+    );
+    setBlocks(next);
+    pushHistoryNow(next);
+  };
+
+  const stepHistory = (delta: -1 | 1) => {
+    const nextIdx = historyIdxRef.current + delta;
+    if (nextIdx < 0 || nextIdx >= historyRef.current.length) return;
+    Haptics.selectionAsync().catch(() => { });
+    historyIdxRef.current = nextIdx;
+    const snap = cloneBlocks(historyRef.current[nextIdx].blocks);
+    setBlocks(snap);
+    setTypingOverride(null);
+    if (!snap.some((b) => b.id === activeBlockId)) {
+      const firstText = snap.find((b) => b.kind !== 'image');
+      if (firstText) setActiveBlockId(firstText.id);
+    }
+    syncHistoryMeta();
+  };
+
+  const hasSelection = Boolean(activeBlock && activeBlock.kind !== 'image' && selection.end > selection.start);
+  const selectedSnippet =
+    hasSelection && activeBlock ? (activeBlock.text || '').slice(selection.start, selection.end) : '';
 
   const handleSendSelectionToDump = () => {
     if (!selectedSnippet.trim()) return;
     onSendSelectionToDump(selectedSnippet.trim());
     setDumpSnippets((prev) => [...prev, selectedSnippet.trim()]);
-    setSelection({ start: selection.end, end: selection.end });
+    applySelection(selection.end);
   };
 
-  const editorSpans = useMemo(() => {
-    return buildSpans(body, formats, dumpSnippets);
-  }, [body, formats, dumpSnippets]);
-
-  const wordCount = body.trim() ? body.trim().split(/\s+/).length : 0;
+  const wordCount = serializedPreview.body.trim()
+    ? serializedPreview.body.trim().split(/\s+/).length
+    : 0;
+  const readMinutes = wordCount > 0 ? Math.max(1, Math.ceil(wordCount / 200)) : 0;
+  const statsLabel = wordCount === 0 ? '0w' : `${wordCount}w · ${readMinutes}m`;
 
   const dateLabel = useMemo(() => {
     const raw = initialData?.createdAt ? new Date(initialData.createdAt) : new Date();
     const d = isNaN(raw.getTime()) ? new Date() : raw;
     return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   }, [initialData, visible]);
+
+  const activeDream = DREAM_MODES.find((dm) => dm.id === dreamTheme) || DREAM_MODES[0];
+  const ActiveDreamIcon = activeDream.Icon;
+  const activeFontMeta = FONT_OPTIONS.find((opt) => opt.id === fontFamily) || FONT_OPTIONS[0];
+  const hasThemeTint = Boolean(
+    themeColor &&
+    themeColor !== '#2B2521' &&
+    themeColor !== '#292522' &&
+    themeColor !== Palette.obsidianBorder
+  );
+  const ambientColor = hasThemeTint ? themeColor : undefined;
+  const bodyLineHeight = computeLineHeight(fontSize, fontFamily);
+  const activeAccent = ambientColor || Palette.warmApricot;
+
+  const firstTextBlockId = useMemo(
+    () => blocks.find((b) => b.kind !== 'image')?.id || '',
+    [blocks]
+  );
+
+  const isBlankCanvas =
+    serializedPreview.body.trim().length === 0 && serializedPreview.photos.length === 0;
+
+  const emptyBodyPlaceholder =
+    editorType === 'dream'
+      ? 'What happened? Who was there? How did it feel?'
+      : editorType === 'note'
+        ? 'Start writing...'
+        : 'What stayed with you today?';
+
+  const toggleDropdown = (name: 'theme' | 'dream' | 'folder' | 'typography') => {
+    setOpenSubPicker(null);
+    setOpenDropdown((prev) => (prev === name ? null : name));
+  };
+
+  const curIsList = curLineListInfo !== null;
 
   return (
     <Modal
@@ -508,29 +1037,61 @@ export function JournalEditor({
         style={styles.modalOverlay}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View
-          style={[
-            styles.sheetContainer,
-            paperMode ? styles.sheetPaper : styles.sheetDark
-          ]}
-        >
-          <View style={styles.headerRow}>
+        <View style={[styles.sheetContainer, { backgroundColor: '#0C0A09' }]}>
+          {ambientColor && (
+            <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+              <Svg width="100%" height="100%">
+                <Defs>
+                  <LinearGradient id="editorAmbientWashFull" x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0" stopColor={ambientColor} stopOpacity="0.30" />
+                    <Stop offset="0.5" stopColor={ambientColor} stopOpacity="0.17" />
+                    <Stop offset="1" stopColor={ambientColor} stopOpacity="0.10" />
+                  </LinearGradient>
+                </Defs>
+                <Rect x="0" y="0" width="100%" height="100%" fill="url(#editorAmbientWashFull)" />
+              </Svg>
+            </View>
+          )}
+
+          <View
+            style={[
+              styles.headerRow,
+              { paddingTop: Platform.OS === 'ios' ? Math.max(insets.top, 8) : 6 }
+            ]}
+          >
             <Pressable onPress={handleCloseAttempt} style={styles.headerBtn}>
-              <Text style={[styles.cancelText, paperMode ? { color: '#667770' } : { color: '#A89E96' }]}>
-                Cancel
-              </Text>
+              <Text style={styles.cancelText}>Cancel</Text>
             </Pressable>
 
-            <View style={styles.headerTitleWrap}>
-              <Text style={[styles.headerTitle, paperMode ? { color: '#1B2420' } : { color: '#FAF5EE' }]}>
-                {editorType === 'entry' ? 'Daily Journal' : editorType === 'dream' ? 'Dream Journal' : 'Note'}
+            <View
+              pointerEvents="none"
+              style={[
+                styles.headerTitleOverlay,
+                { top: Platform.OS === 'ios' ? Math.max(insets.top, 8) : 6 }
+              ]}
+            >
+              <Text style={styles.headerTitle}>
+                {editorType === 'entry' ? 'Daily entry' : editorType === 'dream' ? 'Dream' : 'Note'}
               </Text>
-              <Text style={[styles.headerDate, paperMode ? { color: '#667770' } : { color: '#A89E96' }]}>
-                {dateLabel}
-              </Text>
+              <Text style={styles.headerDate}>{dateLabel}</Text>
             </View>
 
             <View style={styles.headerActions}>
+              <Pressable
+                onPress={() => {
+                  setPreviewMode((prev) => !prev);
+                  setOpenDropdown(null);
+                }}
+                style={[styles.headerIconBtn, previewMode && styles.headerIconBtnActive]}
+                accessibilityLabel={previewMode ? 'Switch to write mode' : 'Switch to preview mode'}
+              >
+                {previewMode ? (
+                  <Edit3 size={15} color={activeAccent} strokeWidth={1.9} />
+                ) : (
+                  <Eye size={15} color="#A89E96" strokeWidth={1.9} />
+                )}
+              </Pressable>
+
               {Boolean(initialData?.id && onDelete) && (
                 <Pressable
                   onPress={() => {
@@ -542,9 +1103,10 @@ export function JournalEditor({
                   style={styles.deleteBtn}
                   accessibilityLabel="Delete entry"
                 >
-                  <Trash2 size={17} color="#C86658" strokeWidth={1.7} />
+                  <Trash2 size={15} color="#C86658" strokeWidth={1.8} />
                 </Pressable>
               )}
+
               <Pressable
                 onPress={handleSave}
                 disabled={!canSave}
@@ -553,614 +1115,854 @@ export function JournalEditor({
                 accessibilityState={{ disabled: !canSave }}
                 style={[
                   styles.saveBtn,
-                  paperMode ? styles.saveBtnPaper : styles.saveBtnDark,
-                  !canSave && styles.saveBtnDisabled
+                  canSave ? styles.saveBtnActive : styles.saveBtnDisabled,
+                  canSave && ambientColor ? { backgroundColor: ambientColor } : null
                 ]}
               >
-                <Text style={[styles.saveBtnText, paperMode && styles.saveBtnTextPaper]}>Save</Text>
+                <Text style={[styles.saveBtnText, !canSave && styles.saveBtnTextDisabled]}>
+                  Save
+                </Text>
               </Pressable>
             </View>
           </View>
+
+          <View style={styles.metaPillRow}>
+            {!focusMode && editorType === 'dream' && (
+              <Pressable
+                style={[
+                  styles.metaPill,
+                  {
+                    borderColor: `${activeDream.color}66`,
+                    backgroundColor: `${activeDream.color}22`,
+                  },
+                  openDropdown === 'dream' && { borderColor: activeDream.color }
+                ]}
+                onPress={() => toggleDropdown('dream')}
+                accessibilityLabel="Choose dream mode"
+              >
+                <ActiveDreamIcon size={13} color={activeDream.color} strokeWidth={2} />
+                <Text style={[styles.metaPillText, { color: '#FAF5EE' }]}>{activeDream.label}</Text>
+                <ChevronDown size={13} color="#FAF5EE" />
+              </Pressable>
+            )}
+
+            {!focusMode && editorType === 'note' && (
+              <Pressable
+                style={[
+                  styles.metaPill,
+                  openDropdown === 'folder' && styles.metaPillActive
+                ]}
+                onPress={() => toggleDropdown('folder')}
+                accessibilityLabel="Choose folder"
+              >
+                <Folder size={13} color={activeAccent} strokeWidth={1.9} />
+                <Text style={styles.metaPillText} numberOfLines={1}>
+                  {folder || 'No Folder'}
+                </Text>
+                <ChevronDown size={13} color="#A89E96" />
+              </Pressable>
+            )}
+
+            {!focusMode && editorType !== 'dream' && (
+              <Pressable
+                style={[
+                  styles.metaPalettePill,
+                  ambientColor
+                    ? {
+                      borderColor: `${ambientColor}88`,
+                      backgroundColor: `${ambientColor}28`,
+                    }
+                    : null,
+                  openDropdown === 'theme' && !ambientColor && styles.metaPillActive
+                ]}
+                onPress={() => toggleDropdown('theme')}
+                accessibilityLabel="Choose page theme"
+              >
+                <PaletteIcon
+                  size={15}
+                  color={ambientColor ? '#FAF5EE' : '#C7B9AB'}
+                  strokeWidth={1.9}
+                />
+                {ambientColor && (
+                  <View style={[styles.metaThemeDot, { backgroundColor: ambientColor }]} />
+                )}
+                <ChevronDown size={12} color={ambientColor ? '#FAF5EE' : '#A89E96'} />
+              </Pressable>
+            )}
+
+            <View style={styles.metaRightGroup}>
+              {[
+                { label: 'Undo', delta: -1 as const, enabled: historyMeta.canUndo, Icon: Undo2 },
+                { label: 'Redo', delta: 1 as const, enabled: historyMeta.canRedo, Icon: Redo2 },
+              ].map(({ label, delta, enabled, Icon }) => (
+                <Pressable
+                  key={label}
+                  onPress={() => stepHistory(delta)}
+                  disabled={!enabled}
+                  style={[styles.historyMainBtn, !enabled && styles.historyMainBtnDisabled]}
+                  accessibilityLabel={label}
+                >
+                  <Icon size={13.5} color={enabled ? '#FAF5EE' : '#5E554E'} />
+                </Pressable>
+              ))}
+
+              <Pressable
+                style={[styles.metaPill, focusMode && { borderColor: activeAccent, backgroundColor: `${activeAccent}22` }]}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => { });
+                  setFocusMode((prev) => !prev);
+                  setOpenDropdown(null);
+                }}
+                accessibilityLabel={focusMode ? 'Exit focus mode' : 'Enter focus mode'}
+              >
+                {focusMode
+                  ? <Minimize2 size={12.5} color={activeAccent} strokeWidth={2} />
+                  : <Maximize2 size={12.5} color="#A89E96" strokeWidth={1.9} />}
+                <Text style={[styles.metaPillText, focusMode && { color: activeAccent }]}>
+                  {focusMode ? 'Focused' : 'Focus'}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+
+          {!focusMode && openDropdown && openDropdown !== 'typography' && (
+            <View style={styles.dropdownPanel}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={openDropdown === 'theme' ? styles.paletteRow : styles.pillsRow}
+              >
+                {openDropdown === 'theme' && PAGE_THEMES.map((th) => {
+                  const isSel = th.id === 'none' ? !ambientColor : themeColor === th.color;
+                  return (
+                    <Pressable
+                      key={th.id}
+                      style={[styles.colorDot, { backgroundColor: th.color }, isSel && styles.colorDotActive]}
+                      onPress={() => {
+                        Haptics.selectionAsync().catch(() => { });
+                        setThemeColor(th.id === 'none' ? '' : th.color);
+                        setMoodName(undefined);
+                        setOpenDropdown(null);
+                      }}
+                      accessibilityLabel={th.id === 'none' ? 'Default page theme' : `${th.label} page theme`}
+                    >
+                      {isSel && <Check size={13} color={th.id === 'none' ? '#FAF5EE' : '#0C0A09'} strokeWidth={3} />}
+                    </Pressable>
+                  );
+                })}
+
+                {openDropdown === 'dream' && DREAM_MODES.map((dm) => {
+                  const isSel = dreamTheme === dm.id;
+                  const ModeIcon = dm.Icon;
+                  return (
+                    <Pressable
+                      key={dm.id}
+                      style={[styles.modePill, { borderColor: isSel ? dm.color : `${dm.color}55`, backgroundColor: isSel ? `${dm.color}33` : `${dm.color}14`, borderWidth: isSel ? 1.6 : 1 }]}
+                      onPress={() => {
+                        Haptics.selectionAsync().catch(() => { });
+                        setDreamTheme(dm.id);
+                        setThemeColor(dm.color);
+                        setOpenDropdown(null);
+                      }}
+                    >
+                      <ModeIcon size={14} color={dm.color} strokeWidth={isSel ? 2.2 : 1.7} />
+                      <Text style={[styles.modePillText, isSel && { fontWeight: '600' }]}>{dm.label}</Text>
+                    </Pressable>
+                  );
+                })}
+
+                {openDropdown === 'folder' && ['', ...folders.map((f) => f.name)].map((name) => {
+                  const isSel = name === '' ? !folder : (folder || '').trim().toLowerCase() === name.trim().toLowerCase();
+                  return (
+                    <Pressable
+                      key={name || '__none__'}
+                      style={[styles.folderPill, isSel && styles.folderPillActive]}
+                      onPress={() => {
+                        setFolder(name);
+                        setOpenDropdown(null);
+                      }}
+                    >
+                      <Text style={[styles.folderPillText, isSel && styles.folderPillTextActive]}>
+                        {name || 'No Folder'}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          )}
 
           <ScrollView
             style={styles.editorScroll}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
+            onTouchStart={() => {
+              if (openSubPicker) setOpenSubPicker(null);
+              if (openDropdown) setOpenDropdown(null);
+            }}
           >
-            {editorType === 'dream' && (
-              <View style={styles.configStrip}>
-                <Text style={styles.configLabel}>Dream Mode</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillsRow}>
-                  {DREAM_MODES.map((dm) => {
-                    const isSel = dreamTheme === dm.id;
-                    const ModeIcon = dm.Icon;
-                    return (
-                      <Pressable
-                        key={dm.id}
-                        style={[
-                          styles.modePill,
-                          {
-                            borderColor: isSel ? dm.color : dm.color + '55',
-                            backgroundColor: isSel ? dm.color + '33' : dm.color + '12',
-                            borderWidth: isSel ? 1.8 : 1.2,
-                          }
-                        ]}
-                        onPress={() => {
-                          setDreamTheme(dm.id);
-                          setThemeColor(dm.color);
-                        }}
-                      >
-                        <ModeIcon size={14} color={dm.color} strokeWidth={isSel ? 2.2 : 1.6} />
-                        <Text style={[styles.modePillText, isSel ? { fontWeight: '600' } : null]}>
-                          {dm.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-              </View>
-            )}
-
-            {editorType === 'note' && (
-              <View style={styles.configStrip}>
-                <Text style={styles.configLabel}>Folder</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillsRow}>
-                  <Pressable
-                    style={[styles.folderPill, !folder ? styles.folderPillActive : null]}
-                    onPress={() => setFolder('')}
-                  >
-                    <Text style={[styles.folderPillText, !folder ? styles.folderPillTextActive : null]}>
-                      No Folder
-                    </Text>
-                  </Pressable>
-                  {folders.map((f) => {
-                    const isSel = (folder || '').trim().toLowerCase() === f.name.trim().toLowerCase();
-                    return (
-                      <Pressable
-                        key={f.id}
-                        style={[styles.folderPill, isSel ? styles.folderPillActive : null]}
-                        onPress={() => setFolder(f.name)}
-                      >
-                        <Text style={[styles.folderPillText, isSel ? styles.folderPillTextActive : null]}>
-                          {f.name}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-              </View>
-            )}
-
-            {editorType !== 'dream' && (
-              <View style={styles.configStrip}>
-                <Text style={styles.configLabel}>Mood Tone</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.paletteRow}>
-                  {EMOTION_THEMES.map((th) => {
-                    const isSel = th.id === 'none'
-                      ? (!themeColor || themeColor === Palette.obsidianBorder)
-                      : themeColor === th.color;
-                    return (
-                      <Pressable
-                        key={th.id}
-                        style={[
-                          styles.colorDot,
-                          { backgroundColor: th.color },
-                          isSel ? styles.colorDotActive : null
-                        ]}
-                        onPress={() => {
-                          if (th.id === 'none') {
-                            setThemeColor('');
-                            setMoodName(undefined);
-                          } else {
-                            setThemeColor(th.color);
-                            setMoodName(th.label as MoodType);
-                          }
-                        }}
-                        accessibilityLabel={th.label}
-                      >
-                        {isSel && <Check size={12} color="#0C0A09" strokeWidth={3} />}
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-              </View>
-            )}
-
-            <View
-              style={[
-                styles.canvas,
-                paperMode ? styles.canvasPaper : styles.canvasDark
-              ]}
-            >
+            <View style={styles.canvas}>
               <TextInput
-                style={[
-                  styles.titleInput,
-                  paperMode ? { color: '#1B2420' } : { color: '#FAF5EE' }
-                ]}
-                placeholder="Title (optional)"
-                placeholderTextColor={paperMode ? '#7A8C84' : Palette.obsidianTextSubtle}
+                style={styles.titleInput}
+                placeholder="Title"
+                placeholderTextColor="#6E655E"
                 value={title}
                 onChangeText={setTitle}
               />
 
-              {photos.length > 0 && (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photosRow}>
-                  {photos.map((photo, idx) => (
-                    <View key={`${String(photo)}_${idx}`} style={styles.photoThumb}>
-                      <Image source={resolveJournalPhotoUri(photo)} style={styles.photoImg} contentFit="cover" transition={150} />
+              <View style={styles.blocksContainer}>
+                {blocks.map((block) => {
+                  if (block.kind === 'image' && block.photo !== undefined) {
+                    const uri = resolveJournalPhotoUri(block.photo);
+                    return (
+                      <View key={block.id} style={styles.inlineImageWrap}>
+                        <Pressable
+                          onPress={() => {
+                            setLightboxUri(typeof uri === 'string' ? uri : null);
+                            setLightboxBlockId(block.id);
+                          }}
+                          accessibilityLabel="View full screen photo"
+                        >
+                          <Image
+                            source={uri}
+                            style={styles.inlineImage}
+                            contentFit="cover"
+                            transition={150}
+                          />
+                        </Pressable>
+                        {!previewMode && (
+                          <Pressable
+                            style={styles.inlineImageRemoveBtn}
+                            onPress={() => handleRemoveImageBlock(block.id)}
+                            accessibilityLabel="Remove photo"
+                          >
+                            <X size={14} color="#FAF5EE" />
+                          </Pressable>
+                        )}
+                      </View>
+                    );
+                  }
+
+                  const textVal = block.text || '';
+                  const hasInlineFormats = (block.formats || []).length > 0 || dumpSnippets.length > 0;
+                  const spans = hasInlineFormats ? buildSpans(textVal, block.formats || [], dumpSnippets) : [];
+                  const isTodo = block.kind === 'todo';
+                  const isChecked = isTodo && Boolean(block.checked);
+                  const showHint = isBlankCanvas && block.id === firstTextBlockId;
+                  const placeholderText = showHint
+                    ? emptyBodyPlaceholder
+                    : isTodo
+                      ? 'To-do'
+                      : '';
+                  const shouldAutoFocus =
+                    pendingFocusId === block.id || (!initialData && block.id === firstTextBlockId);
+
+                  const sharedTextStyle = [
+                    font(fontFamily, '400'),
+                    {
+                      fontSize,
+                      lineHeight: bodyLineHeight,
+                      color: isChecked ? '#7D746D' : '#FAF5EE',
+                      textDecorationLine: (isChecked ? 'line-through' : 'none') as 'line-through' | 'none',
+                    }
+                  ];
+                  const spanNodes = hasInlineFormats
+                    ? spans.map((sp, i) => (
+                      <Text key={i} style={spanTextStyle(sp, fontFamily, isChecked, ambientColor)}>
+                        {sp.text}
+                      </Text>
+                    ))
+                    : null;
+
+                  return (
+                    <View
+                      key={`${block.id}_${syncRevMap[block.id] || 0}`}
+                      style={[styles.blockRowWrap, isTodo && styles.blockRowIndented]}
+                    >
+                      {isTodo && (
+                        <Pressable
+                          onPress={() => handleToggleTodoCheck(block.id)}
+                          style={styles.todoCheckboxTouch}
+                          hitSlop={6}
+                          accessibilityLabel={isChecked ? 'Uncheck item' : 'Check item'}
+                        >
+                          {isChecked
+                            ? <SquareCheck size={19} color={activeAccent} strokeWidth={2.1} />
+                            : <Square size={19} color="#8E847B" strokeWidth={1.8} />}
+                        </Pressable>
+                      )}
+
+                      {previewMode ? (
+                        <Text style={[styles.blockReadText, sharedTextStyle]}>
+                          {spanNodes || textVal || ' '}
+                        </Text>
+                      ) : (
+                        <TextInput
+                          ref={(r) => {
+                            if (r) blockInputRefs.current[block.id] = r;
+                            else delete blockInputRefs.current[block.id];
+                          }}
+                          style={[styles.blockInput, sharedTextStyle, { minHeight: blocks.length === 1 ? 260 : bodyLineHeight + 6 }]}
+                          placeholder={placeholderText}
+                          placeholderTextColor="#6E655E"
+                          multiline
+                          autoFocus={shouldAutoFocus}
+                          {...(!hasInlineFormats || Platform.OS === 'web' ? { value: textVal } : {})}
+                          onFocus={() => {
+                            setActiveBlockId(block.id);
+                            if (pendingFocusId === block.id) setPendingFocusId(null);
+                          }}
+                          onChangeText={(txt) => handleBlockTextChange(block.id, txt)}
+                          onKeyPress={(ev) => handleBlockKeyPress(block.id, ev)}
+                          onSelectionChange={(ev) => handleBlockSelectionChange(block.id, ev)}
+                          selection={forcedSelection?.blockId === block.id ? forcedSelection.range : undefined}
+                          textAlignVertical="top"
+                        >
+                          {!hasInlineFormats || Platform.OS === 'web' ? null : spanNodes}
+                        </TextInput>
+                      )}
+
+                      {isTodo && !previewMode && (
+                        <Pressable
+                          onPress={() => unwrapTodoBlock(block.id)}
+                          style={styles.todoUnwrapBtn}
+                          hitSlop={6}
+                          accessibilityLabel="Remove to-do"
+                        >
+                          <X size={14} color="#7D746D" />
+                        </Pressable>
+                      )}
+                    </View>
+                  );
+                })}
+              </View>
+
+              {dumpSnippets.length > 0 && (
+                <View style={styles.snippetsContainer}>
+                  {dumpSnippets.map((ds, idx) => (
+                    <View key={`dump_${idx}`} style={styles.dumpBadge}>
                       <Pressable
-                        style={styles.photoRemove}
-                        onPress={() => setPhotos(photos.filter((_, i) => i !== idx))}
-                        accessibilityLabel="Remove photo"
+                        style={styles.dumpBadgeMain}
+                        onPress={onOpenDump}
+                        accessibilityLabel="Open Thought Dump"
                       >
-                        <X size={11} color="#FAF5EE" />
+                        <Text style={styles.dumpBadgeText} numberOfLines={1}>
+                          {ds}
+                        </Text>
+                        <ThoughtDumpIcon size={12} color={Palette.warmApricot} />
+                      </Pressable>
+                      <Pressable
+                        style={styles.dumpRemoveBtn}
+                        onPress={() => setDumpSnippets((prev) => prev.filter((_, i) => i !== idx))}
+                        accessibilityLabel="Unlink dump item"
+                      >
+                        <X size={10} color="#FAF5EE" />
                       </Pressable>
                     </View>
                   ))}
-                </ScrollView>
-              )}
-
-              {previewMode ? (
-                <FormattedTextView
-                  text={body || 'Nothing written yet.'}
-                  formats={formats}
-                  dumpSnippets={dumpSnippets}
-                  fontFamily={fontFamily}
-                  isPaperMode={paperMode}
-                  onOpenDump={onOpenDump}
-                />
-              ) : (
-                <View style={{ flex: 1 }}>
-                  <TextInput
-                    ref={bodyInputRef}
-                    style={[
-                      styles.bodyInput,
-                      font(fontFamily, '400'),
-                      fontFamily === 'serif' ? { fontSize: 16.5, lineHeight: 25 } : null,
-                      paperMode ? { color: '#2B3530' } : { color: '#FAF5EE' }
-                    ]}
-                    placeholder="Start writing freely..."
-                    placeholderTextColor={paperMode ? '#7A8C84' : Palette.obsidianTextSubtle}
-                    multiline
-                    autoFocus
-                    {...(Platform.OS === 'web' ? { value: body } : {})}
-                    onChangeText={handleBodyChange}
-                    onSelectionChange={handleBodySelectionChange}
-                    selection={forcedSelection}
-                    textAlignVertical="top"
-                  >
-                    {Platform.OS === 'web'
-                      ? null
-                      : editorSpans.map((span, idx) => (
-                        <Text key={idx} style={spanTextStyle(span, fontFamily, paperMode)}>
-                          {span.text}
-                        </Text>
-                      ))}
-                  </TextInput>
-
-                  {dumpSnippets.length > 0 && (
-                    <View style={styles.snippetsContainer}>
-                      {dumpSnippets.map((ds, idx) => (
-                        <View key={`dump_${idx}`} style={styles.dumpBadge}>
-                          <Pressable
-                            style={styles.dumpBadgeMain}
-                            onPress={onOpenDump}
-                            accessibilityLabel="Open Thought Dump"
-                          >
-                            <Text style={styles.dumpBadgeText} numberOfLines={1}>
-                              {ds}
-                            </Text>
-                            <ThoughtDumpIcon size={12} color={Palette.warmApricot} />
-                          </Pressable>
-                          <Pressable
-                            style={styles.dumpRemoveBtn}
-                            onPress={() => setDumpSnippets((prev) => prev.filter((_, i) => i !== idx))}
-                            accessibilityLabel="Unlink dump item"
-                          >
-                            <X size={10} color="#FAF5EE" />
-                          </Pressable>
-                        </View>
-                      ))}
-                    </View>
-                  )}
                 </View>
               )}
             </View>
           </ScrollView>
 
-          {showTypographyMenu && (
-            <View style={styles.typographyPopover}>
-              <View style={styles.popoverSection}>
-                <Text style={styles.popoverSectionTitle}>Font</Text>
-                <View style={styles.popoverRow}>
-                  {(['serif', 'sans', 'mono'] as const).map((f) => (
-                    <Pressable
-                      key={f}
-                      style={[
-                        styles.fontOptionPill,
-                        fontFamily === f ? styles.fontOptionPillActive : null
-                      ]}
-                      onPress={() => setFontFamily(f)}
-                    >
-                      <Text
-                        style={[
-                          styles.fontOptionPillText,
-                          fontFamily === f ? styles.fontOptionPillTextActive : null
-                        ]}
+          {!previewMode && hasSelection && selectedSnippet.trim().length > 0 && openDropdown !== 'typography' && (
+            <Pressable
+              onPress={handleSendSelectionToDump}
+              accessibilityLabel="Send to Thought Dump"
+              style={[
+                styles.selectionDumpPill,
+                { bottom: Math.max(insets.bottom + 8, 12) + 56 }
+              ]}
+            >
+              <ThoughtDumpIcon size={14} color={activeAccent} />
+              <Text style={styles.selectionDumpPillText}>Send to Thought Dump</Text>
+            </Pressable>
+          )}
+
+          <View
+            style={[
+              styles.toolbarDockWrap,
+              openDropdown === 'typography' && styles.toolbarDockWrapExpanded,
+              { marginBottom: Math.max(insets.bottom + 8, 12) }
+            ]}
+            onLayout={(e) => {
+              const h = Math.round(e.nativeEvent.layout.height);
+              if (h > 0 && h !== toolbarHeight) setToolbarHeight(h);
+            }}
+          >
+            <View
+              style={[
+                styles.toolbar,
+                openDropdown === 'typography' && styles.toolbarExpanded
+              ]}
+            >
+              {openDropdown === 'typography' && (
+                <Animated.View style={[styles.toolbarExpandedSection, trayAnimatedStyle]}>
+                  <View style={styles.toolbarControlsRow}>
+                    {[
+                      {
+                        key: 'font',
+                        flex: 1.25,
+                        label: activeFontMeta.label,
+                        a11y: 'Select font dropdown',
+                        active: openSubPicker === 'font',
+                        hasChevron: true,
+                        textExtra: font(fontFamily, '500'),
+                        icon: null,
+                        onPress: () => setOpenSubPicker((p) => (p === 'font' ? null : 'font')),
+                      },
+                      {
+                        key: 'list',
+                        flex: 1.05,
+                        label: curLineListInfo ? LIST_STYLE_OPTIONS.find((o) => o.id === curLineListInfo.kind)?.label || 'List' : 'List',
+                        a11y: 'Select list style dropdown',
+                        active: curIsList || openSubPicker === 'list',
+                        hasChevron: true,
+                        isOpen: openSubPicker === 'list',
+                        icon: curLineListInfo
+                          ? renderListMarkerIcon(curLineListInfo.kind, activeAccent)
+                          : <List size={14} color={openSubPicker === 'list' ? activeAccent : '#C7B9AB'} />,
+                        onPress: () => setOpenSubPicker((p) => (p === 'list' ? null : 'list')),
+                      },
+                      {
+                        key: 'todo',
+                        flex: 0.92,
+                        label: 'To-do',
+                        a11y: 'To-do checklist',
+                        active: activeBlock?.kind === 'todo',
+                        hasChevron: false,
+                        icon: <SquareCheck size={14} color={activeBlock?.kind === 'todo' ? activeAccent : '#C7B9AB'} strokeWidth={2} />,
+                        onPress: () => {
+                          setOpenSubPicker(null);
+                          handleToggleTodoMode();
+                        },
+                      },
+                      {
+                        key: 'size',
+                        flex: 0.82,
+                        label: String(fontSize),
+                        a11y: 'Select font size dropdown',
+                        active: openSubPicker === 'size',
+                        hasChevron: true,
+                        icon: null,
+                        onPress: () => setOpenSubPicker((p) => (p === 'size' ? null : 'size')),
+                      },
+                    ].map((pill) => (
+                      <Pressable
+                        key={pill.key}
+                        style={[styles.expandedPillBtn, { flex: pill.flex }, pill.active && { backgroundColor: `${activeAccent}22`, borderColor: activeAccent }]}
+                        onPress={pill.onPress}
+                        accessibilityLabel={pill.a11y}
                       >
-                        {f.toUpperCase()}
-                      </Text>
+                        {pill.icon}
+                        <Text style={[styles.expandedPillText, pill.textExtra, pill.active && { color: activeAccent }]} numberOfLines={1}>
+                          {pill.label}
+                        </Text>
+                        {pill.hasChevron && (
+                          (pill.isOpen ?? pill.active)
+                            ? <ChevronUp size={13} color={pill.active ? activeAccent : '#A89E96'} />
+                            : <ChevronDown size={13} color={pill.active ? activeAccent : '#A89E96'} />
+                        )}
+                      </Pressable>
+                    ))}
+                  </View>
+
+                  <View style={styles.toolbarDivider} />
+                </Animated.View>
+              )}
+
+              <View style={styles.toolbarBaseRow}>
+                <View style={styles.toolbarLeft}>
+                  <Pressable
+                    style={[styles.toolbarBtn, openDropdown === 'typography' && styles.toolbarBtnActive]}
+                    onPress={() => toggleDropdown('typography')}
+                    accessibilityLabel="Font, list, to-do, and size"
+                  >
+                    <TypographyGlyph size={18} color={openDropdown === 'typography' ? activeAccent : '#C7B9AB'} />
+                  </Pressable>
+
+                  {[
+                    { key: 'bold' as const, label: 'Toggle bold', Icon: Bold },
+                    { key: 'italic' as const, label: 'Toggle italic', Icon: Italic },
+                    { key: 'highlight' as const, label: 'Highlight text', Icon: Highlighter },
+                  ].map(({ key, label, Icon }) => (
+                    <Pressable
+                      key={key}
+                      style={[styles.toolbarBtn, activeFormats[key] && styles.toolbarBtnActive]}
+                      onPress={() => handleToggleFormat(key)}
+                      accessibilityLabel={label}
+                    >
+                      <Icon size={16} color={activeFormats[key] ? activeAccent : '#C7B9AB'} />
                     </Pressable>
                   ))}
-                </View>
-              </View>
 
-              <View style={[styles.popoverSection, { marginTop: 12 }]}>
-                <Text style={styles.popoverSectionTitle}>Paper Canvas</Text>
-                <View style={styles.popoverRow}>
-                  <Pressable
-                    style={[
-                      styles.fontOptionPill,
-                      !paperMode ? styles.fontOptionPillActive : null
-                    ]}
-                    onPress={() => setPaperMode(false)}
-                  >
-                    <Text style={[styles.fontOptionPillText, !paperMode ? styles.fontOptionPillTextActive : null]}>
-                      Obsidian
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    style={[
-                      styles.fontOptionPill,
-                      paperMode ? styles.fontOptionPillActive : null
-                    ]}
-                    onPress={() => setPaperMode(true)}
-                  >
-                    <Text style={[styles.fontOptionPillText, paperMode ? styles.fontOptionPillTextActive : null]}>
-                      Warm Paper
-                    </Text>
+                  <Pressable style={styles.toolbarBtn} onPress={handlePickPhoto} accessibilityLabel="Insert photo at cursor">
+                    <ImageIcon size={16} color="#C7B9AB" />
                   </Pressable>
                 </View>
+
+                <Text style={styles.wordCountText}>{statsLabel}</Text>
               </View>
             </View>
-          )}
-
-          {!previewMode && hasSelection && selectedSnippet.trim().length > 0 && (
-            <View style={styles.selectionBar}>
-              <Pressable
-                style={styles.selectionDumpBtn}
-                onPress={handleSendSelectionToDump}
-                accessibilityLabel="Send to Thought Dump"
-              >
-                <ThoughtDumpIcon size={14} color="#0C0A09" />
-                <Text style={styles.selectionDumpText}>Dump</Text>
-              </Pressable>
-              <View style={styles.selectionDivider} />
-              <Pressable
-                style={[
-                  styles.selectionFormatBtn,
-                  activeFormats.highlight ? styles.selectionFormatBtnActive : null
-                ]}
-                onPress={() => handleToggleFormat('highlight')}
-                accessibilityLabel="Highlight text"
-              >
-                <Highlighter size={13} color={Palette.warmApricot} />
-                <Text style={styles.selectionFormatText}>Highlight</Text>
-              </Pressable>
-            </View>
-          )}
-
-          <View style={[styles.toolbar, paperMode ? styles.toolbarPaper : styles.toolbarDark]}>
-            <View style={styles.toolbarLeft}>
-              <Pressable
-                style={[
-                  styles.toolbarBtn,
-                  showTypographyMenu ? styles.toolbarBtnActive : null
-                ]}
-                onPress={() => setShowTypographyMenu((prev) => !prev)}
-                accessibilityLabel="Typography and paper menu"
-              >
-                <Type size={16} color={showTypographyMenu ? Palette.warmApricot : '#A89E96'} />
-                <Text style={[styles.toolbarBtnText, showTypographyMenu ? { color: Palette.warmApricot } : null]}>
-                  Aa
-                </Text>
-              </Pressable>
-
-              <Pressable
-                style={[
-                  styles.toolbarBtn,
-                  activeFormats.bold ? styles.toolbarBtnActive : null
-                ]}
-                onPress={() => handleToggleFormat('bold')}
-                accessibilityLabel="Toggle bold"
-              >
-                <Bold size={15} color={activeFormats.bold ? Palette.warmApricot : '#A89E96'} />
-              </Pressable>
-
-              <Pressable
-                style={[
-                  styles.toolbarBtn,
-                  activeFormats.italic ? styles.toolbarBtnActive : null
-                ]}
-                onPress={() => handleToggleFormat('italic')}
-                accessibilityLabel="Toggle italic"
-              >
-                <Italic size={15} color={activeFormats.italic ? Palette.warmApricot : '#A89E96'} />
-              </Pressable>
-
-              <Pressable
-                style={[
-                  styles.toolbarBtn,
-                  activeFormats.highlight ? styles.toolbarBtnActive : null
-                ]}
-                onPress={() => handleToggleFormat('highlight')}
-                accessibilityLabel="Highlight text"
-              >
-                <Highlighter size={15} color={activeFormats.highlight ? Palette.warmApricot : '#A89E96'} />
-              </Pressable>
-
-              <Pressable
-                style={styles.toolbarBtn}
-                onPress={handlePickPhoto}
-                accessibilityLabel="Attach photo from gallery"
-              >
-                <ImageIcon size={15} color="#A89E96" />
-              </Pressable>
-
-              <Pressable
-                style={[
-                  styles.toolbarBtn,
-                  previewMode ? styles.toolbarBtnActive : null
-                ]}
-                onPress={() => setPreviewMode((prev) => !prev)}
-                accessibilityLabel="Toggle formatted preview"
-              >
-                {previewMode ? (
-                  <Edit3 size={14} color={Palette.warmApricot} />
-                ) : (
-                  <Eye size={14} color="#A89E96" />
-                )}
-                <Text style={[styles.toolbarBtnText, previewMode ? { color: Palette.warmApricot } : null]}>
-                  {previewMode ? 'Write' : 'Preview'}
-                </Text>
-              </Pressable>
-            </View>
-
-            <Text style={styles.wordCountText}>{wordCount}w</Text>
           </View>
+
+          {openDropdown === 'typography' && openSubPicker !== null && (
+            <>
+              <Pressable
+                style={styles.dropdownBackdropCatcher}
+                onPress={() => setOpenSubPicker(null)}
+                accessibilityLabel="Dismiss dropdown"
+              />
+              <View
+                style={[
+                  styles.floatingDropdownMenu,
+                  { bottom: Math.max(insets.bottom + 8, 12) + toolbarHeight + 8 },
+                  openSubPicker === 'font'
+                    ? styles.floatingDropdownFont
+                    : openSubPicker === 'list'
+                      ? styles.floatingDropdownList
+                      : styles.floatingDropdownSize
+                ]}
+              >
+                <ScrollView style={styles.floatingDropdownScroll} showsVerticalScrollIndicator nestedScrollEnabled keyboardShouldPersistTaps="always">
+                  {openSubPicker === 'font' && FONT_OPTIONS.map((opt, idx) => {
+                    const isSel = fontFamily === opt.id;
+                    return (
+                      <Pressable
+                        key={opt.id}
+                        style={[styles.dropdownMenuRow, idx < FONT_OPTIONS.length - 1 && styles.dropdownMenuRowDivider, isSel && { backgroundColor: `${activeAccent}22` }]}
+                        onPress={() => {
+                          Haptics.selectionAsync().catch(() => { });
+                          setFontFamily(opt.id);
+                          setOpenSubPicker(null);
+                        }}
+                      >
+                        <View style={styles.subDropdownTextWrap}>
+                          <Text style={[styles.subDropdownTitle, font(opt.id, '500'), isSel && { color: activeAccent }]}>{opt.label}</Text>
+                          <Text style={styles.subDropdownSubtitle}>{opt.subtitle}</Text>
+                        </View>
+                        {isSel && <Check size={14} color={activeAccent} strokeWidth={2.5} />}
+                      </Pressable>
+                    );
+                  })}
+
+                  {openSubPicker === 'list' && (
+                    <>
+                      {LIST_STYLE_OPTIONS.map((opt, idx) => {
+                        const isSel = curLineListInfo?.kind === opt.id;
+                        return (
+                          <Pressable
+                            key={opt.id}
+                            style={[styles.dropdownMenuRow, (idx < LIST_STYLE_OPTIONS.length - 1 || curIsList) && styles.dropdownMenuRowDivider, isSel && { backgroundColor: `${activeAccent}22` }]}
+                            onPress={() => {
+                              handleApplyListStyle(opt.id);
+                              setOpenSubPicker(null);
+                            }}
+                          >
+                            <View style={styles.subDropdownListWrap}>
+                              <View style={styles.listDropdownIconSlot}>
+                                {renderListMarkerIcon(opt.id, isSel ? activeAccent : '#D6CBC0')}
+                              </View>
+                              <Text style={[styles.subDropdownListTitle, isSel && { color: activeAccent, fontWeight: '600' }]}>
+                                {opt.label}
+                              </Text>
+                            </View>
+                            {isSel && <Check size={14} color={activeAccent} strokeWidth={2.5} />}
+                          </Pressable>
+                        );
+                      })}
+                      {curIsList && curLineListInfo && (
+                        <Pressable
+                          style={[styles.dropdownMenuRow, { justifyContent: 'center' }]}
+                          onPress={() => {
+                            handleApplyListStyle(curLineListInfo.kind);
+                            setOpenSubPicker(null);
+                          }}
+                        >
+                          <Text style={styles.subDropdownRemoveText}>Remove list</Text>
+                        </Pressable>
+                      )}
+                    </>
+                  )}
+
+                  {openSubPicker === 'size' && FONT_SIZE_NUMBERS.map((num, idx) => {
+                    const isSel = fontSize === num;
+                    return (
+                      <Pressable
+                        key={num}
+                        style={[styles.dropdownMenuRow, idx < FONT_SIZE_NUMBERS.length - 1 && styles.dropdownMenuRowDivider, isSel && { backgroundColor: `${activeAccent}22` }]}
+                        onPress={() => {
+                          Haptics.selectionAsync().catch(() => { });
+                          setFontSize(num);
+                          setOpenSubPicker(null);
+                        }}
+                      >
+                        <Text style={[styles.subDropdownListTitle, isSel && { color: activeAccent, fontWeight: '600' }]}>
+                          {num} px
+                        </Text>
+                        {isSel && <Check size={14} color={activeAccent} strokeWidth={2.5} />}
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            </>
+          )}
         </View>
       </KeyboardAvoidingView>
+
+      <Modal
+        visible={Boolean(lightboxUri)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          setLightboxUri(null);
+          setLightboxBlockId(null);
+        }}
+      >
+        <View style={styles.lightboxBackdrop}>
+          <View
+            style={[
+              styles.lightboxHeader,
+              { paddingTop: Platform.OS === 'ios' ? Math.max(insets.top, 14) : 14 }
+            ]}
+          >
+            <Pressable
+              onPress={() => {
+                setLightboxUri(null);
+                setLightboxBlockId(null);
+              }}
+              style={styles.lightboxIconBtn}
+              accessibilityLabel="Close full screen photo"
+            >
+              <X size={20} color="#FAF5EE" />
+            </Pressable>
+
+            {Boolean(lightboxBlockId && !previewMode) && (
+              <Pressable
+                onPress={() => {
+                  if (lightboxBlockId) handleRemoveImageBlock(lightboxBlockId);
+                }}
+                style={[styles.lightboxIconBtn, { backgroundColor: 'rgba(200,102,88,0.2)' }]}
+                accessibilityLabel="Delete photo"
+              >
+                <Trash2 size={18} color="#E06D5E" />
+              </Pressable>
+            )}
+          </View>
+
+          {lightboxUri && (
+            <Image
+              source={lightboxUri}
+              style={styles.lightboxImage}
+              contentFit="contain"
+              transition={150}
+            />
+          )}
+        </View>
+      </Modal>
+
+      <Modal
+        visible={Boolean(dialog)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDialog(null)}
+      >
+        <View style={styles.dialogOverlay}>
+          <View style={styles.dialogCard}>
+            <Text style={styles.dialogTitle}>{dialog?.title}</Text>
+            <Text style={styles.dialogMessage}>{dialog?.message}</Text>
+            <View style={styles.dialogActionsRow}>
+              {dialog?.actions.map((act, idx) => (
+                <Pressable
+                  key={idx}
+                  onPress={act.onPress}
+                  style={[
+                    styles.dialogBtn,
+                    act.variant === 'primary'
+                      ? { backgroundColor: activeAccent }
+                      : act.variant === 'destructive'
+                        ? styles.dialogBtnDestructive
+                        : styles.dialogBtnSecondary
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.dialogBtnText,
+                      act.variant === 'primary'
+                        ? { color: '#0C0A09' }
+                        : act.variant === 'destructive'
+                          ? { color: '#F27D6F' }
+                          : { color: '#D6CBC0' }
+                    ]}
+                  >
+                    {act.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        </View>
+      </Modal>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    justifyContent: 'flex-end',
-  },
-  sheetContainer: {
-    height: '92%',
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
-    borderTopWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-  },
-  sheetDark: {
-    backgroundColor: '#120F16',
-  },
-  sheetPaper: {
-    backgroundColor: '#F4ECE1',
-  },
+  modalOverlay: { flex: 1, backgroundColor: '#0C0A09', justifyContent: 'flex-start' },
+  sheetContainer: { flex: 1, width: '100%', position: 'relative' },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.06)',
+    paddingBottom: 8,
+    minHeight: 46,
+    position: 'relative',
   },
-  headerBtn: {
-    width: 96,
-    paddingVertical: 6,
-    paddingHorizontal: 4,
-  },
-  cancelText: {
-    ...font('sans', '400'),
-    fontSize: 14.5,
-  },
-  headerTitle: {
-    ...font('serif', '600'),
-    fontSize: 17,
-  },
-  headerTitleWrap: {
-    flex: 1,
+  headerBtn: { paddingVertical: 6, paddingHorizontal: 2, zIndex: 2 },
+  cancelText: { ...font('sans', '400'), fontSize: 15, color: '#A89E96' },
+  headerTitleOverlay: { position: 'absolute', left: 0, right: 0, bottom: 8, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { ...font('serif', '600'), fontSize: 17.5, color: '#FAF5EE' },
+  headerDate: { ...font('sans', '400'), fontSize: 11, color: '#A89E96', marginTop: 1, letterSpacing: 0.2 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, zIndex: 2 },
+  headerIconBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.07)',
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  headerDate: {
-    ...font('sans', '400'),
-    fontSize: 11,
-    marginTop: 1,
-  },
-  headerActions: {
-    width: 96,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 10,
-  },
+  headerIconBtnActive: { backgroundColor: 'rgba(212,163,115,0.2)' },
   deleteBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(200,102,88,0.12)',
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(200,102,88,0.16)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  saveBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 7,
-    borderRadius: Radius.full,
-  },
-  saveBtnDark: {
-    backgroundColor: Palette.warmApricot,
-  },
-  saveBtnPaper: {
-    backgroundColor: '#43584E',
-  },
-  saveBtnDisabled: {
-    opacity: 0.35,
-  },
-  saveBtnTextPaper: {
-    color: '#F4ECE1',
-  },
-  saveBtnText: {
-    ...font('sans', '600'),
-    fontSize: 13,
-    color: '#0C0A09',
-  },
-  editorScroll: {
-    flex: 1,
-    paddingHorizontal: 16,
-  },
-  configStrip: {
-    marginTop: 12,
-    marginBottom: 4,
-  },
-  configLabel: {
-    ...font('mono', '400'),
-    fontSize: 11,
-    letterSpacing: 1.0,
-    color: '#A89E96',
-    textTransform: 'uppercase',
-    marginBottom: 6,
-  },
-  pillsRow: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingBottom: 4,
-  },
-  modePill: {
+  saveBtn: { paddingHorizontal: 13, paddingVertical: 6, borderRadius: Radius.full },
+  saveBtnActive: { backgroundColor: Palette.warmApricot },
+  saveBtnDisabled: { backgroundColor: 'rgba(212,163,115,0.18)' },
+  saveBtnText: { ...font('sans', '600'), fontSize: 13, color: '#0C0A09' },
+  saveBtnTextDisabled: { color: '#9A826B' },
+  metaPillRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: Radius.full,
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingTop: 2,
+    paddingBottom: 6,
   },
-  modePillText: {
-    ...font('sans', '500'),
-    fontSize: 12,
-    color: '#FAF5EE',
-  },
-  folderPill: {
+  metaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
     paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: Radius.full,
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.10)',
   },
-  folderPillActive: {
-    backgroundColor: 'rgba(212,163,115,0.18)',
-    borderColor: Palette.warmApricot,
-  },
-  folderPillText: {
-    ...font('sans', '400'),
-    fontSize: 12,
-    color: '#A89E96',
-  },
-  folderPillTextActive: {
-    color: Palette.warmApricot,
-    fontWeight: '600',
-  },
-  paletteRow: {
+  metaPalettePill: {
     flexDirection: 'row',
-    gap: 8,
-    paddingBottom: 4,
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Radius.full,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
   },
-  colorDot: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+  metaRightGroup: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  historyMainBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  historyMainBtnDisabled: { backgroundColor: 'rgba(255,255,255,0.025)', borderColor: 'rgba(255,255,255,0.05)' },
+  metaPillActive: { borderColor: Palette.warmApricot },
+  metaThemeDot: { width: 7, height: 7, borderRadius: 3.5 },
+  metaPillText: { ...font('sans', '500'), fontSize: 12.5, color: '#D6CBC0', maxWidth: 120 },
+  dropdownPanel: {
+    marginHorizontal: 20,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 16,
+    backgroundColor: 'rgba(22, 18, 15, 0.80)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.15)',
   },
-  colorDotActive: {
-    borderWidth: 2,
-    borderColor: '#FAF5EE',
-  },
-  canvas: {
-    marginTop: 10,
-    borderRadius: Radius.lg,
-    padding: 16,
-    minHeight: 340,
+  pillsRow: { flexDirection: 'row', gap: 8 },
+  modePill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, paddingVertical: 6, borderRadius: Radius.full },
+  modePillText: { ...font('sans', '500'), fontSize: 12, color: '#FAF5EE' },
+  folderPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Radius.full,
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
-  canvasDark: {
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderColor: 'rgba(255,255,255,0.06)',
+  folderPillActive: { backgroundColor: 'rgba(212,163,115,0.18)', borderColor: Palette.warmApricot },
+  folderPillText: { ...font('sans', '400'), fontSize: 12, color: '#A89E96' },
+  folderPillTextActive: { color: Palette.warmApricot, fontWeight: '600' },
+  paletteRow: { flexDirection: 'row', gap: 10 },
+  colorDot: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.2)',
   },
-  canvasPaper: {
-    backgroundColor: '#EAE1D3',
-    borderColor: 'rgba(0,0,0,0.08)',
-  },
-  titleInput: {
-    ...font('serif', '600'),
-    fontSize: 20,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.06)',
-    marginBottom: 12,
-  },
-  bodyInput: {
-    flex: 1,
-    fontSize: 15.5,
-    lineHeight: 24,
-    minHeight: 220,
-  },
-  photosRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 12,
-  },
-  photoThumb: {
-    width: 64,
-    height: 64,
-    borderRadius: 8,
+  colorDotActive: { borderWidth: 2.5, borderColor: '#FAF5EE' },
+  editorScroll: { flex: 1, paddingHorizontal: 22 },
+  canvas: { marginTop: 6, paddingTop: 4, paddingBottom: 40, minHeight: 420 },
+  titleInput: { ...font('serif', '600'), fontSize: 28, lineHeight: 35, color: '#FAF5EE', paddingBottom: 6, marginBottom: 8 },
+  blocksContainer: { gap: 4 },
+  blockRowWrap: { flexDirection: 'row', alignItems: 'flex-start' },
+  blockRowIndented: { paddingLeft: 2, paddingVertical: 1 },
+  todoCheckboxTouch: { paddingTop: 3, paddingRight: 10 },
+  todoUnwrapBtn: { paddingTop: 4, paddingLeft: 8, paddingRight: 2 },
+  blockInput: { flex: 1, paddingTop: 0, paddingBottom: 2 },
+  blockReadText: { flex: 1, color: '#FAF5EE' },
+  inlineImageWrap: {
+    marginVertical: 12,
+    borderRadius: 14,
     overflow: 'hidden',
     position: 'relative',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: '#15110E',
   },
-  photoImg: {
-    width: '100%',
-    height: '100%',
-  },
-  photoRemove: {
+  inlineImage: { width: '100%', aspectRatio: 4 / 3 },
+  inlineImageRemoveBtn: {
     position: 'absolute',
-    top: 3,
-    right: 3,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    top: 10,
+    right: 10,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(12,10,9,0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  formattedTextWrapper: {
-    paddingVertical: 4,
-  },
-  formattedTextRoot: {
-    fontSize: 15.5,
-    lineHeight: 24,
-  },
-  snippetsContainer: {
-    marginTop: 14,
-    gap: 6,
-  },
+  snippetsContainer: { marginTop: 14, gap: 6 },
   dumpBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1171,157 +1973,107 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
-  dumpBadgeMain: {
-    flex: 1,
+  dumpBadgeMain: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginRight: 6 },
+  dumpBadgeText: { ...font('sans', '400'), fontSize: 12, color: Palette.warmApricot },
+  dumpRemoveBtn: { padding: 2 },
+  toolbarExpandedSection: { width: '100%' },
+  toolbarControlsRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  expandedPillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginRight: 6,
-  },
-  dumpBadgeText: {
-    ...font('sans', '400'),
-    fontSize: 12,
-    color: Palette.warmApricot,
-  },
-  dumpRemoveBtn: {
-    padding: 2,
-  },
-  typographyPopover: {
-    position: 'absolute',
-    bottom: 60,
-    left: 16,
-    right: 16,
-    backgroundColor: '#1E1924',
-    borderRadius: Radius.md,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    zIndex: 10,
-  },
-  popoverSection: {
-  },
-  popoverSectionTitle: {
-    ...font('mono', '400'),
-    fontSize: 11,
-    letterSpacing: 1.0,
-    color: '#A89E96',
-    textTransform: 'uppercase',
-    marginBottom: 6,
-  },
-  popoverRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  fontOptionPill: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 7,
-    borderRadius: Radius.sm,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
   },
-  fontOptionPillActive: {
-    backgroundColor: 'rgba(212,163,115,0.2)',
-    borderColor: Palette.warmApricot,
-  },
-  fontOptionPillText: {
-    ...font('sans', '500'),
-    fontSize: 12,
-    color: '#A89E96',
-  },
-  fontOptionPillTextActive: {
-    color: Palette.warmApricot,
-    fontWeight: '600',
-  },
-  selectionBar: {
+  expandedPillText: { ...font('sans', '500'), fontSize: 12.5, color: '#E5DCD1', flexShrink: 1 },
+  toolbarDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.07)', marginTop: 10, marginBottom: 8 },
+  toolbarDockWrap: { position: 'relative', alignSelf: 'center', alignItems: 'center', marginTop: 8, maxWidth: '94%', zIndex: 32 },
+  toolbarDockWrapExpanded: { width: '94%' },
+  dropdownBackdropCatcher: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 30 },
+  floatingDropdownMenu: {
     position: 'absolute',
-    bottom: 58,
+    borderRadius: 16,
+    backgroundColor: 'rgba(22, 18, 15, 0.86)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+    overflow: 'hidden',
+    ...(Platform.OS === 'ios' ? { shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.4, shadowRadius: 16 } : {}),
+    zIndex: 35,
+  },
+  floatingDropdownFont: { left: '3%', width: 215 },
+  floatingDropdownList: { left: '25%', width: 175 },
+  floatingDropdownSize: { right: '3%', width: 112 },
+  floatingDropdownScroll: { maxHeight: 210 },
+  dropdownMenuRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 13, paddingVertical: 10 },
+  dropdownMenuRowDivider: { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.08)' },
+  subDropdownTextWrap: { flexDirection: 'row', alignItems: 'baseline', gap: 8, flex: 1, paddingRight: 8 },
+  subDropdownTitle: { fontSize: 14, color: '#FAF5EE' },
+  subDropdownSubtitle: { ...font('sans', '400'), fontSize: 11, color: '#968C83' },
+  subDropdownListWrap: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  listDropdownIconSlot: { width: 16, alignItems: 'center', justifyContent: 'center' },
+  subDropdownListTitle: { ...font('sans', '500'), fontSize: 13.5, color: '#FAF5EE' },
+  subDropdownRemoveText: { ...font('sans', '500'), fontSize: 12.5, color: '#D96B6B' },
+  selectionDumpPill: {
+    position: 'absolute',
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAF5EE',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    backgroundColor: 'rgba(24, 19, 16, 0.88)',
+    borderWidth: 1,
+    borderColor: 'rgba(212,163,115,0.35)',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: Radius.full,
-    gap: 8,
+    gap: 7,
     zIndex: 9,
   },
-  selectionDumpBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  selectionDumpText: {
-    ...font('sans', '600'),
-    fontSize: 12,
-    color: '#0C0A09',
-  },
-  selectionDivider: {
-    width: 1,
-    height: 14,
-    backgroundColor: 'rgba(0,0,0,0.15)',
-  },
-  selectionFormatBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  selectionFormatBtnActive: {
-    backgroundColor: 'rgba(212,163,115,0.25)',
-  },
-  selectionFormatText: {
-    ...font('sans', '500'),
-    fontSize: 11.5,
-    color: '#0C0A09',
-  },
+  selectionDumpPillText: { ...font('sans', '600'), fontSize: 12, color: '#FAF5EE' },
   toolbar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderTopWidth: 1,
-  },
-  toolbarDark: {
-    backgroundColor: '#120F16',
-    borderTopColor: 'rgba(255,255,255,0.06)',
-  },
-  toolbarPaper: {
-    backgroundColor: '#F4ECE1',
-    borderTopColor: 'rgba(0,0,0,0.08)',
-  },
-  toolbarLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  toolbarBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: Radius.sm,
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    paddingVertical: 9,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
+    borderRadius: 24,
+    backgroundColor: 'rgba(22, 18, 15, 0.80)',
+    borderColor: 'rgba(255,255,255,0.13)',
   },
-  toolbarBtnActive: {
-    backgroundColor: 'rgba(212,163,115,0.15)',
-    borderColor: Palette.warmApricot,
+  toolbarExpanded: {
+    width: '100%',
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    paddingBottom: 9,
+    borderRadius: 22,
+    backgroundColor: 'rgba(22, 18, 15, 0.80)',
+    borderColor: 'rgba(255,255,255,0.15)',
   },
-  toolbarBtnText: {
-    ...font('mono', '500'),
-    fontSize: 12,
-    color: '#A89E96',
+  toolbarBaseRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14 },
+  toolbarLeft: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 8 },
+  toolbarBtn: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7, paddingVertical: 6, borderRadius: 12 },
+  toolbarBtnActive: { backgroundColor: 'rgba(212,163,115,0.16)' },
+  wordCountText: { ...font('sans', '500'), fontSize: 12, color: '#968C83' },
+  lightboxBackdrop: { flex: 1, backgroundColor: '#050404' },
+  lightboxHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingBottom: 12, zIndex: 4 },
+  lightboxIconBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' },
+  lightboxImage: { flex: 1, width: '100%' },
+  dialogOverlay: { flex: 1, backgroundColor: 'rgba(6,5,4,0.78)', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  dialogCard: {
+    width: '100%',
+    maxWidth: 320,
+    backgroundColor: '#16120F',
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
   },
-  wordCountText: {
-    ...font('mono', '400'),
-    fontSize: 11,
-    color: '#A89E96',
-  },
+  dialogTitle: { ...font('serif', '600'), fontSize: 19, color: '#FAF5EE', marginBottom: 8 },
+  dialogMessage: { ...font('sans', '400'), fontSize: 13.5, lineHeight: 20, color: '#A89E96', marginBottom: 18 },
+  dialogActionsRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10 },
+  dialogBtn: { paddingHorizontal: 15, paddingVertical: 9, borderRadius: 12 },
+  dialogBtnSecondary: { backgroundColor: 'rgba(255,255,255,0.06)' },
+  dialogBtnDestructive: { backgroundColor: 'rgba(200,102,88,0.16)' },
+  dialogBtnText: { ...font('sans', '600'), fontSize: 13 },
 });

@@ -37,7 +37,6 @@ import {
   SpriteFrame,
   STREAM_CLIP,
   STREAM_RIPPLES,
-  STREAM_SHEEN,
   STREAM_STREAKS,
   Streak
 } from './sceneConfig';
@@ -373,7 +372,8 @@ function Ripple({
   mult,
   clock,
   gate,
-  cam
+  cam,
+  doubleRing = false
 }: {
   cx: number;
   cy: number;
@@ -384,6 +384,7 @@ function Ripple({
   clock: Read;
   gate: Read;
   cam: Cam;
+  doubleRing?: boolean;
 }) {
   const rw = w * cam.s;
   const rh = rw * aspect;
@@ -391,7 +392,7 @@ function Ripple({
     const t = (clock.value * mult + offset) % 1;
     const a = t < 0.12 ? t / 0.12 : 1 - (t - 0.12) / 0.88;
     const sc = 0.15 + 0.85 * t;
-    return { opacity: a * 0.6 * gate.value, transform: [{ scale: sc }] };
+    return { opacity: a * 0.62 * gate.value, transform: [{ scale: sc }] };
   });
   return (
     <Animated.View
@@ -408,10 +409,22 @@ function Ripple({
           rx={rw / 2 - 1}
           ry={rh / 2 - 1}
           fill="none"
-          stroke="#EEF6FF"
-          strokeOpacity={0.9}
-          strokeWidth={1}
+          stroke="#E8F4FF"
+          strokeOpacity={0.85}
+          strokeWidth={1.1}
         />
+        {doubleRing && (
+          <Ellipse
+            cx={rw / 2}
+            cy={rh / 2}
+            rx={Math.max(1, (rw / 2 - 1) * 0.6)}
+            ry={Math.max(1, (rh / 2 - 1) * 0.6)}
+            fill="none"
+            stroke="#D6ECFF"
+            strokeOpacity={0.48}
+            strokeWidth={0.9}
+          />
+        )}
       </Svg>
     </Animated.View>
   );
@@ -427,7 +440,7 @@ interface WaterProps {
   bgSources: { dry: any; half: any; full: any };
 }
 
-export function Water({ cam, level, rain, flowClock, slowClock, rippleClock, bgSources }: WaterProps) {
+export function Water({ cam, level, rain, slowClock, rippleClock, bgSources }: WaterProps) {
   const bgStyle = {
     position: 'absolute' as const,
     left: cam.ox,
@@ -444,7 +457,7 @@ export function Water({ cam, level, rain, flowClock, slowClock, rippleClock, bgS
     opacity: smooth(clamp01((level.value - 0.08) / 0.4))
   }));
   const pondGate = useDerivedGate(level, rain, 0.08, 0.4);
-  const streamGate = useDerivedGate(level, rain, 0.05, 0.5);
+  const streamGate = useDerivedValue(() => clamp01((level.value - 0.05) / 0.5) * (0.34 + 0.66 * rain.value));
 
   const svgBox = {
     position: 'absolute' as const,
@@ -468,11 +481,8 @@ export function Water({ cam, level, rain, flowClock, slowClock, rippleClock, bgS
             </ClipPath>
           </Defs>
           <G clipPath="url(#gs_stream_clip)">
-            {STREAM_SHEEN.map((s, i) => (
-              <FlowStreak key={`sh${i}`} s={s} clock={flowClock} />
-            ))}
             {STREAM_STREAKS.map((s, i) => (
-              <FlowStreak key={`st${i}`} s={s} clock={flowClock} />
+              <FlowStreak key={`st${i}`} s={s} clock={slowClock} />
             ))}
           </G>
         </Svg>
@@ -497,7 +507,19 @@ export function Water({ cam, level, rain, flowClock, slowClock, rippleClock, bgS
         <Ripple key={`pr${i}`} cx={x} cy={y} w={w} aspect={0.3} offset={(i * 0.37) % 1} mult={1 + (i % 2)} clock={rippleClock} gate={pondGate} cam={cam} />
       ))}
       {STREAM_RIPPLES.map(([x, y, w], i) => (
-        <Ripple key={`sr${i}`} cx={x} cy={y} w={w} aspect={0.4} offset={(i * 0.53) % 1} mult={1 + (i % 2)} clock={rippleClock} gate={streamGate} cam={cam} />
+        <Ripple
+          key={`sr${i}`}
+          cx={x}
+          cy={y}
+          w={w}
+          aspect={0.36}
+          offset={(i * 0.41) % 1}
+          mult={1}
+          clock={rippleClock}
+          gate={streamGate}
+          cam={cam}
+          doubleRing
+        />
       ))}
     </>
   );
@@ -726,11 +748,11 @@ export function FogDrift({
   const band = (id: string) => (
     <Svg width={w * 1.5} height={h * 0.2}>
       <Defs>
-        <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0">
-          <Stop offset="0" stopColor={color} stopOpacity={0} />
-          <Stop offset="0.5" stopColor={color} stopOpacity={opacity} />
+        <RadialGradient id={id} cx="50%" cy="50%" rx="50%" ry="50%">
+          <Stop offset="0" stopColor={color} stopOpacity={opacity} />
+          <Stop offset="0.48" stopColor={color} stopOpacity={opacity * 0.4} />
           <Stop offset="1" stopColor={color} stopOpacity={0} />
-        </LinearGradient>
+        </RadialGradient>
       </Defs>
       <Ellipse cx={w * 0.75} cy={h * 0.1} rx={w * 0.72} ry={h * 0.09} fill={`url(#${id})`} />
     </Svg>

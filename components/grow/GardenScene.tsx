@@ -447,7 +447,7 @@ export function GardenScene({
         bgSources={BG}
       />
 
-      <FogDrift w={size.w} h={size.h} wind={wind} opacity={cfg.fog + 0.05} color="#DCE0EE" />
+      <FogDrift w={size.w} h={size.h} wind={wind} opacity={cfg.fog * 0.55} color="#DCE0EE" />
 
       {items.map((it) => it.node)}
 

@@ -23,7 +23,6 @@ import {
   X,
   CheckCircle2,
   PauseCircle,
-  Wind,
   Feather,
   Settings,
   BookOpen,
@@ -33,9 +32,8 @@ import {
 
 import { SPRITES } from '@/constants/DiscoverArt';
 
-import Colors, { Palette } from '@/constants/Colors';
-import { Typography, Spacing, Radius, font } from '@/constants/Theme';
-import { useColorScheme } from '@/components/useColorScheme';
+import { Palette } from '@/constants/Colors';
+import { Spacing, Radius, font } from '@/constants/Theme';
 import { useScale } from '@/constants/Responsive';
 import { useTasksStore, TaskItem, HabitItem } from '@/constants/TasksStore';
 import { useMoodStore, formatDateKey, MoodType, moodConfig } from '@/constants/MoodStore';
@@ -559,8 +557,6 @@ export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { sc, fs } = useScale();
-  const colorScheme = useColorScheme();
-  const theme = Colors[colorScheme];
 
   const { todayMood, setDailyMood, allMoods } = useMoodStore();
   const [selectedDay, setSelectedDay] = useState<number>(() => new Date().getDate());
@@ -1025,7 +1021,7 @@ export default function HomeScreen() {
           accessibilityLabel="The Pause (1 min breath)"
         >
           <View style={styles.momentIconWrap}>
-            <Wind size={sc(17)} color={Palette.warmApricot} strokeWidth={1.8} />
+            <PauseCircle size={sc(18)} color={Palette.warmApricot} strokeWidth={1.8} />
           </View>
           <View style={styles.momentTextCol}>
             <Text style={[styles.momentTitle, { fontSize: fs(13), lineHeight: fs(16) }]} numberOfLines={1}>
@@ -1076,13 +1072,11 @@ export default function HomeScreen() {
         onPress={() => router.navigate('/discover')}
         accessibilityLabel="Explore quiet perspectives on being human"
       >
-        <View style={[styles.discoverStripThumbWrap, { width: sc(44), height: sc(44), borderRadius: sc(10) }]}>
-          <Image
-            source={SPRITES.aster}
-            style={styles.discoverStripThumb}
-            contentFit="contain"
-          />
-        </View>
+        <Image
+          source={SPRITES.aster}
+          style={{ width: sc(44), height: sc(44) }}
+          contentFit="contain"
+        />
         <View style={styles.discoverStripTextCol}>
           <Text style={[styles.discoverStripTitle, { fontSize: fs(13), lineHeight: fs(17) }]}>
             {'Explore quiet perspectives\non being human'}
@@ -1277,15 +1271,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: Spacing.md,
     marginTop: Platform.OS === 'web' ? 8 : 4,
-  },
-  greetingColumn: {
-    flex: 1,
-  },
-  greetingSmallText: {
-    ...font('mono', '400'),
-    letterSpacing: 1.2,
-    color: Palette.obsidianTextMuted,
-    marginBottom: 4,
   },
   greetingLargeText: {
     ...font('serif', '600'),
@@ -1617,19 +1602,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Palette.obsidianBorder,
     overflow: 'hidden',
-  },
-  discoverStripThumbWrap: {
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    padding: 2,
-  },
-  discoverStripThumb: {
-    width: '100%',
-    height: '100%',
   },
   discoverStripTextCol: {
     flex: 1,

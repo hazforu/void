@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { AppState } from 'react-native';
-import { Palette } from './Colors';
-import { FormatRange } from '@/components/richText';
+import { FontFamily } from './Theme';
+import { EditorBlock, FormatRange } from '@/components/richText';
 import { storage } from '@/services/storage/storageAdapter';
 import { formatRelativeDayTag, formatRelativeTimeLabel } from '@/utils/date';
 
@@ -23,12 +23,14 @@ export interface NoteItem {
   createdAt?: string;
   isWritingType?: boolean;
   photos?: (number | string)[];
-  fontFamily?: 'serif' | 'sans' | 'mono';
+  fontFamily?: FontFamily;
+  fontSize?: number;
   dumpSnippets?: string[];
   highlightSnippets?: string[];
   boldSnippets?: string[];
   italicSnippets?: string[];
   formats?: FormatRange[];
+  blocks?: EditorBlock[];
 }
 
 export interface DumpItem {
@@ -92,7 +94,7 @@ try {
       flushFoldersPersistence();
     }
   });
-} catch {}
+} catch { }
 
 function loadPersistedData() {
   try {
@@ -117,7 +119,7 @@ function loadPersistedData() {
         currentDumps = parsedD;
       }
     }
-  } catch {}
+  } catch { }
 }
 
 loadPersistedData();
@@ -274,7 +276,7 @@ export function resetFoldersStore() {
     storage.removeItem(STORAGE_KEY_FOLDERS);
     storage.removeItem(STORAGE_KEY_NOTES);
     storage.removeItem(STORAGE_KEY_DUMPS);
-  } catch {}
+  } catch { }
   listeners.forEach((listener) => listener());
 }
 

@@ -163,7 +163,12 @@ export function BackupPassphraseModal({
             disabled={busy}
           >
             {busy ? (
-              <ActivityIndicator size="small" color={Palette.ctaText} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <ActivityIndicator size="small" color={Palette.ctaText} />
+                <Text style={styles.primaryBtnText}>
+                  {mode === 'export' ? 'Encrypting...' : 'Decrypting...'}
+                </Text>
+              </View>
             ) : (
               <Text style={styles.primaryBtnText}>
                 {mode === 'export' ? 'Encrypt & Export' : 'Decrypt & Restore'}
