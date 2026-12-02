@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
+  Animated as RNAnimated,
   StyleSheet,
   View,
   Text,
@@ -8,8 +9,10 @@ import {
   Modal,
   ScrollView,
   KeyboardAvoidingView,
+  Keyboard,
   Platform
 } from 'react-native';
+import PagerView from 'react-native-pager-view';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -38,6 +41,7 @@ import {
   DoorOpen,
   ChevronDown,
   ChevronUp,
+  ChevronLeft,
   Folder,
   Maximize2,
   Minimize2,
@@ -49,13 +53,13 @@ import {
   ListOrdered,
   Minus,
   Diamond,
+  Pin,
   Palette as PaletteIcon
 } from 'lucide-react-native';
 import Svg, { Path, Circle, Line, Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 
 import { Palette } from '@/constants/Colors';
 import { font, FontFamily, Radius } from '@/constants/Theme';
-import { MoodType } from '@/constants/MoodStore';
 import { DreamEntry } from '@/constants/JournalStore';
 import { FolderItem } from '@/constants/FoldersStore';
 import { storage } from '@/services/storage/storageAdapter';
@@ -88,6 +92,7 @@ import {
 } from '@/components/richText';
 
 const STORAGE_KEY_DRAFT = '@void_journal_draft_v1';
+const AnimatedPagerView = RNAnimated.createAnimatedComponent(PagerView);
 
 function ThoughtDumpIcon({ size = 20, color = '#A89E96' }: { size?: number; color?: string }) {
   return (
@@ -206,7 +211,6 @@ export interface JournalEditorSaveData {
   id?: string;
   title: string;
   body: string;
-  mood?: MoodType;
   moodColor?: string;
   fontFamily: FontFamily;
   fontSize?: number;
@@ -215,17 +219,18 @@ export interface JournalEditorSaveData {
   dumpSnippets: string[];
   dreamTheme?: DreamEntry['theme'];
   folder?: string;
+  pinned?: boolean;
   blocks?: EditorBlock[];
 }
 
-export interface JournalEditorProps {
+interface JournalEditorProps {
   visible: boolean;
   editorType: 'entry' | 'dream' | 'note';
   initialData?: any;
+  items?: any[];
   folders: FolderItem[];
-  defaultMood?: MoodType;
   onClose: () => void;
-  onSave: (data: JournalEditorSaveData) => void;
+  onSave: (data: JournalEditorSaveData, options?: { keepOpen?: boolean }) => void;
   onDelete?: (id: string) => void;
   onOpenDump: () => void;
   onSendSelectionToDump: (text: string) => void;
@@ -235,10 +240,461 @@ interface HistorySnapshot {
   blocks: EditorBlock[];
 }
 
+interface EditorStateSignatureInput {
+  title: string;
+  blocks: EditorBlock[];
+  themeColor: string;
+  fontFamily: FontFamily;
+  fontSize: number;
+  dreamTheme: DreamEntry['theme'];
+  folder: string;
+  pinned: boolean;
+  dumpSnippets: string[];
+}
+
+function buildEditorSignature(input: EditorStateSignatureInput): string {
+  return JSON.stringify({
+    title: input.title,
+    blocks: input.blocks,
+    themeColor: input.themeColor,
+    fontFamily: input.fontFamily,
+    fontSize: input.fontSize,
+    dreamTheme: input.dreamTheme,
+    folder: input.folder,
+    pinned: input.pinned,
+    dumpSnippets: input.dumpSnippets,
+  });
+}
+
+function buildSavePayload(
+  id: string | undefined,
+  input: EditorStateSignatureInput,
+  packed: ReturnType<typeof serializeBlocksForSave>
+): JournalEditorSaveData {
+  return {
+    id,
+    title: input.title.trim(),
+    body: packed.body,
+    moodColor: input.themeColor,
+    fontFamily: input.fontFamily,
+    fontSize: input.fontSize,
+    photos: packed.photos,
+    formats: packed.formats,
+    dumpSnippets: input.dumpSnippets,
+    dreamTheme: input.dreamTheme,
+    folder: input.folder,
+    pinned: input.pinned,
+    blocks: packed.blocks,
+  };
+}
+
+function isThemeTint(color: string | undefined): color is string {
+  return Boolean(
+    color &&
+    color !== '#2B2521' &&
+    color !== '#292522' &&
+    color !== Palette.obsidianBorder
+  );
+}
+
+function parseEntryItem(item: any) {
+  const body = item?.preview || item?.body || '';
+  const formats =
+    item?.formats ??
+    legacySnippetsToRanges(
+      body,
+      item?.highlightSnippets,
+      item?.boldSnippets,
+      item?.italicSnippets
+    );
+  const blocks = blocksFromEntryData(
+    item?.blocks,
+    body,
+    formats,
+    item?.photos || []
+  );
+  const title = item?.title && item.title !== 'Untitled' ? item.title : '';
+  const themeColor = item?.moodColor || item?.categoryColor || '';
+  const ambientColor = isThemeTint(themeColor) ? themeColor : undefined;
+  const fontFamily: FontFamily = item?.fontFamily || 'sans';
+  const fontSize =
+    typeof item?.fontSize === 'number' && item.fontSize >= 12 && item.fontSize <= 26
+      ? item.fontSize
+      : 16;
+  const dreamTheme: DreamEntry['theme'] = item?.theme || 'lucid';
+  const folder = item?.folder || '';
+  const pinned = Boolean(item?.pinned);
+  const dumpSnippets: string[] = item?.dumpSnippets || [];
+
+  return {
+    title,
+    blocks,
+    themeColor,
+    ambientColor,
+    activeAccent: ambientColor || Palette.warmApricot,
+    fontFamily,
+    fontSize,
+    dreamTheme,
+    folder,
+    pinned,
+    dumpSnippets,
+  };
+}
+
+interface ReadCanvasProps {
+  title: string;
+  blocks: EditorBlock[];
+  fontFamily: FontFamily;
+  fontSize: number;
+  ambientColor?: string;
+  activeAccent: string;
+  dumpSnippets: string[];
+  emptyBodyPlaceholder: string;
+  editableHints?: boolean;
+  titleInputRef?: React.MutableRefObject<any>;
+  previewMode: boolean;
+  blockInputRefs?: React.MutableRefObject<Record<string, any>>;
+  pendingFocusId?: string | null;
+  forcedSelection?: { blockId: string; range: { start: number; end: number } } | null;
+  syncRevMap?: Record<string, number>;
+  firstTextBlockId?: string;
+  isBlankCanvas?: boolean;
+  onTitleChange?: (text: string) => void;
+  onEnterEdit?: (targetId?: string) => void;
+  onToggleTodo?: (blockId: string) => void;
+  onUnwrapTodo?: (blockId: string) => void;
+  onRemoveImage?: (blockId: string) => void;
+  onOpenPhoto?: (uri: string | null, blockId: string) => void;
+  onOpenDump?: () => void;
+  onRemoveDump?: (idx: number) => void;
+  onBlockFocus?: (blockId: string) => void;
+  onBlockTextChange?: (blockId: string, txt: string) => void;
+  onBlockKeyPress?: (blockId: string, ev: any) => void;
+  onBlockSelectionChange?: (blockId: string, ev: any) => void;
+  onTouchCanvas?: () => void;
+  scrollEnabled?: boolean;
+}
+
+function EntryCanvasContent({
+  title,
+  blocks,
+  fontFamily,
+  fontSize,
+  ambientColor,
+  activeAccent,
+  dumpSnippets,
+  emptyBodyPlaceholder,
+  editableHints = false,
+  titleInputRef,
+  previewMode,
+  blockInputRefs,
+  pendingFocusId,
+  forcedSelection,
+  syncRevMap,
+  firstTextBlockId,
+  isBlankCanvas,
+  onTitleChange,
+  onEnterEdit,
+  onToggleTodo,
+  onUnwrapTodo,
+  onRemoveImage,
+  onOpenPhoto,
+  onOpenDump,
+  onRemoveDump,
+  onBlockFocus,
+  onBlockTextChange,
+  onBlockKeyPress,
+  onBlockSelectionChange,
+  onTouchCanvas,
+  scrollEnabled = true,
+}: ReadCanvasProps) {
+  const bodyLineHeight = computeLineHeight(fontSize, fontFamily);
+  const resolvedFirstTextId =
+    firstTextBlockId ?? (blocks.find((b) => b.kind !== 'image')?.id || '');
+  const resolvedBlank =
+    isBlankCanvas ??
+    (blocks.every(
+      (b) => (b.kind === 'image' ? b.photo === undefined : !(b.text || '').trim())
+    ));
+
+  return (
+    <View style={styles.flex1}>
+      <ScrollView
+        style={styles.editorScroll}
+        scrollEnabled={scrollEnabled}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        onTouchStart={onTouchCanvas}
+      >
+        <View style={styles.canvas}>
+          {previewMode ? (
+            <Pressable
+              onPress={onEnterEdit ? () => onEnterEdit('__title__') : undefined}
+              disabled={!onEnterEdit}
+            >
+              <Text style={[styles.titleInput, !title && styles.readPlaceholder]}>
+                {title || 'Untitled'}
+              </Text>
+            </Pressable>
+          ) : (
+            <TextInput
+              ref={titleInputRef}
+              style={styles.titleInput}
+              placeholder="Title"
+              placeholderTextColor="#6E655E"
+              value={title}
+              onChangeText={onTitleChange}
+            />
+          )}
+
+          <View style={styles.blocksContainer}>
+            {blocks.map((block) => {
+              if (block.kind === 'image' && block.photo !== undefined) {
+                const uri = resolveJournalPhotoUri(block.photo);
+                return (
+                  <View key={block.id} style={styles.inlineImageWrap}>
+                    <Pressable
+                      onPress={
+                        onOpenPhoto
+                          ? () => onOpenPhoto(typeof uri === 'string' ? uri : null, block.id)
+                          : undefined
+                      }
+                      disabled={!onOpenPhoto}
+                      accessibilityLabel="View full screen photo"
+                    >
+                      <Image
+                        source={uri}
+                        style={styles.inlineImage}
+                        contentFit="cover"
+                        transition={150}
+                      />
+                    </Pressable>
+                    {!previewMode && onRemoveImage && (
+                      <Pressable
+                        style={styles.inlineImageRemoveBtn}
+                        onPress={() => onRemoveImage(block.id)}
+                        accessibilityLabel="Remove photo"
+                      >
+                        <X size={14} color="#FAF5EE" />
+                      </Pressable>
+                    )}
+                  </View>
+                );
+              }
+
+              const textVal = block.text || '';
+              const hasInlineFormats = (block.formats || []).length > 0 || dumpSnippets.length > 0;
+              const spans = hasInlineFormats ? buildSpans(textVal, block.formats || [], dumpSnippets) : [];
+              const isTodo = block.kind === 'todo';
+              const isChecked = isTodo && Boolean(block.checked);
+              const showHint = resolvedBlank && block.id === resolvedFirstTextId;
+              const placeholderText = showHint
+                ? emptyBodyPlaceholder
+                : isTodo
+                  ? 'To-do'
+                  : '';
+              const shouldAutoFocus =
+                editableHints &&
+                (pendingFocusId === block.id || block.id === resolvedFirstTextId);
+
+              const sharedTextStyle = [
+                font(fontFamily, '400'),
+                {
+                  fontSize,
+                  lineHeight: bodyLineHeight,
+                  color: isChecked ? '#7D746D' : '#FAF5EE',
+                  textDecorationLine: (isChecked ? 'line-through' : 'none') as 'line-through' | 'none',
+                }
+              ];
+              const spanNodes = hasInlineFormats
+                ? spans.map((sp, i) => (
+                  <Text key={i} style={spanTextStyle(sp, fontFamily, isChecked, ambientColor)}>
+                    {sp.text}
+                  </Text>
+                ))
+                : null;
+
+              const readEmptyBody = !textVal && showHint;
+
+              return (
+                <View
+                  key={`${block.id}_${syncRevMap?.[block.id] || 0}`}
+                  style={[styles.blockRowWrap, isTodo && styles.blockRowIndented]}
+                >
+                  {isTodo && (
+                    <Pressable
+                      onPress={onToggleTodo ? () => onToggleTodo(block.id) : undefined}
+                      disabled={!onToggleTodo}
+                      style={styles.todoCheckboxTouch}
+                      hitSlop={6}
+                      accessibilityLabel={isChecked ? 'Uncheck item' : 'Check item'}
+                    >
+                      {isChecked
+                        ? <SquareCheck size={19} color={activeAccent} strokeWidth={2.1} />
+                        : <Square size={19} color="#8E847B" strokeWidth={1.8} />}
+                    </Pressable>
+                  )}
+
+                  {previewMode ? (
+                    <Pressable
+                      style={styles.flex1}
+                      onPress={onEnterEdit ? () => onEnterEdit(block.id) : undefined}
+                      disabled={!onEnterEdit}
+                    >
+                      <Text
+                        style={[
+                          styles.blockReadText,
+                          sharedTextStyle,
+                          readEmptyBody && styles.readPlaceholder
+                        ]}
+                      >
+                        {spanNodes || (textVal ? textVal : showHint ? emptyBodyPlaceholder : isTodo ? 'To-do' : ' ')}
+                      </Text>
+                    </Pressable>
+                  ) : (
+                    <TextInput
+                      ref={(r) => {
+                        if (!blockInputRefs) return;
+                        if (r) blockInputRefs.current[block.id] = r;
+                        else delete blockInputRefs.current[block.id];
+                      }}
+                      style={[styles.blockInput, sharedTextStyle, { minHeight: blocks.length === 1 ? 260 : bodyLineHeight + 6 }]}
+                      placeholder={placeholderText}
+                      placeholderTextColor="#6E655E"
+                      multiline
+                      autoFocus={shouldAutoFocus}
+                      {...(!hasInlineFormats || Platform.OS === 'web' ? { value: textVal } : {})}
+                      onFocus={() => onBlockFocus?.(block.id)}
+                      onChangeText={(txt) => onBlockTextChange?.(block.id, txt)}
+                      onKeyPress={(ev) => onBlockKeyPress?.(block.id, ev)}
+                      onSelectionChange={(ev) => onBlockSelectionChange?.(block.id, ev)}
+                      selection={forcedSelection?.blockId === block.id ? forcedSelection.range : undefined}
+                      textAlignVertical="top"
+                    >
+                      {!hasInlineFormats || Platform.OS === 'web' ? null : spanNodes}
+                    </TextInput>
+                  )}
+
+                  {isTodo && !previewMode && onUnwrapTodo && (
+                    <Pressable
+                      onPress={() => onUnwrapTodo(block.id)}
+                      style={styles.todoUnwrapBtn}
+                      hitSlop={6}
+                      accessibilityLabel="Remove to-do"
+                    >
+                      <X size={14} color="#7D746D" />
+                    </Pressable>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+
+          {dumpSnippets.length > 0 && (
+            <View style={styles.snippetsContainer}>
+              {dumpSnippets.map((ds, idx) => (
+                <View key={`dump_${idx}`} style={styles.dumpBadge}>
+                  <Pressable
+                    style={styles.dumpBadgeMain}
+                    onPress={onOpenDump}
+                    disabled={!onOpenDump}
+                    accessibilityLabel="Open Thought Dump"
+                  >
+                    <Text style={styles.dumpBadgeText} numberOfLines={1}>
+                      {ds}
+                    </Text>
+                    <ThoughtDumpIcon size={12} color={Palette.warmApricot} />
+                  </Pressable>
+                  {!previewMode && onRemoveDump && (
+                    <Pressable
+                      style={styles.dumpRemoveBtn}
+                      onPress={() => onRemoveDump(idx)}
+                      accessibilityLabel="Unlink dump item"
+                    >
+                      <X size={10} color="#FAF5EE" />
+                    </Pressable>
+                  )}
+                </View>
+              ))}
+            </View>
+          )}
+
+          {previewMode && onEnterEdit && (
+            <Pressable
+              style={styles.readTapBottomArea}
+              onPress={() => onEnterEdit()}
+              accessibilityLabel="Tap to edit"
+            />
+          )}
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+const AmbientWashLayer = React.memo(function AmbientWashLayer({
+  color,
+  gradId,
+  opacity = 1,
+}: {
+  color: string;
+  gradId: string;
+  opacity?: RNAnimated.AnimatedInterpolation<number> | number;
+}) {
+  return (
+    <RNAnimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity }]}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <LinearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={color} stopOpacity="0.30" />
+            <Stop offset="0.5" stopColor={color} stopOpacity="0.17" />
+            <Stop offset="1" stopColor={color} stopOpacity="0.10" />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gradId})`} />
+      </Svg>
+    </RNAnimated.View>
+  );
+});
+
+const PagerSlide = React.memo(function PagerSlide({
+  isActive,
+  item,
+  emptyBodyPlaceholder,
+  activeProps,
+}: {
+  isActive: boolean;
+  item: any;
+  emptyBodyPlaceholder: string;
+  activeProps?: ReadCanvasProps;
+}) {
+  const parsed = useMemo(() => (isActive ? null : parseEntryItem(item)), [isActive, item]);
+
+  if (isActive && activeProps) {
+    return <EntryCanvasContent {...activeProps} />;
+  }
+
+  return (
+    <EntryCanvasContent
+      title={parsed!.title}
+      blocks={parsed!.blocks}
+      fontFamily={parsed!.fontFamily}
+      fontSize={parsed!.fontSize}
+      ambientColor={parsed!.ambientColor}
+      activeAccent={parsed!.activeAccent}
+      dumpSnippets={parsed!.dumpSnippets}
+      emptyBodyPlaceholder={emptyBodyPlaceholder}
+      previewMode={true}
+      scrollEnabled={false}
+    />
+  );
+});
+
 export function JournalEditor({
   visible,
   editorType,
   initialData,
+  items,
   folders,
   onClose,
   onSave,
@@ -251,11 +707,11 @@ export function JournalEditor({
   const [blocks, setBlocks] = useState<EditorBlock[]>([{ id: 'init_0', kind: 'text', text: '', formats: [] }]);
   const [activeBlockId, setActiveBlockId] = useState<string>('init_0');
   const [themeColor, setThemeColor] = useState<string>('');
-  const [moodName, setMoodName] = useState<MoodType | undefined>(undefined);
   const [fontFamily, setFontFamily] = useState<FontFamily>('sans');
   const [fontSize, setFontSize] = useState<number>(16);
   const [dreamTheme, setDreamTheme] = useState<DreamEntry['theme']>('lucid');
   const [folder, setFolder] = useState<string>('');
+  const [pinned, setPinned] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const [dumpSnippets, setDumpSnippets] = useState<string[]>([]);
@@ -269,6 +725,13 @@ export function JournalEditor({
   const [dialog, setDialog] = useState<EditorDialogState | null>(null);
   const [pendingFocusId, setPendingFocusId] = useState<string | null>(null);
   const [syncRevMap, setSyncRevMap] = useState<Record<string, number>>({});
+  const [pagerSession, setPagerSession] = useState<{ id: number; items: any[]; initialPage: number }>({
+    id: 0,
+    items: [],
+    initialPage: 0,
+  });
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
 
   const [selection, setSelection] = useState<{ start: number; end: number }>({ start: 0, end: 0 });
   const [forcedSelection, setForcedSelection] = useState<{ blockId: string; range: { start: number; end: number } } | null>(null);
@@ -277,12 +740,39 @@ export function JournalEditor({
   const typingAnchorRef = useRef<{ blockId: string; pos: number } | null>(null);
   const selectionRef = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
   const blockInputRefs = useRef<Record<string, any>>({});
+  const titleInputRef = useRef<any>(null);
   const snapshotRef = useRef({ title: '', blocksSig: '' });
+  const wasVisibleRef = useRef(false);
+  const activeIndexRef = useRef(0);
+  const localOverridesRef = useRef<Record<string, any>>({});
+  const savedSignatureRef = useRef('');
+  const autoSaveTimerRef = useRef<any>(null);
+  const savedFadeTimerRef = useRef<any>(null);
+  const latestDraftRef = useRef<EditorStateSignatureInput & { activeItemId?: string; activeItemRaw?: any }>({
+    title: '',
+    blocks: [],
+    themeColor: '',
+    fontFamily: 'sans',
+    fontSize: 16,
+    dreamTheme: 'lucid',
+    folder: '',
+    pinned: false,
+    dumpSnippets: [],
+  });
 
   const historyRef = useRef<HistorySnapshot[]>([]);
   const historyIdxRef = useRef(0);
   const historyDebounceRef = useRef<any>(null);
   const [historyMeta, setHistoryMeta] = useState({ canUndo: false, canRedo: false });
+
+  const pagerPosAV = useRef(new RNAnimated.Value(0)).current;
+  const pagerOffsetAV = useRef(new RNAnimated.Value(0)).current;
+  const pagerScrollPos = useRef(RNAnimated.add(pagerPosAV, pagerOffsetAV)).current;
+  const handlePagerScroll = useRef(
+    RNAnimated.event([{ nativeEvent: { position: pagerPosAV, offset: pagerOffsetAV } }], {
+      useNativeDriver: true,
+    })
+  ).current;
 
   const trayProgress = useSharedValue(0);
 
@@ -379,47 +869,59 @@ export function JournalEditor({
     return i !== -1 && blocks[i].kind !== 'image' ? i : -1;
   };
 
-  useEffect(() => {
-    if (!visible) return;
+  const cancelAutoSaveDebounce = () => {
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+  };
 
-    if (initialData) {
-      const initBody = initialData.preview || initialData.body || '';
-      const initFormats =
-        initialData.formats ??
-        legacySnippetsToRanges(
-          initBody,
-          initialData.highlightSnippets,
-          initialData.boldSnippets,
-          initialData.italicSnippets
-        );
-      const initBlocks = blocksFromEntryData(
-        initialData.blocks,
-        initBody,
-        initFormats,
-        initialData.photos || []
-      );
-      setTitle(initialData.title || '');
-      setBlocks(initBlocks);
-      const firstText = initBlocks.find((b) => b.kind !== 'image');
-      setActiveBlockId(firstText ? firstText.id : initBlocks[0].id);
-      setThemeColor(initialData.moodColor || initialData.categoryColor || '');
-      setMoodName(initialData.mood);
-      setFontFamily(initialData.fontFamily || 'sans');
-      setFontSize(
-        typeof initialData.fontSize === 'number' && initialData.fontSize >= 12 && initialData.fontSize <= 26
-          ? initialData.fontSize
-          : 16
-      );
-      setDreamTheme(initialData.theme || 'lucid');
-      setFolder(initialData.folder || '');
-      setDumpSnippets(initialData.dumpSnippets || []);
-      setPreviewMode(false);
+  const clearAutoSaveTimers = () => {
+    cancelAutoSaveDebounce();
+    if (savedFadeTimerRef.current) {
+      clearTimeout(savedFadeTimerRef.current);
+      savedFadeTimerRef.current = null;
+    }
+  };
+
+  const applyItemToEditor = (targetItem: any) => {
+    clearAutoSaveTimers();
+    setSaveStatus('idle');
+
+    if (targetItem) {
+      const p = parseEntryItem(targetItem);
+      setTitle(p.title);
+      setBlocks(p.blocks);
+      const firstText = p.blocks.find((b) => b.kind !== 'image');
+      setActiveBlockId(firstText ? firstText.id : p.blocks[0].id);
+      setThemeColor(p.themeColor);
+      setFontFamily(p.fontFamily);
+      setFontSize(p.fontSize);
+      setDreamTheme(p.dreamTheme);
+      setFolder(p.folder);
+      setPinned(p.pinned);
+      setDumpSnippets(p.dumpSnippets);
+      setPreviewMode(Boolean(targetItem.id));
       setFocusMode(false);
-      resetHistory(initBlocks);
-      snapshotRef.current = {
-        title: initialData.title || '',
-        blocksSig: JSON.stringify(initBlocks),
-      };
+      resetHistory(p.blocks);
+      if (targetItem.id) {
+        savedSignatureRef.current = buildEditorSignature({
+          title: p.title,
+          blocks: p.blocks,
+          themeColor: p.themeColor,
+          fontFamily: p.fontFamily,
+          fontSize: p.fontSize,
+          dreamTheme: p.dreamTheme,
+          folder: p.folder,
+          pinned: p.pinned,
+          dumpSnippets: p.dumpSnippets,
+        });
+      } else {
+        snapshotRef.current = {
+          title: p.title,
+          blocksSig: JSON.stringify(p.blocks),
+        };
+      }
     } else {
       let draftTitle = '';
       let draftBlocks: EditorBlock[] | undefined;
@@ -439,32 +941,23 @@ export function JournalEditor({
       } catch { }
 
       const initBlocks = blocksFromEntryData(draftBlocks, draftBody, [], []);
+      const initThemeColor = editorType === 'dream' ? DREAM_MODES[0].color : '';
+      const initDreamTheme: DreamEntry['theme'] = 'lucid';
+      const initFolder = editorType === 'note' ? (folders[0]?.name || 'Ideas') : '';
+
       setTitle(draftTitle);
       setBlocks(initBlocks);
       setActiveBlockId(initBlocks[0].id);
-      snapshotRef.current = {
-        title: '',
-        blocksSig: JSON.stringify(blocksFromEntryData(undefined, '', [], []))
-      };
       setDumpSnippets([]);
       setPreviewMode(false);
       setFocusMode(false);
+      setPinned(false);
       setFontSize(16);
       resetHistory(initBlocks);
-
-      setMoodName(undefined);
-      setThemeColor('');
-      if (editorType === 'entry') {
-        setFontFamily('sans');
-      } else if (editorType === 'dream') {
-        setDreamTheme('lucid');
-        setThemeColor(DREAM_MODES[0].color);
-        setFontFamily('sans');
-      } else {
-        const target = folders[0]?.name || 'Ideas';
-        setFolder(target);
-        setFontFamily('sans');
-      }
+      setThemeColor(initThemeColor);
+      setDreamTheme(initDreamTheme);
+      setFolder(initFolder);
+      setFontFamily('sans');
     }
 
     selectionRef.current = { start: 0, end: 0 };
@@ -472,14 +965,96 @@ export function JournalEditor({
     setSelection({ start: 0, end: 0 });
     setForcedSelection(null);
     setTypingOverride(null);
+    setPendingFocusId(null);
     setOpenDropdown(null);
     setOpenSubPicker(null);
     setLightboxUri(null);
     setLightboxBlockId(null);
     setDialog(null);
-  }, [visible, initialData, editorType]);
+  };
+
+  useEffect(() => {
+    if (!visible) {
+      if (wasVisibleRef.current) {
+        clearAutoSaveTimers();
+        wasVisibleRef.current = false;
+        localOverridesRef.current = {};
+        setSaveStatus('idle');
+        setPagerSession({ id: 0, items: [], initialPage: 0 });
+      }
+      return;
+    }
+
+    if (!wasVisibleRef.current) {
+      wasVisibleRef.current = true;
+      localOverridesRef.current = {};
+      let sessionList: any[];
+      let initIdx = 0;
+
+      if (initialData?.id) {
+        const baseList = items && items.length > 0 ? items : [initialData];
+        const found = baseList.findIndex((it) => it?.id === initialData.id);
+        if (found >= 0) {
+          sessionList = baseList;
+          initIdx = found;
+        } else {
+          sessionList = [initialData, ...baseList];
+          initIdx = 0;
+        }
+      } else {
+        sessionList = [initialData || null];
+        initIdx = 0;
+      }
+
+      activeIndexRef.current = initIdx;
+      pagerPosAV.setValue(initIdx);
+      pagerOffsetAV.setValue(0);
+      setActiveIndex(initIdx);
+      setPagerSession((prev) => ({
+        id: prev.id + 1,
+        items: sessionList,
+        initialPage: initIdx,
+      }));
+      applyItemToEditor(sessionList[initIdx]);
+    }
+  }, [visible, initialData, items, editorType]);
+
+  useEffect(() => {
+    return () => {
+      clearAutoSaveTimers();
+    };
+  }, []);
+
+  const liveItemsById = useMemo(() => {
+    const map = new Map<string, any>();
+    (items || []).forEach((it) => {
+      if (it?.id) map.set(it.id, it);
+    });
+    return map;
+  }, [items]);
+
+  const currentSessionItem = pagerSession.items[activeIndex] ?? initialData ?? null;
+  const activeItem =
+    (currentSessionItem?.id &&
+      (localOverridesRef.current[currentSessionItem.id] || liveItemsById.get(currentSessionItem.id))) ||
+    currentSessionItem;
+  const isExistingItem = Boolean(activeItem?.id);
 
   const serializedPreview = useMemo(() => serializeBlocksForSave(blocks), [blocks]);
+
+  latestDraftRef.current = {
+    activeItemId: activeItem?.id,
+    activeItemRaw: activeItem,
+    title,
+    blocks,
+    themeColor,
+    fontFamily,
+    fontSize,
+    dreamTheme,
+    folder,
+    pinned,
+    dumpSnippets,
+  };
 
   const writeDraft = () => {
     if (initialData) return;
@@ -511,13 +1086,106 @@ export function JournalEditor({
     } catch { }
   };
 
-  const hasUnsavedChanges = initialData
-    ? title !== snapshotRef.current.title || JSON.stringify(blocks) !== snapshotRef.current.blocksSig
-    : title.trim().length > 0 ||
+  const canSave =
+    title.trim().length > 0 ||
     serializedPreview.body.trim().length > 0 ||
     serializedPreview.photos.length > 0;
 
+  const commitAutoSave = () => {
+    const snap = latestDraftRef.current;
+    if (!snap.activeItemId) return;
+    const packed = serializeBlocksForSave(snap.blocks);
+    const hasContent =
+      snap.title.trim().length > 0 ||
+      packed.body.trim().length > 0 ||
+      packed.photos.length > 0;
+    if (!hasContent) return;
+
+    const payload = buildSavePayload(snap.activeItemId, snap, packed);
+    savedSignatureRef.current = buildEditorSignature(snap);
+    localOverridesRef.current[snap.activeItemId] = {
+      ...(snap.activeItemRaw || {}),
+      ...payload,
+      preview: packed.body,
+      categoryColor: snap.themeColor,
+      theme: snap.dreamTheme,
+      updatedAt: new Date().toISOString(),
+    };
+    onSave(payload, { keepOpen: true });
+
+    setSaveStatus('saved');
+    if (savedFadeTimerRef.current) clearTimeout(savedFadeTimerRef.current);
+    savedFadeTimerRef.current = setTimeout(() => {
+      savedFadeTimerRef.current = null;
+      setSaveStatus((prev) => (prev === 'saved' ? 'idle' : prev));
+    }, 1500);
+  };
+
+  const flushAutoSave = () => {
+    if (!activeItem?.id) return;
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+      commitAutoSave();
+      return;
+    }
+    if (buildEditorSignature(latestDraftRef.current) !== savedSignatureRef.current) {
+      commitAutoSave();
+    }
+  };
+
+  useEffect(() => {
+    if (!visible || !activeItem?.id) return;
+    if (buildEditorSignature(latestDraftRef.current) === savedSignatureRef.current) {
+      cancelAutoSaveDebounce();
+      setSaveStatus((prev) => (prev === 'saving' ? 'idle' : prev));
+      return;
+    }
+    if (!canSave) {
+      cancelAutoSaveDebounce();
+      setSaveStatus('idle');
+      return;
+    }
+
+    if (savedFadeTimerRef.current) {
+      clearTimeout(savedFadeTimerRef.current);
+      savedFadeTimerRef.current = null;
+    }
+    setSaveStatus('saving');
+    cancelAutoSaveDebounce();
+    autoSaveTimerRef.current = setTimeout(() => {
+      autoSaveTimerRef.current = null;
+      commitAutoSave();
+    }, 650);
+  }, [
+    visible,
+    activeItem?.id,
+    title,
+    blocks,
+    themeColor,
+    fontFamily,
+    fontSize,
+    dreamTheme,
+    folder,
+    pinned,
+    dumpSnippets,
+    canSave,
+  ]);
+
+  const hasUnsavedChanges = initialData
+    ? title !== snapshotRef.current.title ||
+    pinned !== Boolean(initialData.pinned) ||
+    JSON.stringify(blocks) !== snapshotRef.current.blocksSig
+    : canSave;
+
   const handleCloseAttempt = () => {
+    if (isExistingItem) {
+      flushAutoSave();
+      Keyboard.dismiss();
+      onClose();
+      return;
+    }
+
     if (!hasUnsavedChanges) {
       onClose();
       return;
@@ -568,33 +1236,27 @@ export function JournalEditor({
     });
   };
 
-  const canSave =
-    title.trim().length > 0 ||
-    serializedPreview.body.trim().length > 0 ||
-    serializedPreview.photos.length > 0;
-
   const handleSave = () => {
     if (!canSave) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
-    const finalTitle = title.trim() || 'Untitled';
     const packed = serializeBlocksForSave(blocks);
-
     clearDraft();
-    onSave({
-      id: initialData?.id,
-      title: finalTitle,
-      body: packed.body,
-      mood: moodName,
-      moodColor: themeColor,
-      fontFamily,
-      fontSize,
-      photos: packed.photos,
-      formats: packed.formats,
-      dumpSnippets,
-      dreamTheme,
-      folder,
-      blocks: packed.blocks
-    });
+    onSave(buildSavePayload(activeItem?.id, latestDraftRef.current, packed));
+  };
+
+  const handleSelectPage = (nextIdx: number) => {
+    if (nextIdx === activeIndexRef.current) return;
+    const target = pagerSession.items[nextIdx];
+    if (!target) return;
+    flushAutoSave();
+    Keyboard.dismiss();
+    activeIndexRef.current = nextIdx;
+    setActiveIndex(nextIdx);
+    const resolved =
+      (target.id && (localOverridesRef.current[target.id] || liveItemsById.get(target.id))) ||
+      target;
+    Haptics.selectionAsync().catch(() => { });
+    applyItemToEditor(resolved);
   };
 
   const imageCount = useMemo(() => blocks.filter((b) => b.kind === 'image').length, [blocks]);
@@ -986,22 +1648,40 @@ export function JournalEditor({
   const statsLabel = wordCount === 0 ? '0w' : `${wordCount}w · ${readMinutes}m`;
 
   const dateLabel = useMemo(() => {
-    const raw = initialData?.createdAt ? new Date(initialData.createdAt) : new Date();
+    const raw = activeItem?.createdAt ? new Date(activeItem.createdAt) : new Date();
     const d = isNaN(raw.getTime()) ? new Date() : raw;
     return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-  }, [initialData, visible]);
+  }, [activeItem?.createdAt, visible]);
+
+  const enterEditMode = (targetId?: string) => {
+    Haptics.selectionAsync().catch(() => { });
+    setPreviewMode(false);
+    setOpenDropdown(null);
+    setOpenSubPicker(null);
+    if (targetId === '__title__') {
+      setTimeout(() => titleInputRef.current?.focus(), 40);
+      return;
+    }
+    const targetBlockId = targetId || blocks.find((b) => b.kind !== 'image')?.id;
+    if (targetBlockId) {
+      const blk = blocks.find((b) => b.id === targetBlockId);
+      focusBlockAt(targetBlockId, (blk?.text || '').length);
+    }
+  };
+
+  const finishEditingToView = () => {
+    Haptics.selectionAsync().catch(() => { });
+    flushAutoSave();
+    Keyboard.dismiss();
+    setPreviewMode(true);
+    setOpenDropdown(null);
+    setOpenSubPicker(null);
+  };
 
   const activeDream = DREAM_MODES.find((dm) => dm.id === dreamTheme) || DREAM_MODES[0];
   const ActiveDreamIcon = activeDream.Icon;
   const activeFontMeta = FONT_OPTIONS.find((opt) => opt.id === fontFamily) || FONT_OPTIONS[0];
-  const hasThemeTint = Boolean(
-    themeColor &&
-    themeColor !== '#2B2521' &&
-    themeColor !== '#292522' &&
-    themeColor !== Palette.obsidianBorder
-  );
-  const ambientColor = hasThemeTint ? themeColor : undefined;
-  const bodyLineHeight = computeLineHeight(fontSize, fontFamily);
+  const ambientColor = isThemeTint(themeColor) ? themeColor : undefined;
   const activeAccent = ambientColor || Palette.warmApricot;
 
   const firstTextBlockId = useMemo(
@@ -1025,6 +1705,93 @@ export function JournalEditor({
   };
 
   const curIsList = curLineListInfo !== null;
+  const hasPager = isExistingItem && pagerSession.id > 0 && pagerSession.items.length > 1;
+
+  const activeCanvasProps: ReadCanvasProps = {
+    title,
+    blocks,
+    fontFamily,
+    fontSize,
+    ambientColor,
+    activeAccent,
+    dumpSnippets,
+    emptyBodyPlaceholder,
+    editableHints: !isExistingItem,
+    titleInputRef,
+    previewMode,
+    blockInputRefs,
+    pendingFocusId,
+    forcedSelection,
+    syncRevMap,
+    firstTextBlockId,
+    isBlankCanvas,
+    onTitleChange: setTitle,
+    onEnterEdit: isExistingItem ? enterEditMode : undefined,
+    onToggleTodo: handleToggleTodoCheck,
+    onUnwrapTodo: unwrapTodoBlock,
+    onRemoveImage: handleRemoveImageBlock,
+    onOpenPhoto: (uri, blockId) => {
+      setLightboxUri(uri);
+      setLightboxBlockId(blockId);
+    },
+    onOpenDump,
+    onRemoveDump: (idx) => setDumpSnippets((prev) => prev.filter((_, i) => i !== idx)),
+    onBlockFocus: (blockId) => {
+      setActiveBlockId(blockId);
+      if (pendingFocusId === blockId) setPendingFocusId(null);
+    },
+    onBlockTextChange: handleBlockTextChange,
+    onBlockKeyPress: handleBlockKeyPress,
+    onBlockSelectionChange: handleBlockSelectionChange,
+    onTouchCanvas: () => {
+      if (openSubPicker) setOpenSubPicker(null);
+      if (openDropdown) setOpenDropdown(null);
+    },
+  };
+
+  const ambientLayers = useMemo(() => {
+    if (!hasPager) {
+      return ambientColor
+        ? [{ key: 'single', gradId: 'wash_single', color: ambientColor, opacity: 1 as const }]
+        : [];
+    }
+    const start = Math.max(0, activeIndex - 1);
+    const end = Math.min(pagerSession.items.length - 1, activeIndex + 1);
+    const out: {
+      key: string;
+      gradId: string;
+      color: string;
+      opacity: RNAnimated.AnimatedInterpolation<number>;
+    }[] = [];
+
+    for (let idx = start; idx <= end; idx++) {
+      const slideItem = pagerSession.items[idx];
+      const slideKey = slideItem?.id || `slide_${idx}`;
+      const color =
+        idx === activeIndex
+          ? ambientColor
+          : (() => {
+            const resolved =
+              (slideItem?.id &&
+                (localOverridesRef.current[slideItem.id] || liveItemsById.get(slideItem.id))) ||
+              slideItem;
+            const raw = resolved?.moodColor || resolved?.categoryColor;
+            return isThemeTint(raw) ? raw : undefined;
+          })();
+      if (!color) continue;
+      out.push({
+        key: slideKey,
+        gradId: `wash_${slideKey}`,
+        color,
+        opacity: pagerScrollPos.interpolate({
+          inputRange: [idx - 1, idx, idx + 1],
+          outputRange: [0, 1, 0],
+          extrapolate: 'clamp',
+        }),
+      });
+    }
+    return out;
+  }, [hasPager, pagerSession.items, activeIndex, ambientColor, liveItemsById, pagerScrollPos]);
 
   return (
     <Modal
@@ -1038,20 +1805,14 @@ export function JournalEditor({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={[styles.sheetContainer, { backgroundColor: '#0C0A09' }]}>
-          {ambientColor && (
-            <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-              <Svg width="100%" height="100%">
-                <Defs>
-                  <LinearGradient id="editorAmbientWashFull" x1="0" y1="0" x2="0" y2="1">
-                    <Stop offset="0" stopColor={ambientColor} stopOpacity="0.30" />
-                    <Stop offset="0.5" stopColor={ambientColor} stopOpacity="0.17" />
-                    <Stop offset="1" stopColor={ambientColor} stopOpacity="0.10" />
-                  </LinearGradient>
-                </Defs>
-                <Rect x="0" y="0" width="100%" height="100%" fill="url(#editorAmbientWashFull)" />
-              </Svg>
-            </View>
-          )}
+          {ambientLayers.map((layer) => (
+            <AmbientWashLayer
+              key={layer.key}
+              gradId={layer.gradId}
+              color={layer.color}
+              opacity={layer.opacity}
+            />
+          ))}
 
           <View
             style={[
@@ -1059,9 +1820,16 @@ export function JournalEditor({
               { paddingTop: Platform.OS === 'ios' ? Math.max(insets.top, 8) : 6 }
             ]}
           >
-            <Pressable onPress={handleCloseAttempt} style={styles.headerBtn}>
-              <Text style={styles.cancelText}>Cancel</Text>
-            </Pressable>
+            {isExistingItem ? (
+              <Pressable onPress={handleCloseAttempt} style={styles.headerBackBtn} accessibilityLabel="Back">
+                <ChevronLeft size={19} color="#C7B9AB" strokeWidth={2} />
+                <Text style={styles.cancelText}>Back</Text>
+              </Pressable>
+            ) : (
+              <Pressable onPress={handleCloseAttempt} style={styles.headerBtn}>
+                <Text style={styles.cancelText}>Cancel</Text>
+              </Pressable>
+            )}
 
             <View
               pointerEvents="none"
@@ -1073,56 +1841,100 @@ export function JournalEditor({
               <Text style={styles.headerTitle}>
                 {editorType === 'entry' ? 'Daily entry' : editorType === 'dream' ? 'Dream' : 'Note'}
               </Text>
-              <Text style={styles.headerDate}>{dateLabel}</Text>
+              <Text
+                style={[
+                  styles.headerDate,
+                  saveStatus === 'saving' && styles.headerStatusSaving,
+                  saveStatus === 'saved' && styles.headerStatusSaved,
+                ]}
+              >
+                {saveStatus === 'saving'
+                  ? 'Saving…'
+                  : saveStatus === 'saved'
+                    ? 'Saved'
+                    : pagerSession.items.length > 1
+                      ? `${dateLabel} · ${activeIndex + 1} of ${pagerSession.items.length}`
+                      : dateLabel}
+              </Text>
             </View>
 
             <View style={styles.headerActions}>
-              <Pressable
-                onPress={() => {
-                  setPreviewMode((prev) => !prev);
-                  setOpenDropdown(null);
-                }}
-                style={[styles.headerIconBtn, previewMode && styles.headerIconBtnActive]}
-                accessibilityLabel={previewMode ? 'Switch to write mode' : 'Switch to preview mode'}
-              >
-                {previewMode ? (
-                  <Edit3 size={15} color={activeAccent} strokeWidth={1.9} />
-                ) : (
-                  <Eye size={15} color="#A89E96" strokeWidth={1.9} />
-                )}
-              </Pressable>
+              {isExistingItem ? (
+                <>
+                  {Boolean(onDelete) && (
+                    <Pressable
+                      onPress={() => {
+                        clearAutoSaveTimers();
+                        if (activeItem?.id && onDelete) {
+                          onDelete(activeItem.id);
+                        }
+                        onClose();
+                      }}
+                      style={styles.deleteBtn}
+                      accessibilityLabel="Delete entry"
+                    >
+                      <Trash2 size={15} color="#C86658" strokeWidth={1.8} />
+                    </Pressable>
+                  )}
 
-              {Boolean(initialData?.id && onDelete) && (
-                <Pressable
-                  onPress={() => {
-                    if (initialData?.id && onDelete) {
-                      onDelete(initialData.id);
-                    }
-                    onClose();
-                  }}
-                  style={styles.deleteBtn}
-                  accessibilityLabel="Delete entry"
-                >
-                  <Trash2 size={15} color="#C86658" strokeWidth={1.8} />
-                </Pressable>
+                  {previewMode ? (
+                    <Pressable
+                      onPress={() => enterEditMode()}
+                      style={[styles.headerIconBtn, styles.headerIconBtnActive]}
+                      accessibilityLabel="Edit entry"
+                    >
+                      <Edit3 size={15} color={activeAccent} strokeWidth={1.9} />
+                    </Pressable>
+                  ) : (
+                    <Pressable
+                      onPress={finishEditingToView}
+                      accessibilityRole="button"
+                      accessibilityLabel="Done editing"
+                      style={[
+                        styles.saveBtn,
+                        styles.saveBtnActive,
+                        ambientColor ? { backgroundColor: ambientColor } : null
+                      ]}
+                    >
+                      <Text style={styles.saveBtnText}>Done</Text>
+                    </Pressable>
+                  )}
+                </>
+              ) : (
+                <>
+                  <Pressable
+                    onPress={() => {
+                      setPreviewMode((prev) => !prev);
+                      setOpenDropdown(null);
+                    }}
+                    style={[styles.headerIconBtn, previewMode && styles.headerIconBtnActive]}
+                    accessibilityLabel={previewMode ? 'Switch to write mode' : 'Switch to preview mode'}
+                  >
+                    {previewMode ? (
+                      <Edit3 size={15} color={activeAccent} strokeWidth={1.9} />
+                    ) : (
+                      <Eye size={15} color="#A89E96" strokeWidth={1.9} />
+                    )}
+                  </Pressable>
+
+                  <Pressable
+                    onPress={handleSave}
+                    disabled={!canSave}
+                    accessibilityRole="button"
+                    accessibilityLabel="Save"
+                    accessibilityState={{ disabled: !canSave }}
+                    style={[
+                      styles.saveBtn,
+                      canSave ? styles.saveBtnActive : styles.saveBtnDisabled,
+                      canSave && ambientColor ? { backgroundColor: ambientColor } : null
+                    ]}
+                  >
+                    <Text style={[styles.saveBtnText, !canSave && styles.saveBtnTextDisabled]}>
+                      Save
+                    </Text>
+                  </Pressable>
+                </>
               )}
-
-              <Pressable
-                onPress={handleSave}
-                disabled={!canSave}
-                accessibilityRole="button"
-                accessibilityLabel="Save"
-                accessibilityState={{ disabled: !canSave }}
-                style={[
-                  styles.saveBtn,
-                  canSave ? styles.saveBtnActive : styles.saveBtnDisabled,
-                  canSave && ambientColor ? { backgroundColor: ambientColor } : null
-                ]}
-              >
-                <Text style={[styles.saveBtnText, !canSave && styles.saveBtnTextDisabled]}>
-                  Save
-                </Text>
-              </Pressable>
             </View>
           </View>
 
@@ -1207,6 +2019,20 @@ export function JournalEditor({
               ))}
 
               <Pressable
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => { });
+                  setPinned((prev) => !prev);
+                }}
+                style={[
+                  styles.historyMainBtn,
+                  pinned && { borderColor: activeAccent, backgroundColor: `${activeAccent}22` }
+                ]}
+                accessibilityLabel={pinned ? 'Unpin entry' : 'Pin entry'}
+              >
+                <Pin size={13} color={pinned ? activeAccent : '#A89E96'} strokeWidth={2} />
+              </Pressable>
+
+              <Pressable
                 style={[styles.metaPill, focusMode && { borderColor: activeAccent, backgroundColor: `${activeAccent}22` }]}
                 onPress={() => {
                   Haptics.selectionAsync().catch(() => { });
@@ -1241,7 +2067,6 @@ export function JournalEditor({
                       onPress={() => {
                         Haptics.selectionAsync().catch(() => { });
                         setThemeColor(th.id === 'none' ? '' : th.color);
-                        setMoodName(undefined);
                         setOpenDropdown(null);
                       }}
                       accessibilityLabel={th.id === 'none' ? 'Default page theme' : `${th.label} page theme`}
@@ -1292,178 +2117,45 @@ export function JournalEditor({
             </View>
           )}
 
-          <ScrollView
-            style={styles.editorScroll}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            onTouchStart={() => {
-              if (openSubPicker) setOpenSubPicker(null);
-              if (openDropdown) setOpenDropdown(null);
-            }}
-          >
-            <View style={styles.canvas}>
-              <TextInput
-                style={styles.titleInput}
-                placeholder="Title"
-                placeholderTextColor="#6E655E"
-                value={title}
-                onChangeText={setTitle}
-              />
-
-              <View style={styles.blocksContainer}>
-                {blocks.map((block) => {
-                  if (block.kind === 'image' && block.photo !== undefined) {
-                    const uri = resolveJournalPhotoUri(block.photo);
-                    return (
-                      <View key={block.id} style={styles.inlineImageWrap}>
-                        <Pressable
-                          onPress={() => {
-                            setLightboxUri(typeof uri === 'string' ? uri : null);
-                            setLightboxBlockId(block.id);
-                          }}
-                          accessibilityLabel="View full screen photo"
-                        >
-                          <Image
-                            source={uri}
-                            style={styles.inlineImage}
-                            contentFit="cover"
-                            transition={150}
-                          />
-                        </Pressable>
-                        {!previewMode && (
-                          <Pressable
-                            style={styles.inlineImageRemoveBtn}
-                            onPress={() => handleRemoveImageBlock(block.id)}
-                            accessibilityLabel="Remove photo"
-                          >
-                            <X size={14} color="#FAF5EE" />
-                          </Pressable>
-                        )}
-                      </View>
-                    );
-                  }
-
-                  const textVal = block.text || '';
-                  const hasInlineFormats = (block.formats || []).length > 0 || dumpSnippets.length > 0;
-                  const spans = hasInlineFormats ? buildSpans(textVal, block.formats || [], dumpSnippets) : [];
-                  const isTodo = block.kind === 'todo';
-                  const isChecked = isTodo && Boolean(block.checked);
-                  const showHint = isBlankCanvas && block.id === firstTextBlockId;
-                  const placeholderText = showHint
-                    ? emptyBodyPlaceholder
-                    : isTodo
-                      ? 'To-do'
-                      : '';
-                  const shouldAutoFocus =
-                    pendingFocusId === block.id || (!initialData && block.id === firstTextBlockId);
-
-                  const sharedTextStyle = [
-                    font(fontFamily, '400'),
-                    {
-                      fontSize,
-                      lineHeight: bodyLineHeight,
-                      color: isChecked ? '#7D746D' : '#FAF5EE',
-                      textDecorationLine: (isChecked ? 'line-through' : 'none') as 'line-through' | 'none',
-                    }
-                  ];
-                  const spanNodes = hasInlineFormats
-                    ? spans.map((sp, i) => (
-                      <Text key={i} style={spanTextStyle(sp, fontFamily, isChecked, ambientColor)}>
-                        {sp.text}
-                      </Text>
-                    ))
-                    : null;
-
-                  return (
-                    <View
-                      key={`${block.id}_${syncRevMap[block.id] || 0}`}
-                      style={[styles.blockRowWrap, isTodo && styles.blockRowIndented]}
-                    >
-                      {isTodo && (
-                        <Pressable
-                          onPress={() => handleToggleTodoCheck(block.id)}
-                          style={styles.todoCheckboxTouch}
-                          hitSlop={6}
-                          accessibilityLabel={isChecked ? 'Uncheck item' : 'Check item'}
-                        >
-                          {isChecked
-                            ? <SquareCheck size={19} color={activeAccent} strokeWidth={2.1} />
-                            : <Square size={19} color="#8E847B" strokeWidth={1.8} />}
-                        </Pressable>
-                      )}
-
-                      {previewMode ? (
-                        <Text style={[styles.blockReadText, sharedTextStyle]}>
-                          {spanNodes || textVal || ' '}
-                        </Text>
-                      ) : (
-                        <TextInput
-                          ref={(r) => {
-                            if (r) blockInputRefs.current[block.id] = r;
-                            else delete blockInputRefs.current[block.id];
-                          }}
-                          style={[styles.blockInput, sharedTextStyle, { minHeight: blocks.length === 1 ? 260 : bodyLineHeight + 6 }]}
-                          placeholder={placeholderText}
-                          placeholderTextColor="#6E655E"
-                          multiline
-                          autoFocus={shouldAutoFocus}
-                          {...(!hasInlineFormats || Platform.OS === 'web' ? { value: textVal } : {})}
-                          onFocus={() => {
-                            setActiveBlockId(block.id);
-                            if (pendingFocusId === block.id) setPendingFocusId(null);
-                          }}
-                          onChangeText={(txt) => handleBlockTextChange(block.id, txt)}
-                          onKeyPress={(ev) => handleBlockKeyPress(block.id, ev)}
-                          onSelectionChange={(ev) => handleBlockSelectionChange(block.id, ev)}
-                          selection={forcedSelection?.blockId === block.id ? forcedSelection.range : undefined}
-                          textAlignVertical="top"
-                        >
-                          {!hasInlineFormats || Platform.OS === 'web' ? null : spanNodes}
-                        </TextInput>
-                      )}
-
-                      {isTodo && !previewMode && (
-                        <Pressable
-                          onPress={() => unwrapTodoBlock(block.id)}
-                          style={styles.todoUnwrapBtn}
-                          hitSlop={6}
-                          accessibilityLabel="Remove to-do"
-                        >
-                          <X size={14} color="#7D746D" />
-                        </Pressable>
-                      )}
-                    </View>
-                  );
-                })}
-              </View>
-
-              {dumpSnippets.length > 0 && (
-                <View style={styles.snippetsContainer}>
-                  {dumpSnippets.map((ds, idx) => (
-                    <View key={`dump_${idx}`} style={styles.dumpBadge}>
-                      <Pressable
-                        style={styles.dumpBadgeMain}
-                        onPress={onOpenDump}
-                        accessibilityLabel="Open Thought Dump"
-                      >
-                        <Text style={styles.dumpBadgeText} numberOfLines={1}>
-                          {ds}
-                        </Text>
-                        <ThoughtDumpIcon size={12} color={Palette.warmApricot} />
-                      </Pressable>
-                      <Pressable
-                        style={styles.dumpRemoveBtn}
-                        onPress={() => setDumpSnippets((prev) => prev.filter((_, i) => i !== idx))}
-                        accessibilityLabel="Unlink dump item"
-                      >
-                        <X size={10} color="#FAF5EE" />
-                      </Pressable>
-                    </View>
-                  ))}
-                </View>
-              )}
+          {hasPager ? (
+            <AnimatedPagerView
+              key={`pager_${pagerSession.id}`}
+              style={styles.flex1}
+              initialPage={pagerSession.initialPage}
+              offscreenPageLimit={1}
+              scrollEnabled={previewMode && !focusMode && openDropdown === null && !lightboxUri}
+              onPageScroll={handlePagerScroll}
+              onPageSelected={(e: any) => handleSelectPage(e.nativeEvent.position)}
+            >
+              {pagerSession.items.map((slideItem, idx) => {
+                const slideKey = slideItem?.id || `slide_${idx}`;
+                if (Math.abs(idx - activeIndex) > 1) {
+                  return <View key={slideKey} style={styles.flex1} />;
+                }
+                const isActiveSlide = idx === activeIndex;
+                const resolvedSlide =
+                  isActiveSlide
+                    ? undefined
+                    : (slideItem?.id &&
+                      (localOverridesRef.current[slideItem.id] || liveItemsById.get(slideItem.id))) ||
+                    slideItem;
+                return (
+                  <View key={slideKey} style={styles.flex1}>
+                    <PagerSlide
+                      isActive={isActiveSlide}
+                      item={resolvedSlide}
+                      emptyBodyPlaceholder={emptyBodyPlaceholder}
+                      activeProps={isActiveSlide ? activeCanvasProps : undefined}
+                    />
+                  </View>
+                );
+              })}
+            </AnimatedPagerView>
+          ) : (
+            <View style={styles.flex1}>
+              <EntryCanvasContent {...activeCanvasProps} />
             </View>
-          </ScrollView>
+          )}
 
           {!previewMode && hasSelection && selectedSnippet.trim().length > 0 && openDropdown !== 'typography' && (
             <Pressable
@@ -1479,134 +2171,136 @@ export function JournalEditor({
             </Pressable>
           )}
 
-          <View
-            style={[
-              styles.toolbarDockWrap,
-              openDropdown === 'typography' && styles.toolbarDockWrapExpanded,
-              { marginBottom: Math.max(insets.bottom + 8, 12) }
-            ]}
-            onLayout={(e) => {
-              const h = Math.round(e.nativeEvent.layout.height);
-              if (h > 0 && h !== toolbarHeight) setToolbarHeight(h);
-            }}
-          >
+          {!previewMode && (
             <View
               style={[
-                styles.toolbar,
-                openDropdown === 'typography' && styles.toolbarExpanded
+                styles.toolbarDockWrap,
+                openDropdown === 'typography' && styles.toolbarDockWrapExpanded,
+                { marginBottom: Math.max(insets.bottom + 8, 12) }
               ]}
+              onLayout={(e) => {
+                const h = Math.round(e.nativeEvent.layout.height);
+                if (h > 0 && h !== toolbarHeight) setToolbarHeight(h);
+              }}
             >
-              {openDropdown === 'typography' && (
-                <Animated.View style={[styles.toolbarExpandedSection, trayAnimatedStyle]}>
-                  <View style={styles.toolbarControlsRow}>
-                    {[
-                      {
-                        key: 'font',
-                        flex: 1.25,
-                        label: activeFontMeta.label,
-                        a11y: 'Select font dropdown',
-                        active: openSubPicker === 'font',
-                        hasChevron: true,
-                        textExtra: font(fontFamily, '500'),
-                        icon: null,
-                        onPress: () => setOpenSubPicker((p) => (p === 'font' ? null : 'font')),
-                      },
-                      {
-                        key: 'list',
-                        flex: 1.05,
-                        label: curLineListInfo ? LIST_STYLE_OPTIONS.find((o) => o.id === curLineListInfo.kind)?.label || 'List' : 'List',
-                        a11y: 'Select list style dropdown',
-                        active: curIsList || openSubPicker === 'list',
-                        hasChevron: true,
-                        isOpen: openSubPicker === 'list',
-                        icon: curLineListInfo
-                          ? renderListMarkerIcon(curLineListInfo.kind, activeAccent)
-                          : <List size={14} color={openSubPicker === 'list' ? activeAccent : '#C7B9AB'} />,
-                        onPress: () => setOpenSubPicker((p) => (p === 'list' ? null : 'list')),
-                      },
-                      {
-                        key: 'todo',
-                        flex: 0.92,
-                        label: 'To-do',
-                        a11y: 'To-do checklist',
-                        active: activeBlock?.kind === 'todo',
-                        hasChevron: false,
-                        icon: <SquareCheck size={14} color={activeBlock?.kind === 'todo' ? activeAccent : '#C7B9AB'} strokeWidth={2} />,
-                        onPress: () => {
-                          setOpenSubPicker(null);
-                          handleToggleTodoMode();
+              <View
+                style={[
+                  styles.toolbar,
+                  openDropdown === 'typography' && styles.toolbarExpanded
+                ]}
+              >
+                {openDropdown === 'typography' && (
+                  <Animated.View style={[styles.toolbarExpandedSection, trayAnimatedStyle]}>
+                    <View style={styles.toolbarControlsRow}>
+                      {[
+                        {
+                          key: 'font',
+                          flex: 1.25,
+                          label: activeFontMeta.label,
+                          a11y: 'Select font dropdown',
+                          active: openSubPicker === 'font',
+                          hasChevron: true,
+                          textExtra: font(fontFamily, '500'),
+                          icon: null,
+                          onPress: () => setOpenSubPicker((p) => (p === 'font' ? null : 'font')),
                         },
-                      },
-                      {
-                        key: 'size',
-                        flex: 0.82,
-                        label: String(fontSize),
-                        a11y: 'Select font size dropdown',
-                        active: openSubPicker === 'size',
-                        hasChevron: true,
-                        icon: null,
-                        onPress: () => setOpenSubPicker((p) => (p === 'size' ? null : 'size')),
-                      },
-                    ].map((pill) => (
+                        {
+                          key: 'list',
+                          flex: 1.05,
+                          label: curLineListInfo ? LIST_STYLE_OPTIONS.find((o) => o.id === curLineListInfo.kind)?.label || 'List' : 'List',
+                          a11y: 'Select list style dropdown',
+                          active: curIsList || openSubPicker === 'list',
+                          hasChevron: true,
+                          isOpen: openSubPicker === 'list',
+                          icon: curLineListInfo
+                            ? renderListMarkerIcon(curLineListInfo.kind, activeAccent)
+                            : <List size={14} color={openSubPicker === 'list' ? activeAccent : '#C7B9AB'} />,
+                          onPress: () => setOpenSubPicker((p) => (p === 'list' ? null : 'list')),
+                        },
+                        {
+                          key: 'todo',
+                          flex: 0.92,
+                          label: 'To-do',
+                          a11y: 'To-do checklist',
+                          active: activeBlock?.kind === 'todo',
+                          hasChevron: false,
+                          icon: <SquareCheck size={14} color={activeBlock?.kind === 'todo' ? activeAccent : '#C7B9AB'} strokeWidth={2} />,
+                          onPress: () => {
+                            setOpenSubPicker(null);
+                            handleToggleTodoMode();
+                          },
+                        },
+                        {
+                          key: 'size',
+                          flex: 0.82,
+                          label: String(fontSize),
+                          a11y: 'Select font size dropdown',
+                          active: openSubPicker === 'size',
+                          hasChevron: true,
+                          icon: null,
+                          onPress: () => setOpenSubPicker((p) => (p === 'size' ? null : 'size')),
+                        },
+                      ].map((pill) => (
+                        <Pressable
+                          key={pill.key}
+                          style={[styles.expandedPillBtn, { flex: pill.flex }, pill.active && { backgroundColor: `${activeAccent}22`, borderColor: activeAccent }]}
+                          onPress={pill.onPress}
+                          accessibilityLabel={pill.a11y}
+                        >
+                          {pill.icon}
+                          <Text style={[styles.expandedPillText, pill.textExtra, pill.active && { color: activeAccent }]} numberOfLines={1}>
+                            {pill.label}
+                          </Text>
+                          {pill.hasChevron && (
+                            (pill.isOpen ?? pill.active)
+                              ? <ChevronUp size={13} color={pill.active ? activeAccent : '#A89E96'} />
+                              : <ChevronDown size={13} color={pill.active ? activeAccent : '#A89E96'} />
+                          )}
+                        </Pressable>
+                      ))}
+                    </View>
+
+                    <View style={styles.toolbarDivider} />
+                  </Animated.View>
+                )}
+
+                <View style={styles.toolbarBaseRow}>
+                  <View style={styles.toolbarLeft}>
+                    <Pressable
+                      style={[styles.toolbarBtn, openDropdown === 'typography' && styles.toolbarBtnActive]}
+                      onPress={() => toggleDropdown('typography')}
+                      accessibilityLabel="Font, list, to-do, and size"
+                    >
+                      <TypographyGlyph size={18} color={openDropdown === 'typography' ? activeAccent : '#C7B9AB'} />
+                    </Pressable>
+
+                    {[
+                      { key: 'bold' as const, label: 'Toggle bold', Icon: Bold },
+                      { key: 'italic' as const, label: 'Toggle italic', Icon: Italic },
+                      { key: 'highlight' as const, label: 'Highlight text', Icon: Highlighter },
+                    ].map(({ key, label, Icon }) => (
                       <Pressable
-                        key={pill.key}
-                        style={[styles.expandedPillBtn, { flex: pill.flex }, pill.active && { backgroundColor: `${activeAccent}22`, borderColor: activeAccent }]}
-                        onPress={pill.onPress}
-                        accessibilityLabel={pill.a11y}
+                        key={key}
+                        style={[styles.toolbarBtn, activeFormats[key] && styles.toolbarBtnActive]}
+                        onPress={() => handleToggleFormat(key)}
+                        accessibilityLabel={label}
                       >
-                        {pill.icon}
-                        <Text style={[styles.expandedPillText, pill.textExtra, pill.active && { color: activeAccent }]} numberOfLines={1}>
-                          {pill.label}
-                        </Text>
-                        {pill.hasChevron && (
-                          (pill.isOpen ?? pill.active)
-                            ? <ChevronUp size={13} color={pill.active ? activeAccent : '#A89E96'} />
-                            : <ChevronDown size={13} color={pill.active ? activeAccent : '#A89E96'} />
-                        )}
+                        <Icon size={16} color={activeFormats[key] ? activeAccent : '#C7B9AB'} />
                       </Pressable>
                     ))}
+
+                    <Pressable style={styles.toolbarBtn} onPress={handlePickPhoto} accessibilityLabel="Insert photo at cursor">
+                      <ImageIcon size={16} color="#C7B9AB" />
+                    </Pressable>
                   </View>
 
-                  <View style={styles.toolbarDivider} />
-                </Animated.View>
-              )}
-
-              <View style={styles.toolbarBaseRow}>
-                <View style={styles.toolbarLeft}>
-                  <Pressable
-                    style={[styles.toolbarBtn, openDropdown === 'typography' && styles.toolbarBtnActive]}
-                    onPress={() => toggleDropdown('typography')}
-                    accessibilityLabel="Font, list, to-do, and size"
-                  >
-                    <TypographyGlyph size={18} color={openDropdown === 'typography' ? activeAccent : '#C7B9AB'} />
-                  </Pressable>
-
-                  {[
-                    { key: 'bold' as const, label: 'Toggle bold', Icon: Bold },
-                    { key: 'italic' as const, label: 'Toggle italic', Icon: Italic },
-                    { key: 'highlight' as const, label: 'Highlight text', Icon: Highlighter },
-                  ].map(({ key, label, Icon }) => (
-                    <Pressable
-                      key={key}
-                      style={[styles.toolbarBtn, activeFormats[key] && styles.toolbarBtnActive]}
-                      onPress={() => handleToggleFormat(key)}
-                      accessibilityLabel={label}
-                    >
-                      <Icon size={16} color={activeFormats[key] ? activeAccent : '#C7B9AB'} />
-                    </Pressable>
-                  ))}
-
-                  <Pressable style={styles.toolbarBtn} onPress={handlePickPhoto} accessibilityLabel="Insert photo at cursor">
-                    <ImageIcon size={16} color="#C7B9AB" />
-                  </Pressable>
+                  <Text style={styles.wordCountText}>{statsLabel}</Text>
                 </View>
-
-                <Text style={styles.wordCountText}>{statsLabel}</Text>
               </View>
             </View>
-          </View>
+          )}
 
-          {openDropdown === 'typography' && openSubPicker !== null && (
+          {!previewMode && openDropdown === 'typography' && openSubPicker !== null && (
             <>
               <Pressable
                 style={styles.dropdownBackdropCatcher}
@@ -1821,10 +2515,13 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   headerBtn: { paddingVertical: 6, paddingHorizontal: 2, zIndex: 2 },
+  headerBackBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 6, paddingRight: 6, marginLeft: -4, zIndex: 2 },
   cancelText: { ...font('sans', '400'), fontSize: 15, color: '#A89E96' },
   headerTitleOverlay: { position: 'absolute', left: 0, right: 0, bottom: 8, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { ...font('serif', '600'), fontSize: 17.5, color: '#FAF5EE' },
   headerDate: { ...font('sans', '400'), fontSize: 11, color: '#A89E96', marginTop: 1, letterSpacing: 0.2 },
+  headerStatusSaving: { color: '#D4C8BA' },
+  headerStatusSaved: { color: '#9CC5A6' },
   headerActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, zIndex: 2 },
   headerIconBtn: {
     width: 28,
@@ -1929,9 +2626,11 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.2)',
   },
   colorDotActive: { borderWidth: 2.5, borderColor: '#FAF5EE' },
+  flex1: { flex: 1 },
   editorScroll: { flex: 1, paddingHorizontal: 22 },
   canvas: { marginTop: 6, paddingTop: 4, paddingBottom: 40, minHeight: 420 },
   titleInput: { ...font('serif', '600'), fontSize: 28, lineHeight: 35, color: '#FAF5EE', paddingBottom: 6, marginBottom: 8 },
+  readPlaceholder: { color: '#6E655E' },
   blocksContainer: { gap: 4 },
   blockRowWrap: { flexDirection: 'row', alignItems: 'flex-start' },
   blockRowIndented: { paddingLeft: 2, paddingVertical: 1 },
@@ -1939,6 +2638,7 @@ const styles = StyleSheet.create({
   todoUnwrapBtn: { paddingTop: 4, paddingLeft: 8, paddingRight: 2 },
   blockInput: { flex: 1, paddingTop: 0, paddingBottom: 2 },
   blockReadText: { flex: 1, color: '#FAF5EE' },
+  readTapBottomArea: { minHeight: 160, width: '100%' },
   inlineImageWrap: {
     marginVertical: 12,
     borderRadius: 14,

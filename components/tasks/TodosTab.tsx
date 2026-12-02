@@ -623,7 +623,7 @@ const styles = StyleSheet.create({
     color: Palette.pillActiveText
   },
   progressCounterText: {
-    ...font('mono', '400'),
+    ...font('sans', '500'),
     color: Palette.obsidianTextMuted
   },
   progressLineTrack: {
@@ -665,7 +665,7 @@ const styles = StyleSheet.create({
     borderRadius: 8
   },
   carriedOverBadgeText: {
-    ...font('mono', '500'),
+    ...font('sans', '600'),
     color: Palette.obsidianTextMuted
   },
   carriedOverQuickAction: {
@@ -709,12 +709,11 @@ const styles = StyleSheet.create({
     marginBottom: 16
   },
   upcomingGroupHeader: {
-    ...font('mono', '400'),
-    fontSize: 11,
-    letterSpacing: 1.2,
+    ...font('sans', '600'),
+    fontSize: 12,
+    letterSpacing: 0.4,
     color: '#A89E96',
-    marginBottom: 8,
-    textTransform: 'uppercase'
+    marginBottom: 8
   },
   taskContainerCard: {
     backgroundColor: Palette.obsidianSurface,
@@ -759,7 +758,7 @@ const styles = StyleSheet.create({
     color: Palette.obsidianTextSubtle
   },
   taskMetaText: {
-    ...font('mono', '400'),
+    ...font('sans', '400'),
     color: Palette.obsidianTextMuted,
     marginTop: 3
   },
@@ -789,7 +788,7 @@ const styles = StyleSheet.create({
     borderBottomColor: Palette.obsidianBorderSubtle
   },
   fieldSubLabel: {
-    ...font('mono', '500'),
+    ...font('sans', '600'),
     color: Palette.obsidianTextMuted,
     marginBottom: 6
   },

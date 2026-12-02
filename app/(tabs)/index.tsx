@@ -1346,7 +1346,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   taskCounterPillText: {
-    ...font('mono', '500'),
+    ...font('sans', '600'),
     fontSize: 13,
     color: Palette.warmApricot,
   },
@@ -1690,7 +1690,7 @@ const styles = StyleSheet.create({
   monthHeaderDay: {
     flex: 1,
     textAlign: 'center',
-    ...font('mono', '700'),
+    ...font('sans', '700'),
     fontSize: 11,
     color: Palette.obsidianTextMuted,
   },
@@ -1723,7 +1723,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   cellDateText: {
-    ...font('mono', '500'),
+    ...font('sans', '500'),
     fontSize: 11,
     color: Palette.obsidianText,
   },
@@ -1898,9 +1898,9 @@ const styles = StyleSheet.create({
     marginLeft: 'auto',
   },
   focusKindText: {
-    ...font('mono', '600'),
+    ...font('sans', '600'),
     color: Palette.flowerSage,
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   focusKindBadgeTask: {
     paddingHorizontal: 5,
@@ -1910,8 +1910,8 @@ const styles = StyleSheet.create({
     marginLeft: 'auto',
   },
   focusKindTextTask: {
-    ...font('mono', '600'),
+    ...font('sans', '600'),
     color: Palette.obsidianTextMuted,
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
 });

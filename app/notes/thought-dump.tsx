@@ -208,14 +208,14 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
   },
   wordCount: {
-    ...font('mono', '400'),
+    ...font('sans', '400'),
     fontSize: 11,
     color: Palette.obsidianTextSubtle,
   },
   streamHeading: {
-    ...font('mono', '500'),
-    fontSize: 11,
-    letterSpacing: 1.0,
+    ...font('sans', '600'),
+    fontSize: 11.5,
+    letterSpacing: 0.6,
     color: Palette.obsidianTextMuted,
     marginBottom: Spacing.sm,
   },
@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   metaText: {
-    ...font('mono', '400'),
+    ...font('sans', '400'),
     fontSize: 11,
     color: Palette.obsidianTextSubtle,
   },

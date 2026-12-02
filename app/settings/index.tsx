@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Platform, StyleSheet, ScrollView, View, Text, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -38,6 +38,7 @@ import {
   eraseAllLocalData,
   formatLastBackupLabel,
   getDaysSinceLastBackup,
+  type BackupProgress,
   type PickedBackupSource
 } from '@/services/data/backup';
 
@@ -159,6 +160,19 @@ export default function SettingsScreen() {
   const [pendingRestoreSource, setPendingRestoreSource] = useState<PickedBackupSource | null>(null);
   const [passphraseError, setPassphraseError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<SettingsDialogState | null>(null);
+  const [progress, setProgress] = useState<BackupProgress | null>(null);
+  const lastProgressKey = useRef('');
+
+  const handleProgress = (p: BackupProgress) => {
+    const key = `${p.label}:${Math.round(p.fraction * 100)}`;
+    if (key === lastProgressKey.current) return;
+    lastProgressKey.current = key;
+    setProgress(p);
+  };
+  const clearProgress = () => {
+    lastProgressKey.current = '';
+    setProgress(null);
+  };
 
   const showNotice = (title: string, message: string) => {
     setDialog({ title, message });
@@ -181,7 +195,8 @@ export default function SettingsScreen() {
     try {
       const res = await exportBackupData({
         passphrase,
-        destination: exportDestination
+        destination: exportDestination,
+        onProgress: handleProgress
       });
       setPassphraseModalVisible(false);
       if (res.cancelled) return;
@@ -191,6 +206,7 @@ export default function SettingsScreen() {
         showNotice('Backup saved', res.message);
       }
     } finally {
+      clearProgress();
       setDataBusy(false);
     }
   };
@@ -207,7 +223,7 @@ export default function SettingsScreen() {
     if (dataBusy) return;
     setDataBusy(true);
     try {
-      const res = await restoreBackupFromSource(source, passphrase);
+      const res = await restoreBackupFromSource(source, passphrase, handleProgress);
       if (res.ok) {
         setPassphraseModalVisible(false);
         setPendingRestoreSource(null);
@@ -216,7 +232,11 @@ export default function SettingsScreen() {
           typeof res.photoCount === 'number' && res.photoCount > 0
             ? ` and ${res.photoCount} ${res.photoCount === 1 ? 'photo' : 'photos'}`
             : '';
-        showNotice('Backup restored', `Your local entries, tasks, progress${photoNote} have been restored.`);
+        const skipNote =
+          typeof res.skipped === 'number' && res.skipped > 0
+            ? ` ${res.skipped} unreadable ${res.skipped === 1 ? 'item was' : 'items were'} skipped.`
+            : '';
+        showNotice('Backup restored', `Your local entries, tasks, progress${photoNote} have been restored.${skipNote}`);
       } else if (res.wrongPassphrase) {
         setPassphraseError(res.message || 'Incorrect passphrase or corrupted backup.');
       } else {
@@ -226,6 +246,7 @@ export default function SettingsScreen() {
         showNotice('Import failed', res.message || 'Could not restore that backup file.');
       }
     } finally {
+      clearProgress();
       setDataBusy(false);
     }
   };
@@ -262,7 +283,7 @@ export default function SettingsScreen() {
     setDialog({
       title: 'Restore from Backup',
       message:
-        'Choose a VOID backup (.void.json, .zip, or .json). Current entries, photos, tasks, and progress will be replaced.',
+        'Choose a VOID backup (.void, .void.json, .zip, or .json). Current entries, photos, tasks, and progress will be replaced.',
       confirmLabel: 'Choose File',
       onConfirm: runImportPicker
     });
@@ -482,7 +503,7 @@ export default function SettingsScreen() {
             <RowInfo
               icon={<Upload size={15} color="#C7B9AB" strokeWidth={1.8} />}
               title="Restore Backup"
-              sub=".void.json, .zip, or .json"
+              sub=".void, .zip, or .json"
             />
             <ChevronRight size={16} color="#7A7068" />
           </Pressable>
@@ -538,6 +559,7 @@ export default function SettingsScreen() {
         mode={passphraseMode}
         filename={pendingRestoreSource?.filename}
         busy={dataBusy}
+        progressLabel={progress ? `${progress.label}… ${Math.round(progress.fraction * 100)}%` : undefined}
         externalError={passphraseError}
         onClose={() => {
           if (dataBusy) return;
@@ -551,6 +573,17 @@ export default function SettingsScreen() {
         }}
         onExportUnencrypted={passphraseMode === 'export' ? () => runExport(undefined) : undefined}
       />
+
+      <Modal visible={dataBusy && !passphraseModalVisible && progress !== null} transparent animationType="fade">
+        <View style={styles.dialogBackdrop}>
+          <View style={styles.dialogCard}>
+            <Text style={styles.dialogTitle}>Working…</Text>
+            <Text style={styles.dialogMessage}>
+              {progress ? `${progress.label}… ${Math.round(progress.fraction * 100)}%` : ''}
+            </Text>
+          </View>
+        </View>
+      </Modal>
 
       <Modal visible={dialog !== null} transparent animationType="fade" onRequestClose={() => setDialog(null)}>
         <View style={styles.dialogBackdrop}>
@@ -628,7 +661,7 @@ const styles = StyleSheet.create({
     marginBottom: 22,
   },
   privacyPillText: { ...font('sans', '500'), fontSize: 12, color: '#C7D1C3' },
-  groupEyebrow: { ...font('mono', '500'), fontSize: 10.5, letterSpacing: 1.2, marginBottom: 8, marginLeft: 4, color: '#82776E' },
+  groupEyebrow: { ...font('sans', '600'), fontSize: 11, letterSpacing: 0.8, marginBottom: 8, marginLeft: 4, color: '#82776E' },
   settingsGroup: {
     borderRadius: 16,
     borderWidth: 1,
@@ -707,3 +740,4 @@ const styles = StyleSheet.create({
   dialogDestructiveBtn: { backgroundColor: Palette.destructiveText },
   dialogDestructiveText: { color: '#FFFFFF' },
 });
+

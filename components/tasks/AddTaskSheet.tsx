@@ -574,7 +574,7 @@ const styles = StyleSheet.create({
     marginBottom: 6
   },
   calendarWeekdayLabel: {
-    ...font('mono', '500'),
+    ...font('sans', '600'),
     color: Palette.obsidianTextMuted,
     width: 32,
     textAlign: 'center'
@@ -600,7 +600,7 @@ const styles = StyleSheet.create({
     borderColor: Palette.warmApricot
   },
   calendarDayNumber: {
-    ...font('mono', '400'),
+    ...font('sans', '500'),
     color: Palette.obsidianText,
     fontSize: 12.5
   },
@@ -642,7 +642,7 @@ const styles = StyleSheet.create({
     marginBottom: 4
   },
   fieldSubLabel: {
-    ...font('mono', '500'),
+    ...font('sans', '600'),
     color: Palette.obsidianTextMuted,
     marginBottom: 6
   },

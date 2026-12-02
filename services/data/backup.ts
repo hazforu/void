@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { File as ExpoFile } from 'expo-file-system';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
@@ -23,6 +24,7 @@ import {
 import {
   getAllRecordedMoods,
   importMoodData,
+  moodConfig,
   resetMoodStore
 } from '@/constants/MoodStore';
 import {
@@ -45,6 +47,7 @@ import {
 } from '@/constants/SettingsStore';
 import { cancelAllScheduledNotifications } from '@/services/notifications';
 import {
+  beginStagingJournalPhotos,
   clearAllJournalPhotos,
   commitStagedJournalPhotos,
   discardStagedJournalPhotos,
@@ -52,16 +55,21 @@ import {
   isSafePhotoFilename,
   listJournalPhotoFiles,
   readJournalPhotoBase64,
-  stageJournalPhotos
+  stageJournalPhotoBase64
 } from '@/utils/media';
-import { formatLocalDate } from '@/utils/date';
 import {
+  BackupCryptoError,
   base64ToBytes,
   bytesToBase64,
   decodeUtf8Bytes,
+  decryptBackupBinary,
   decryptBackupBytes,
+  encodeUtf8Bytes,
   encryptBackupBytes,
+  ENCRYPTED_BACKUP_FORMAT,
+  isEncryptedBackupBinary,
   parseEncryptedBackupEnvelope,
+  passphraseCandidates,
   type EncryptedBackupEnvelope
 } from './backupCrypto';
 
@@ -80,9 +88,16 @@ export interface VoidBackupPayload {
 }
 
 export type PickedBackupSource =
-  | { kind: 'encrypted'; envelope: EncryptedBackupEnvelope; filename?: string }
+  | { kind: 'encrypted'; format: 'v3'; bytes: Uint8Array; filename?: string }
+  | { kind: 'encrypted'; format: 'v2'; envelope: EncryptedBackupEnvelope; filename?: string }
   | { kind: 'zip'; bytes: Uint8Array; filename?: string }
-  | { kind: 'json'; payload: Partial<VoidBackupPayload>; filename?: string };
+  | { kind: 'json'; payload: Partial<VoidBackupPayload>; skipped: number; filename?: string };
+
+export interface BackupProgress {
+  label: string;
+  fraction: number;
+}
+export type BackupProgressCallback = (p: BackupProgress) => void;
 
 export function buildBackupPayload(): VoidBackupPayload {
   const settings = getSettings();
@@ -102,89 +117,117 @@ export function buildBackupPayload(): VoidBackupPayload {
   };
 }
 
-function isPlainObject(val: unknown): val is Record<string, unknown> {
+type Obj = Record<string, any>;
+
+function isObj(val: unknown): val is Obj {
   return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
 }
 
-function validateBackupPayload(parsed: unknown): parsed is Partial<VoidBackupPayload> {
-  if (!isPlainObject(parsed)) return false;
-  if (parsed.version !== BACKUP_VERSION) return false;
-  if (parsed.exportedAt !== undefined && (typeof parsed.exportedAt !== 'string' || isNaN(Date.parse(parsed.exportedAt)))) {
-    return false;
+const hasStr = (o: Obj, k: string) => typeof o[k] === 'string';
+
+type SanitizeResult =
+  | { ok: true; payload: Partial<VoidBackupPayload>; skipped: number }
+  | { ok: false; message: string };
+
+function sanitizeBackupPayload(parsed: unknown): SanitizeResult {
+  if (!isObj(parsed)) {
+    return { ok: false, message: 'This file is not a VOID backup.' };
+  }
+  const version = parsed.version;
+  if (version !== undefined) {
+    if (typeof version !== 'number' || !isFinite(version) || version < 1) {
+      return { ok: false, message: 'This file is not a valid VOID backup.' };
+    }
+    if (version > BACKUP_VERSION) {
+      return {
+        ok: false,
+        message: 'This backup was made by a newer version of VOID. Update the app and try again.'
+      };
+    }
   }
 
-  const hasSection =
-    parsed.tasksStore !== undefined ||
-    parsed.journalStore !== undefined ||
-    parsed.foldersStore !== undefined ||
-    parsed.moods !== undefined ||
-    parsed.gardenSettings !== undefined ||
-    parsed.activityLog !== undefined;
-  if (!hasSection) return false;
+  let skipped = 0;
+  const list = (value: unknown, keep: (x: Obj) => boolean): Obj[] => {
+    if (!Array.isArray(value)) return [];
+    const out: Obj[] = [];
+    for (const item of value) {
+      if (isObj(item) && keep(item)) out.push(item);
+      else skipped++;
+    }
+    return out;
+  };
 
-  if (parsed.tasksStore !== undefined) {
-    if (!isPlainObject(parsed.tasksStore)) return false;
+  const out: Obj = {
+    version: BACKUP_VERSION,
+    exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString()
+  };
+  let sections = 0;
+
+  if (isObj(parsed.tasksStore)) {
     const ts = parsed.tasksStore;
-    if (ts.tasks !== undefined && (!Array.isArray(ts.tasks) || !ts.tasks.every((t) => isPlainObject(t) && typeof t.id === 'string' && typeof t.title === 'string'))) {
-      return false;
-    }
-    if (ts.habits !== undefined && (!Array.isArray(ts.habits) || !ts.habits.every((h) => isPlainObject(h) && typeof h.id === 'string' && typeof h.name === 'string'))) {
-      return false;
-    }
-    if (ts.reset !== undefined && !isPlainObject(ts.reset)) return false;
-    if (ts.archivedGoals !== undefined && (!Array.isArray(ts.archivedGoals) || !ts.archivedGoals.every(isPlainObject))) return false;
-    if (ts.fireflies !== undefined && (!Array.isArray(ts.fireflies) || !ts.fireflies.every(isPlainObject))) return false;
+    out.tasksStore = {
+      ...ts,
+      tasks: list(ts.tasks, (t) => hasStr(t, 'id') && hasStr(t, 'title')),
+      habits: list(ts.habits, (h) => hasStr(h, 'id') && hasStr(h, 'name')),
+      reset: isObj(ts.reset) ? ts.reset : undefined,
+      archivedGoals: list(ts.archivedGoals, () => true),
+      fireflies: list(ts.fireflies, () => true)
+    };
+    sections++;
   }
 
-  if (parsed.journalStore !== undefined) {
-    if (!isPlainObject(parsed.journalStore)) return false;
+  if (isObj(parsed.journalStore)) {
     const js = parsed.journalStore;
-    if (js.journalEntries !== undefined && (!Array.isArray(js.journalEntries) || !js.journalEntries.every((e) => isPlainObject(e) && typeof e.id === 'string'))) {
-      return false;
-    }
-    if (js.dreamEntries !== undefined && (!Array.isArray(js.dreamEntries) || !js.dreamEntries.every((d) => isPlainObject(d) && typeof d.id === 'string'))) {
-      return false;
-    }
-    if (js.firstLaunchDate !== undefined && typeof js.firstLaunchDate !== 'string') return false;
+    out.journalStore = {
+      ...js,
+      journalEntries: list(js.journalEntries, (e) => hasStr(e, 'id')),
+      dreamEntries: list(js.dreamEntries, (d) => hasStr(d, 'id')),
+      firstLaunchDate: typeof js.firstLaunchDate === 'string' ? js.firstLaunchDate : undefined
+    };
+    sections++;
   }
 
-  if (parsed.foldersStore !== undefined) {
-    if (!isPlainObject(parsed.foldersStore)) return false;
+  if (isObj(parsed.foldersStore)) {
     const fs = parsed.foldersStore;
-    if (fs.folders !== undefined && (!Array.isArray(fs.folders) || !fs.folders.every((f) => isPlainObject(f) && typeof f.id === 'string' && typeof f.name === 'string'))) {
-      return false;
-    }
-    if (fs.notes !== undefined && (!Array.isArray(fs.notes) || !fs.notes.every((n) => isPlainObject(n) && typeof n.id === 'string'))) {
-      return false;
-    }
-    if (fs.dumpItems !== undefined && (!Array.isArray(fs.dumpItems) || !fs.dumpItems.every((d) => isPlainObject(d) && typeof d.id === 'string' && typeof d.text === 'string'))) {
-      return false;
-    }
+    out.foldersStore = {
+      ...fs,
+      folders: Array.isArray(fs.folders) ? list(fs.folders, (f) => hasStr(f, 'id') && hasStr(f, 'name')) : undefined,
+      notes: list(fs.notes, (n) => hasStr(n, 'id')),
+      dumpItems: list(fs.dumpItems, (d) => hasStr(d, 'id') && hasStr(d, 'text'))
+    };
+    sections++;
   }
 
-  if (parsed.moods !== undefined) {
-    if (!isPlainObject(parsed.moods)) return false;
-    const validMoods = new Set(['Joyful', 'Calm', 'Anxious', 'Heavy']);
-    for (const v of Object.values(parsed.moods)) {
-      if (typeof v !== 'string' || !validMoods.has(v)) return false;
+  if (isObj(parsed.moods)) {
+    const valid = new Set<string>(Object.keys(moodConfig));
+    const moods: Record<string, string> = {};
+    for (const [day, mood] of Object.entries(parsed.moods)) {
+      if (typeof mood === 'string' && valid.has(mood)) moods[day] = mood;
+      else skipped++;
     }
+    out.moods = moods;
+    sections++;
   }
 
-  if (parsed.gardenSettings !== undefined && !isPlainObject(parsed.gardenSettings)) {
-    return false;
+  if (isObj(parsed.gardenSettings)) {
+    out.gardenSettings = parsed.gardenSettings;
+    sections++;
   }
 
-  if (parsed.activityLog !== undefined) {
-    if (!Array.isArray(parsed.activityLog) || !parsed.activityLog.every((a) => isPlainObject(a) && typeof a.id === 'string' && typeof a.dateKey === 'string' && typeof a.type === 'string')) {
-      return false;
-    }
+  if (Array.isArray(parsed.activityLog)) {
+    out.activityLog = list(
+      parsed.activityLog,
+      (a) => hasStr(a, 'id') && hasStr(a, 'dateKey') && hasStr(a, 'type')
+    );
+    sections++;
   }
 
-  if (parsed.settings !== undefined && !isPlainObject(parsed.settings)) {
-    return false;
-  }
+  if (isObj(parsed.settings)) out.settings = parsed.settings;
 
-  return true;
+  if (sections === 0) {
+    return { ok: false, message: 'This file does not contain any VOID data.' };
+  }
+  return { ok: true, payload: out as Partial<VoidBackupPayload>, skipped };
 }
 
 function applyValidatedPayload(parsed: Partial<VoidBackupPayload>) {
@@ -214,16 +257,35 @@ function applyValidatedPayload(parsed: Partial<VoidBackupPayload>) {
   resyncAllReminders(getSettings().gentleRemindersEnabled).catch(() => {});
 }
 
-async function buildBackupZipBytes(): Promise<{ bytes: Uint8Array; photoCount: number }> {
+function phase(
+  cb: BackupProgressCallback | undefined,
+  start: number,
+  end: number,
+  label: string
+): (fraction: number) => void {
+  return (f) => cb?.({ label, fraction: start + (end - start) * Math.min(1, Math.max(0, f)) });
+}
+
+const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+const ALREADY_COMPRESSED = /\.(jpe?g|png|webp|heic|heif|avif|gif|mp4|mov)$/i;
+const PHOTO_READ_CONCURRENCY = 4;
+
+async function buildBackupZipBytes(
+  onProgress?: BackupProgressCallback
+): Promise<{ bytes: Uint8Array; photoCount: number }> {
   const payload = buildBackupPayload();
   const zip = new JSZip();
-  zip.file('backup.json', JSON.stringify(payload, null, 2));
+  zip.file('backup.json', JSON.stringify(payload), {
+    compression: 'DEFLATE',
+    compressionOptions: { level: 6 }
+  });
 
   const filenames = new Set<string>(await listJournalPhotoFiles());
   const addPhotos = (items?: { photos?: (number | string)[] }[]) => {
     if (!Array.isArray(items)) return;
     for (const item of items) {
-      if (!Array.isArray(item.photos)) continue;
+      if (!item || !Array.isArray(item.photos)) continue;
       for (const p of item.photos) {
         if (typeof p === 'string') {
           const name = extractJournalPhotoFilename(p);
@@ -236,20 +298,32 @@ async function buildBackupZipBytes(): Promise<{ bytes: Uint8Array; photoCount: n
   addPhotos(payload.journalStore.dreamEntries);
   addPhotos(payload.foldersStore.notes);
 
+  const names = Array.from(filenames);
+  const report = phase(onProgress, 0, 0.5, 'Collecting photos');
   let photoCount = 0;
-  for (const name of filenames) {
-    const b64 = await readJournalPhotoBase64(name);
-    if (b64) {
-      zip.file(`photos/${name}`, b64, { base64: true });
+  for (let i = 0; i < names.length; i += PHOTO_READ_CONCURRENCY) {
+    const batch = names.slice(i, i + PHOTO_READ_CONCURRENCY);
+    const results = await Promise.all(batch.map((n) => readJournalPhotoBase64(n)));
+    results.forEach((b64, idx) => {
+      if (!b64) return;
+      const name = batch[idx];
+      zip.file(`photos/${name}`, b64, {
+        base64: true,
+        compression: ALREADY_COMPRESSED.test(name) ? 'STORE' : 'DEFLATE',
+        compressionOptions: { level: 3 }
+      });
       photoCount++;
-    }
+    });
+    report(Math.min(1, (i + batch.length) / names.length));
+    await tick();
   }
+  report(1);
 
-  const bytes = await zip.generateAsync({
-    type: 'uint8array',
-    compression: 'DEFLATE',
-    compressionOptions: { level: 6 }
-  });
+  const packReport = phase(onProgress, 0.5, 0.6, 'Packing');
+  const bytes = await zip.generateAsync(
+    { type: 'uint8array', compression: 'STORE' },
+    (meta) => packReport(meta.percent / 100)
+  );
   return { bytes, photoCount };
 }
 
@@ -267,72 +341,120 @@ export async function pickAndroidBackupFolder(): Promise<string | null> {
   }
 }
 
+async function purgeStaleExports(): Promise<void> {
+  const dir = FileSystem.cacheDirectory;
+  if (!dir) return;
+  try {
+    const entries = await FileSystem.readDirectoryAsync(dir);
+    await Promise.all(
+      entries
+        .filter((n) => /^void-backup-.*\.(zip|void|json)$/i.test(n))
+        .map((n) => FileSystem.deleteAsync(`${dir}${n}`, { idempotent: true }).catch(() => {}))
+    );
+  } catch { }
+}
+
+async function writeCacheFile(filename: string, bytes: Uint8Array): Promise<string> {
+  const baseDir = FileSystem.cacheDirectory || FileSystem.documentDirectory;
+  if (!baseDir) throw new Error('Device storage is unavailable.');
+  const uri = `${baseDir}${filename}`;
+  try {
+    await FileSystem.deleteAsync(uri, { idempotent: true });
+  } catch { }
+
+  let ok = false;
+  try {
+    const file: any = new ExpoFile(uri);
+    file.create({ overwrite: true });
+    file.write(bytes);
+    const info = await FileSystem.getInfoAsync(uri);
+    ok = info.exists && (info as { size?: number }).size === bytes.length;
+  } catch {
+    ok = false;
+  }
+  if (!ok) {
+    await FileSystem.writeAsStringAsync(uri, bytesToBase64(bytes), {
+      encoding: FileSystem.EncodingType.Base64
+    });
+  }
+  return uri;
+}
+
+function backupFileStamp(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+}
+
+let exportInFlight = false;
+
 export async function exportBackupData(options?: {
   passphrase?: string;
   destination?: 'share' | 'saf';
+  onProgress?: BackupProgressCallback;
 }): Promise<{ ok: boolean; cancelled?: boolean; message?: string; photoCount?: number; encrypted?: boolean }> {
+  if (exportInFlight) return { ok: false, message: 'A backup is already in progress.' };
+  exportInFlight = true;
+  const onProgress = options?.onProgress;
   try {
-    const passphrase = options?.passphrase?.trim() || '';
-    const useEncryption = passphrase.length > 0;
-    const dateStr = formatLocalDate(new Date());
-    const { bytes: zipBytes, photoCount } = await buildBackupZipBytes();
+    const passphrase = options?.passphrase ?? '';
+    const useEncryption = passphrase.trim().length > 0;
+    const baseName = `void-backup-${backupFileStamp(new Date())}`;
+    const filename = useEncryption ? `${baseName}.void` : `${baseName}.zip`;
+    const mimeType = useEncryption ? 'application/octet-stream' : 'application/zip';
 
-    const baseName = `void-backup-${dateStr}`;
-    const filename = useEncryption ? `${baseName}.void.json` : `${baseName}.zip`;
-    const mimeType = useEncryption ? 'application/json' : 'application/zip';
-    const textOrBase64 = useEncryption
-      ? await encryptBackupBytes(zipBytes, passphrase)
-      : bytesToBase64(zipBytes);
-    const encoding = useEncryption
-      ? FileSystem.EncodingType.UTF8
-      : FileSystem.EncodingType.Base64;
+    onProgress?.({ label: 'Preparing', fraction: 0 });
+    const { bytes: zipBytes, photoCount } = await buildBackupZipBytes(onProgress);
+
+    let fileBytes = zipBytes;
+    if (useEncryption) {
+      const keyP = phase(onProgress, 0.6, 0.85, 'Securing key');
+      const dataP = phase(onProgress, 0.85, 0.97, 'Encrypting');
+      fileBytes = await encryptBackupBytes(zipBytes, passphrase, (stage, f) =>
+        stage === 'key' ? keyP(f) : dataP(f)
+      );
+    }
+    onProgress?.({ label: 'Saving', fraction: 0.97 });
 
     if (options?.destination === 'saf' && Platform.OS === 'android') {
-      let folderUri: string | null | undefined = getSettings().androidBackupFolderUri;
-      if (!folderUri) {
-        folderUri = await pickAndroidBackupFolder();
-        if (!folderUri) {
-          return { ok: false, cancelled: true };
-        }
-      }
-
-      const writeToFolder = async (targetDir: string) => {
-        const safName = useEncryption ? `${baseName}.void` : baseName;
-        const createdUri = await FileSystem.StorageAccessFramework.createFileAsync(
-          targetDir,
-          safName,
-          mimeType
-        );
-        await FileSystem.StorageAccessFramework.writeAsStringAsync(createdUri, textOrBase64, {
-          encoding
-        });
-      };
-
       try {
-        await writeToFolder(folderUri);
-      } catch {
-        const refreshedUri = await pickAndroidBackupFolder();
-        if (!refreshedUri) {
-          return { ok: false, cancelled: true };
+        let folderUri: string | null | undefined = getSettings().androidBackupFolderUri;
+        if (!folderUri) {
+          folderUri = await pickAndroidBackupFolder();
+          if (!folderUri) return { ok: false, cancelled: true };
         }
-        await writeToFolder(refreshedUri);
+        const b64 = bytesToBase64(fileBytes);
+        const writeToFolder = async (targetDir: string) => {
+          const createdUri = await FileSystem.StorageAccessFramework.createFileAsync(
+            targetDir,
+            useEncryption ? filename : baseName,
+            mimeType
+          );
+          await FileSystem.StorageAccessFramework.writeAsStringAsync(createdUri, b64, {
+            encoding: FileSystem.EncodingType.Base64
+          });
+        };
+        try {
+          await writeToFolder(folderUri);
+        } catch {
+          const refreshedUri = await pickAndroidBackupFolder();
+          if (!refreshedUri) return { ok: false, cancelled: true };
+          await writeToFolder(refreshedUri);
+        }
+        updateSettings({ lastBackupAt: new Date().toISOString() });
+        onProgress?.({ label: 'Done', fraction: 1 });
+        return {
+          ok: true,
+          encrypted: useEncryption,
+          photoCount,
+          message: `Saved ${filename} to your chosen backup folder (${photoCount} ${photoCount === 1 ? 'photo' : 'photos'}).`
+        };
+      } catch {
       }
-
-      updateSettings({ lastBackupAt: new Date().toISOString() });
-      return {
-        ok: true,
-        encrypted: useEncryption,
-        photoCount,
-        message: `Saved ${filename} to your chosen backup folder (${photoCount} ${photoCount === 1 ? 'photo' : 'photos'}).`
-      };
     }
 
     if (Platform.OS === 'web') {
       if (typeof document !== 'undefined' && typeof Blob !== 'undefined') {
-        const blobPart: BlobPart = useEncryption
-          ? textOrBase64
-          : (new Uint8Array(zipBytes) as unknown as BlobPart);
-        const blob = new Blob([blobPart], { type: mimeType });
+        const blob = new Blob([fileBytes as unknown as BlobPart], { type: mimeType });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -347,12 +469,8 @@ export async function exportBackupData(options?: {
       return { ok: false, message: 'Download is not available in this browser.' };
     }
 
-    const baseDir = FileSystem.cacheDirectory || FileSystem.documentDirectory;
-    if (!baseDir) {
-      return { ok: false, message: 'Device storage is unavailable.' };
-    }
-    const fileUri = `${baseDir}${filename}`;
-    await FileSystem.writeAsStringAsync(fileUri, textOrBase64, { encoding });
+    await purgeStaleExports();
+    const fileUri = await writeCacheFile(filename, fileBytes);
 
     const canShare = await Sharing.isAvailableAsync();
     if (!canShare) {
@@ -363,13 +481,127 @@ export async function exportBackupData(options?: {
     await Sharing.shareAsync(fileUri, {
       mimeType,
       dialogTitle: useEncryption ? 'Export Encrypted VOID Backup' : 'Export VOID Backup Archive',
-      UTI: useEncryption ? 'public.json' : 'public.zip-archive'
+      UTI: useEncryption ? 'public.data' : 'public.zip-archive'
     });
     updateSettings({ lastBackupAt: new Date().toISOString() });
+    onProgress?.({ label: 'Done', fraction: 1 });
     return { ok: true, encrypted: useEncryption, photoCount };
-  } catch {
-    return { ok: false, message: 'Could not export backup file.' };
+  } catch (err) {
+    const reason = err instanceof Error && err.message ? ` (${err.message.slice(0, 80)})` : '';
+    return { ok: false, message: `Could not export backup file.${reason}` };
+  } finally {
+    exportInFlight = false;
   }
+}
+
+async function readPickedAssetBytes(asset: DocumentPicker.DocumentPickerAsset): Promise<Uint8Array | null> {
+  if (Platform.OS === 'web') {
+    if (asset.file) {
+      try {
+        return new Uint8Array(await asset.file.arrayBuffer());
+      } catch { }
+    }
+    if (asset.base64) {
+      try {
+        return base64ToBytes(asset.base64);
+      } catch { }
+    }
+    if (asset.uri) {
+      try {
+        const resp = await fetch(asset.uri);
+        return new Uint8Array(await resp.arrayBuffer());
+      } catch { }
+    }
+    return null;
+  }
+
+  if (!asset.uri) return null;
+
+  try {
+    const raw = await new ExpoFile(asset.uri).bytes();
+    if (raw) return new Uint8Array(raw);
+  } catch { }
+
+  try {
+    const b64 = await FileSystem.readAsStringAsync(asset.uri, {
+      encoding: FileSystem.EncodingType.Base64
+    });
+    if (b64) return base64ToBytes(b64);
+  } catch { }
+
+  try {
+    const resp = await fetch(asset.uri);
+    const buf = await resp.arrayBuffer();
+    if (buf.byteLength > 0) return new Uint8Array(buf);
+  } catch { }
+
+  if (asset.base64) {
+    try {
+      return base64ToBytes(asset.base64);
+    } catch { }
+  }
+
+  try {
+    const rawText = await FileSystem.readAsStringAsync(asset.uri, {
+      encoding: FileSystem.EncodingType.UTF8
+    });
+    return encodeUtf8Bytes(rawText);
+  } catch { }
+
+  return null;
+}
+
+function isZipBytes(bytes: Uint8Array): boolean {
+  return (
+    bytes.length >= 4 &&
+    bytes[0] === 0x50 &&
+    bytes[1] === 0x4b &&
+    ((bytes[2] === 0x03 && bytes[3] === 0x04) ||
+      (bytes[2] === 0x05 && bytes[3] === 0x06) ||
+      (bytes[2] === 0x07 && bytes[3] === 0x08))
+  );
+}
+
+type ClassifyResult = { ok: true; source: PickedBackupSource } | { ok: false; message: string };
+
+function classifyBackupBytes(bytes: Uint8Array, filename: string | undefined, allowBase64 = true): ClassifyResult {
+  if (isZipBytes(bytes)) return { ok: true, source: { kind: 'zip', bytes, filename } };
+  if (isEncryptedBackupBinary(bytes)) {
+    return { ok: true, source: { kind: 'encrypted', format: 'v3', bytes, filename } };
+  }
+
+  const head = decodeUtf8Bytes(bytes.subarray(0, 96)).trim();
+
+  if (head.startsWith('{')) {
+    const text = decodeUtf8Bytes(bytes).trim();
+    const envelope = parseEncryptedBackupEnvelope(text);
+    if (envelope) return { ok: true, source: { kind: 'encrypted', format: 'v2', envelope, filename } };
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      return { ok: false, message: 'This backup file looks damaged or incomplete.' };
+    }
+    if (isObj(parsed) && parsed.format === ENCRYPTED_BACKUP_FORMAT) {
+      return {
+        ok: false,
+        message: 'This encrypted backup was made by a newer version of VOID. Update the app and try again.'
+      };
+    }
+    const res = sanitizeBackupPayload(parsed);
+    if (!res.ok) return res;
+    return { ok: true, source: { kind: 'json', payload: res.payload, skipped: res.skipped, filename } };
+  }
+
+  if (allowBase64 && head.length >= 16 && /^[A-Za-z0-9+/_=\-\s]+$/.test(head)) {
+    try {
+      const inner = base64ToBytes(decodeUtf8Bytes(bytes));
+      return classifyBackupBytes(inner, filename, false);
+    } catch { }
+  }
+
+  return { ok: false, message: 'This file is not a VOID backup.' };
 }
 
 export async function pickBackupFileForRestore(): Promise<{
@@ -388,151 +620,176 @@ export async function pickBackupFileForRestore(): Promise<{
     }
 
     const asset = picked.assets[0];
-    let bytes: Uint8Array;
-    if (Platform.OS === 'web') {
-      if (asset.file) {
-        const buf = await asset.file.arrayBuffer();
-        bytes = new Uint8Array(buf);
-      } else if (asset.uri) {
-        const resp = await fetch(asset.uri);
-        const buf = await resp.arrayBuffer();
-        bytes = new Uint8Array(buf);
-      } else {
-        return { ok: false, message: 'Could not read that file.' };
-      }
-    } else if (asset.uri) {
-      const b64 = await FileSystem.readAsStringAsync(asset.uri, {
-        encoding: FileSystem.EncodingType.Base64
-      });
-      if (!b64) {
-        return { ok: false, message: 'The selected file was empty.' };
-      }
-      bytes = base64ToBytes(b64);
-    } else {
-      return { ok: false, message: 'Could not read that file.' };
+    const bytes = await readPickedAssetBytes(asset);
+
+    if (Platform.OS !== 'web' && asset.uri && FileSystem.cacheDirectory && asset.uri.startsWith(FileSystem.cacheDirectory)) {
+      FileSystem.deleteAsync(asset.uri, { idempotent: true }).catch(() => {});
     }
 
-    if (bytes.length === 0) {
-      return { ok: false, message: 'The selected file was empty.' };
-    }
+    if (!bytes) return { ok: false, message: 'Could not read that file.' };
+    if (bytes.length === 0) return { ok: false, message: 'The selected file was empty.' };
 
-    const isZip =
-      bytes.length >= 4 &&
-      bytes[0] === 0x50 &&
-      bytes[1] === 0x4b &&
-      (bytes[2] === 0x03 || bytes[2] === 0x05 || bytes[2] === 0x07);
-
-    if (isZip) {
-      return {
-        ok: true,
-        source: { kind: 'zip', bytes, filename: asset.name }
-      };
-    }
-
-    const text = decodeUtf8Bytes(bytes);
-    const envelope = parseEncryptedBackupEnvelope(text);
-    if (envelope) {
-      return {
-        ok: true,
-        source: { kind: 'encrypted', envelope, filename: asset.name }
-      };
-    }
-
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      return { ok: false, message: 'Failed to read backup file. Select a VOID backup file.' };
-    }
-
-    if (!validateBackupPayload(parsed)) {
-      return { ok: false, message: 'This file is not a valid VOID backup. Nothing was changed.' };
-    }
-
-    return {
-      ok: true,
-      source: { kind: 'json', payload: parsed, filename: asset.name }
-    };
+    const result = classifyBackupBytes(bytes, asset.name);
+    if (!result.ok) return { ok: false, message: `${result.message} Nothing was changed.` };
+    return { ok: true, source: result.source };
   } catch {
     return { ok: false, message: 'Could not read that backup file.' };
   }
 }
 
-async function restoreFromZipBytes(zipBytes: Uint8Array): Promise<{ ok: boolean; message?: string; photoCount?: number }> {
+type RestoreResult = {
+  ok: boolean;
+  wrongPassphrase?: boolean;
+  message?: string;
+  photoCount?: number;
+  skipped?: number;
+};
+
+function applyWithRollback(payload: Partial<VoidBackupPayload>): void {
+  const previousSnapshot = buildBackupPayload();
   try {
-    const zip = await JSZip.loadAsync(zipBytes);
-    const manifestFile = zip.file('backup.json');
-    if (!manifestFile) {
-      return { ok: false, message: 'This backup archive is missing backup data. Nothing was changed.' };
+    applyValidatedPayload(payload);
+  } catch (err) {
+    try {
+      applyValidatedPayload(previousSnapshot);
+    } catch { }
+    throw err;
+  }
+}
+
+async function restoreFromZipBytes(
+  zipBytes: Uint8Array,
+  rawProgress?: BackupProgressCallback,
+  base = 0
+): Promise<RestoreResult> {
+  const onProgress: BackupProgressCallback | undefined = rawProgress
+    ? (p) => rawProgress({ label: p.label, fraction: base + (1 - base) * p.fraction })
+    : undefined;
+  try {
+    onProgress?.({ label: 'Unpacking', fraction: 0 });
+    let zip: JSZip;
+    try {
+      zip = await JSZip.loadAsync(zipBytes);
+    } catch {
+      return { ok: false, message: 'This backup archive is damaged. Nothing was changed.' };
     }
-    const jsonRaw = await manifestFile.async('string');
+
+    const names = Object.keys(zip.files).filter((n) => !zip.files[n].dir);
+    const manifestName =
+      names.find((n) => n === 'backup.json') ||
+      names.find((n) => /(^|\/)backup\.json$/i.test(n));
+    if (!manifestName) {
+      return { ok: false, message: 'This archive is missing its backup data. Nothing was changed.' };
+    }
+    const root = manifestName.slice(0, manifestName.length - 'backup.json'.length);
+
+    const jsonRaw = await zip.files[manifestName].async('string');
     let parsed: unknown;
     try {
-      parsed = JSON.parse(jsonRaw);
+      parsed = JSON.parse(jsonRaw.charCodeAt(0) === 0xfeff ? jsonRaw.slice(1) : jsonRaw);
     } catch {
-      return { ok: false, message: 'Corrupted backup metadata. Nothing was changed.' };
+      return { ok: false, message: 'The backup data is corrupted. Nothing was changed.' };
     }
-    if (!validateBackupPayload(parsed)) {
-      return { ok: false, message: 'This file is not a valid VOID backup. Nothing was changed.' };
+    const sanitized = sanitizeBackupPayload(parsed);
+    if (!sanitized.ok) return { ok: false, message: `${sanitized.message} Nothing was changed.` };
+
+    const photoPrefix = `${root}photos/`;
+    const photoNames = names.filter((n) => n.startsWith(photoPrefix));
+    await beginStagingJournalPhotos();
+    let photoCount = 0;
+    const photoP = phase(onProgress, 0.05, 0.9, 'Restoring photos');
+    for (let i = 0; i < photoNames.length; i++) {
+      const entryPath = photoNames[i];
+      const filename = entryPath.slice(photoPrefix.length);
+      if (isSafePhotoFilename(filename)) {
+        try {
+          const b64 = await zip.files[entryPath].async('base64');
+          if (await stageJournalPhotoBase64(filename, b64)) photoCount++;
+        } catch {
+        }
+      }
+      photoP((i + 1) / photoNames.length);
+      if (i % 8 === 7) await tick();
     }
 
-    const extractedPhotos: { filename: string; base64: string }[] = [];
-    const entries = Object.entries(zip.files);
-    for (const [entryPath, fileObj] of entries) {
-      if (fileObj.dir || !entryPath.startsWith('photos/')) continue;
-      const filename = entryPath.slice('photos/'.length);
-      if (!isSafePhotoFilename(filename)) continue;
-      const b64 = await fileObj.async('base64');
-      extractedPhotos.push({ filename, base64: b64 });
-    }
-
-    await stageJournalPhotos(extractedPhotos);
+    onProgress?.({ label: 'Applying', fraction: 0.93 });
     const previousSnapshot = buildBackupPayload();
     try {
-      applyValidatedPayload(parsed);
-      await commitStagedJournalPhotos(extractedPhotos.length > 0);
-      return { ok: true, photoCount: extractedPhotos.length };
+      applyValidatedPayload(sanitized.payload);
+      await commitStagedJournalPhotos(photoCount > 0);
     } catch {
-      applyValidatedPayload(previousSnapshot);
+      try {
+        applyValidatedPayload(previousSnapshot);
+      } catch { }
       await discardStagedJournalPhotos();
       return { ok: false, message: 'Failed to finalize restore. Nothing was changed.' };
     }
+    onProgress?.({ label: 'Done', fraction: 1 });
+    return { ok: true, photoCount, skipped: sanitized.skipped };
   } catch {
     await discardStagedJournalPhotos();
     return { ok: false, message: 'Failed to unpack backup archive. Nothing was changed.' };
   }
 }
 
+let restoreInFlight = false;
+
 export async function restoreBackupFromSource(
   source: PickedBackupSource,
-  passphrase?: string
-): Promise<{ ok: boolean; wrongPassphrase?: boolean; message?: string; photoCount?: number }> {
-  if (source.kind === 'json') {
-    applyValidatedPayload(source.payload);
-    return { ok: true, photoCount: 0 };
-  }
-
-  if (source.kind === 'zip') {
-    return restoreFromZipBytes(source.bytes);
-  }
-
-  const trimmed = passphrase || '';
-  if (!trimmed) {
-    return { ok: false, wrongPassphrase: true, message: 'Enter the backup passphrase.' };
-  }
-
-  let decryptedBytes: Uint8Array;
+  passphrase?: string,
+  onProgress?: BackupProgressCallback
+): Promise<RestoreResult> {
+  if (restoreInFlight) return { ok: false, message: 'A restore is already in progress.' };
+  restoreInFlight = true;
   try {
-    decryptedBytes = await decryptBackupBytes(source.envelope, trimmed);
-  } catch {
-    return {
-      ok: false,
-      wrongPassphrase: true,
-      message: 'Incorrect passphrase or corrupted backup file.'
-    };
-  }
+    if (source.kind === 'json') {
+      try {
+        applyWithRollback(source.payload);
+      } catch {
+        return { ok: false, message: 'Failed to finalize restore. Nothing was changed.' };
+      }
+      return { ok: true, photoCount: 0, skipped: source.skipped };
+    }
 
-  return restoreFromZipBytes(decryptedBytes);
+    if (source.kind === 'zip') {
+      return await restoreFromZipBytes(source.bytes, onProgress);
+    }
+
+    const candidates = passphraseCandidates(passphrase || '');
+    if (candidates.length === 0) {
+      return { ok: false, wrongPassphrase: true, message: 'Enter the backup passphrase.' };
+    }
+
+    const keyP = phase(onProgress, 0, 0.45, 'Checking passphrase');
+    const dataP = phase(onProgress, 0.45, 0.55, 'Decrypting');
+    const progress = (stage: 'key' | 'data', f: number) => (stage === 'key' ? keyP(f) : dataP(f));
+
+    let decrypted: Uint8Array | null = null;
+    for (const candidate of candidates) {
+      try {
+        decrypted =
+          source.format === 'v3'
+            ? await decryptBackupBinary(source.bytes, candidate, progress)
+            : await decryptBackupBytes(source.envelope, candidate, progress);
+        break;
+      } catch (err) {
+        if (err instanceof BackupCryptoError && err.kind === 'corrupt') {
+          return { ok: false, message: 'This backup file is damaged or incomplete. Nothing was changed.' };
+        }
+      }
+    }
+    if (!decrypted) {
+      return {
+        ok: false,
+        wrongPassphrase: true,
+        message: 'Incorrect passphrase or corrupted backup file.'
+      };
+    }
+
+    return await restoreFromZipBytes(decrypted, onProgress, 0.55);
+  } finally {
+    restoreInFlight = false;
+  }
 }
 
 export function getDaysSinceLastBackup(lastBackupAt?: string): number | null {

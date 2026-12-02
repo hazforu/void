@@ -20,6 +20,7 @@ interface BackupPassphraseModalProps {
   mode: 'export' | 'import';
   filename?: string;
   busy?: boolean;
+  progressLabel?: string;
   externalError?: string | null;
   onClose: () => void;
   onSubmit: (passphrase: string) => void;
@@ -31,6 +32,7 @@ export function BackupPassphraseModal({
   mode,
   filename,
   busy = false,
+  progressLabel,
   externalError,
   onClose,
   onSubmit,
@@ -55,15 +57,15 @@ export function BackupPassphraseModal({
   const handleConfirmPress = () => {
     if (busy) return;
     if (mode === 'export') {
-      if (passphrase.length < 10) {
-        setLocalError('Use at least 10 characters (or a few words) for your passphrase.');
+      if (passphrase.trim().length < 8) {
+        setLocalError('Use at least 8 characters (longer phrases are stronger).');
         return;
       }
-      if (passphrase !== confirm) {
+      if (passphrase.trim() !== confirm.trim()) {
         setLocalError('Passphrases do not match.');
         return;
       }
-    } else if (!passphrase) {
+    } else if (!passphrase.trim()) {
       setLocalError('Enter the passphrase for this backup.');
       return;
     }
@@ -108,7 +110,7 @@ export function BackupPassphraseModal({
           <View style={styles.inputRow}>
             <TextInput
               style={styles.input}
-              placeholder={mode === 'export' ? 'Passphrase (min 10 chars)' : 'Backup passphrase'}
+              placeholder={mode === 'export' ? 'Passphrase (min 8 chars)' : 'Backup passphrase'}
               placeholderTextColor={Palette.obsidianTextSubtle}
               secureTextEntry={!reveal}
               autoCapitalize="none"
@@ -166,7 +168,7 @@ export function BackupPassphraseModal({
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <ActivityIndicator size="small" color={Palette.ctaText} />
                 <Text style={styles.primaryBtnText}>
-                  {mode === 'export' ? 'Encrypting...' : 'Decrypting...'}
+                  {progressLabel || (mode === 'export' ? 'Encrypting…' : 'Decrypting…')}
                 </Text>
               </View>
             ) : (
@@ -291,3 +293,4 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline'
   }
 });
+

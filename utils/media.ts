@@ -97,19 +97,28 @@ export async function replaceAllJournalPhotos(
   }
 }
 
-export async function stageJournalPhotos(
-  photos: { filename: string; base64: string }[]
-): Promise<void> {
+export async function beginStagingJournalPhotos(): Promise<void> {
   const staging = getStagedJournalPhotosDir();
   if (!staging) return;
   await FileSystem.deleteAsync(staging, { idempotent: true });
-  if (photos.length === 0) return;
   await FileSystem.makeDirectoryAsync(staging, { intermediates: true });
+}
+
+export async function stageJournalPhotoBase64(filename: string, base64: string): Promise<boolean> {
+  const staging = getStagedJournalPhotosDir();
+  if (!staging || !isSafePhotoFilename(filename) || !base64) return false;
+  await FileSystem.writeAsStringAsync(`${staging}${filename}`, base64, {
+    encoding: FileSystem.EncodingType.Base64
+  });
+  return true;
+}
+
+export async function stageJournalPhotos(
+  photos: { filename: string; base64: string }[]
+): Promise<void> {
+  await beginStagingJournalPhotos();
   for (const item of photos) {
-    if (!isSafePhotoFilename(item.filename) || !item.base64) continue;
-    await FileSystem.writeAsStringAsync(`${staging}${item.filename}`, item.base64, {
-      encoding: FileSystem.EncodingType.Base64
-    });
+    await stageJournalPhotoBase64(item.filename, item.base64);
   }
 }
 
@@ -155,3 +164,4 @@ export async function discardStagedJournalPhotos(): Promise<void> {
     await FileSystem.deleteAsync(staging, { idempotent: true });
   } catch {}
 }
+

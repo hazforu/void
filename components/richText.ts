@@ -238,8 +238,8 @@ export function getLineRangeAtCursor(text: string, cursor: number): {
     return { lineStart, lineEnd, lineText: text.slice(lineStart, lineEnd) };
 }
 
-export function stripBlockPrefixes(text: string): string {
-    if (!text) return '';
+export function getCleanPreviewLines(text: string): string[] {
+    if (!text) return [];
     return text
         .split('\n')
         .map((line) => {
@@ -247,8 +247,11 @@ export function stripBlockPrefixes(text: string): string {
             if (typ) return line.slice(typ.prefixLen).trim();
             return line.replace(/^(?:#{1,2}\s|>\s|\[[xX ]\]\s|-\s)/, '').trim();
         })
-        .filter(Boolean)
-        .join(' · ');
+        .filter(Boolean);
+}
+
+export function stripBlockPrefixes(text: string): string {
+    return getCleanPreviewLines(text).join(' ');
 }
 
 export interface TypographicListInfo {

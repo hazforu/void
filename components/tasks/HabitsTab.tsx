@@ -869,7 +869,7 @@ const styles = StyleSheet.create({
     color: Palette.obsidianText
   },
   habitFrequencyText: {
-    ...font('mono', '400'),
+    ...font('sans', '400'),
     color: Palette.obsidianTextMuted,
     marginTop: 2
   },
@@ -948,7 +948,7 @@ const styles = StyleSheet.create({
     color: Palette.obsidianText
   },
   consistencySubTag: {
-    ...font('mono', '500'),
+    ...font('sans', '600'),
     color: Palette.warmApricot
   },
   consistencyBarsRow: {
@@ -985,7 +985,7 @@ const styles = StyleSheet.create({
     borderRadius: 4
   },
   barDayLabel: {
-    ...font('mono', '400'),
+    ...font('sans', '500'),
     color: Palette.obsidianTextMuted
   },
   barDayLabelToday: {
@@ -1051,7 +1051,7 @@ const styles = StyleSheet.create({
     marginBottom: 8
   },
   habitWeekdayLabelText: {
-    ...font('mono', '400'),
+    ...font('sans', '500'),
     color: Palette.obsidianTextMuted,
     width: 32,
     textAlign: 'center'
@@ -1100,7 +1100,7 @@ const styles = StyleSheet.create({
     alignItems: 'center'
   },
   streakCardLabel: {
-    ...font('mono', '400'),
+    ...font('sans', '500'),
     color: Palette.obsidianTextMuted
   },
   streakCardNumber: {
@@ -1207,7 +1207,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(212, 163, 115, 0.15)'
   },
   habitDayPillText: {
-    ...font('mono', '500'),
+    ...font('sans', '600'),
     color: Palette.obsidianTextMuted,
     fontSize: 12
   },
@@ -1291,7 +1291,7 @@ const styles = StyleSheet.create({
     borderBottomColor: Palette.obsidianBorderSubtle
   },
   historyRowDate: {
-    ...font('mono', '400'),
+    ...font('sans', '400'),
     color: Palette.obsidianText
   },
   historyRowStatus: {

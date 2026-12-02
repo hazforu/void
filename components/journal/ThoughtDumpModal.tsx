@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   metaText: {
-    ...font('mono', '400'),
+    ...font('sans', '400'),
     fontSize: 11,
     color: Palette.obsidianTextSubtle,
   },

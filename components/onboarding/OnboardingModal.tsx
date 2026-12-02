@@ -272,9 +272,9 @@ const styles = StyleSheet.create({
     marginBottom: 8
   },
   eyebrow: {
-    ...font('mono', '500'),
+    ...font('sans', '600'),
     fontSize: 11.5,
-    letterSpacing: 1.4,
+    letterSpacing: 1.0,
     color: Palette.warmApricot
   },
   title: {

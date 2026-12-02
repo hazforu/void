@@ -10,7 +10,7 @@ import {
 } from 'lucide-react-native';
 
 import { Palette } from '@/constants/Colors';
-import { font, Typography } from '@/constants/Theme';
+import { font } from '@/constants/Theme';
 import { FolderItem } from '@/constants/FoldersStore';
 
 export function FolderIconBadge({
@@ -36,22 +36,22 @@ export function FolderIconBadge({
   }
 }
 
-export function renderNoteFolderIcon(folderName?: string) {
+export function renderNoteFolderIcon(folderName?: string, size = 16, color = '#EDE4D8') {
   if (!folderName) return null;
   const lower = folderName.trim().toLowerCase();
   if (lower.includes('idea')) {
-    return <Lightbulb size={15} color="#A89E96" strokeWidth={1.5} />;
+    return <Lightbulb size={size} color={color} strokeWidth={1.6} />;
   }
   if (lower.includes('poem')) {
-    return <Feather size={15} color="#A89E96" strokeWidth={1.5} />;
+    return <Feather size={size} color={color} strokeWidth={1.6} />;
   }
   if (lower.includes('plan')) {
-    return <CheckSquare size={15} color="#A89E96" strokeWidth={1.5} />;
+    return <CheckSquare size={size} color={color} strokeWidth={1.6} />;
   }
   if (lower.includes('storie') || lower.includes('story')) {
-    return <BookMarked size={15} color="#A89E96" strokeWidth={1.5} />;
+    return <BookMarked size={size} color={color} strokeWidth={1.6} />;
   }
-  return <Folder size={15} color="#A89E96" strokeWidth={1.5} />;
+  return <Folder size={size} color={color} strokeWidth={1.6} />;
 }
 
 export function FolderCard({
@@ -137,7 +137,7 @@ export function CreateFolderModal({
       onRequestClose={onClose}
     >
       <Pressable style={styles.modalBackdropOverlay} onPress={onClose}>
-        <Pressable style={styles.newFolderDialog} onPress={() => {}}>
+        <Pressable style={styles.newFolderDialog} onPress={() => { }}>
           <Text style={styles.newFolderDialogTitle}>Create New Folder</Text>
           <TextInput
             style={styles.newFolderInput}
@@ -202,13 +202,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   folderTileName: {
-    fontFamily: Typography.sans,
+    ...font('sans', '500'),
     fontSize: 13.5,
-    fontWeight: '500',
     color: '#FAF5EE',
   },
   folderTileCount: {
-    fontFamily: Typography.mono,
+    ...font('sans', '400'),
     fontSize: 11.5,
     color: '#A89E96',
     marginTop: 1.5,
@@ -240,7 +239,7 @@ const styles = StyleSheet.create({
     color: Palette.pillActiveText,
   },
   newFolderTileSub: {
-    fontFamily: Typography.mono,
+    ...font('sans', '400'),
     fontSize: 11,
     color: '#968C83',
     marginTop: 1.5,

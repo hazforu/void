@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { AppState } from 'react-native';
 import { FontFamily } from './Theme';
-import { EditorBlock, FormatRange } from '@/components/richText';
+import { EditorBlock, FormatRange, getCleanPreviewLines } from '@/components/richText';
 import { storage } from '@/services/storage/storageAdapter';
 import { MoodType } from './MoodStore';
 
@@ -12,8 +12,10 @@ export interface JournalEntry {
   time?: string;
   dateTag?: string;
   createdAt: string;
+  updatedAt?: string;
   mood?: MoodType;
   moodColor?: string;
+  pinned?: boolean;
   photos?: (number | string)[];
   fontFamily?: FontFamily;
   fontSize?: number;
@@ -31,9 +33,11 @@ export interface DreamEntry {
   preview: string;
   dateTag?: string;
   createdAt: string;
+  updatedAt?: string;
   theme: 'lucid' | 'happy' | 'nightmare' | 'recurring' | 'memories' | 'surreal';
   mood?: MoodType;
   moodColor?: string;
+  pinned?: boolean;
   photos?: (number | string)[];
   fontFamily?: FontFamily;
   fontSize?: number;
@@ -220,30 +224,88 @@ export function formatEntryTime(isoString?: string): string {
   return `${hourStr}:${minutes} ${ampm}`;
 }
 
-export function formatEntryDateGroup(isoString?: string): string {
-  if (!isoString) return 'OLDER';
-  const d = new Date(isoString);
-  if (isNaN(d.getTime())) return 'OLDER';
-  const now = new Date();
-  const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+export function getTimeOfDayTitle(isoString?: string): string {
+  const raw = isoString ? new Date(isoString) : new Date();
+  const d = isNaN(raw.getTime()) ? new Date() : raw;
+  const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const h = d.getHours();
+  const part = h < 5 ? 'late night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 21 ? 'evening' : 'night';
+  return `${weekdays[d.getDay()]} ${part}`;
+}
 
-  const isToday = d.toDateString() === now.toDateString();
-  if (isToday) {
-    return `TODAY, ${months[d.getMonth()]} ${d.getDate()}`;
+export function deriveEntryDisplay(
+  title?: string,
+  preview?: string,
+  createdAt?: string
+): { title: string; preview: string } {
+  const cleanedTitle = (title || '').trim();
+  const hasExplicitTitle = Boolean(cleanedTitle) && cleanedTitle.toLowerCase() !== 'untitled';
+  const lines = getCleanPreviewLines(preview || '');
+
+  if (hasExplicitTitle) {
+    return { title: cleanedTitle, preview: lines[0] || '' };
   }
+  if (lines.length > 0) {
+    return { title: lines[0], preview: lines[1] || '' };
+  }
+  return { title: getTimeOfDayTitle(createdAt), preview: '' };
+}
+
+export function getCardSubtitle(
+  preview: string,
+  photoCount?: number
+): { text: string; isPlaceholder: boolean } {
+  if (preview) return { text: preview, isPlaceholder: false };
+  if (photoCount && photoCount > 0) {
+    return {
+      text: photoCount === 1 ? 'Photo' : `${photoCount} photos`,
+      isPlaceholder: true
+    };
+  }
+  return { text: 'No additional text', isPlaceholder: true };
+}
+
+export function getCardAccentEdgeStyle(color?: string) {
+  const hasTint = Boolean(
+    color &&
+      color !== '#2B2521' &&
+      color !== '#292522' &&
+      color !== 'rgba(255, 255, 255, 0.08)'
+  );
+  return hasTint ? { borderLeftWidth: 3.5, borderLeftColor: color } : null;
+}
+
+export function formatFullDateTime(isoString?: string): string {
+  if (!isoString) return 'Not available';
+  const d = new Date(isoString);
+  if (isNaN(d.getTime())) return 'Not available';
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  let hours = d.getHours();
+  const minutes = String(d.getMinutes()).padStart(2, '0');
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  hours = hours % 12;
+  const hourStr = String(hours ? hours : 12);
+  return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}, ${hourStr}:${minutes} ${ampm}`;
+}
+
+export function formatEntryDateGroup(isoString?: string): string {
+  if (!isoString) return 'Older';
+  const d = new Date(isoString);
+  if (isNaN(d.getTime())) return 'Older';
+  const now = new Date();
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  if (d.toDateString() === now.toDateString()) return 'Today';
 
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
-  if (d.toDateString() === yesterday.toDateString()) {
-    return `YESTERDAY, ${months[d.getMonth()]} ${d.getDate()}`;
-  }
+  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
 
-  const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-  const isSameYear = d.getFullYear() === now.getFullYear();
-  if (isSameYear) {
-    return `${days[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}`;
+  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  if (d.getFullYear() === now.getFullYear()) {
+    return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]}`;
   }
-  return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+  return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 export function groupEntriesByDate<T extends { createdAt?: string }>(

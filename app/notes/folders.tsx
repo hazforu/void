@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   StyleSheet,
   ScrollView,
@@ -13,6 +13,7 @@ import { ChevronLeft, Plus } from 'lucide-react-native';
 import { Palette } from '@/constants/Colors';
 import { Spacing, font } from '@/constants/Theme';
 import { useFolders, FolderItem, NoteItem } from '@/constants/FoldersStore';
+import { deriveEntryDisplay, getCardSubtitle, getCardAccentEdgeStyle } from '@/constants/JournalStore';
 import { formatRelativeDayTag } from '@/utils/date';
 import {
   FolderCard,
@@ -59,7 +60,7 @@ export default function FoldersScreen() {
     setNoteEditorVisible(true);
   };
 
-  const handleSaveFromEditor = (data: JournalEditorSaveData) => {
+  const handleSaveFromEditor = (data: JournalEditorSaveData, options?: { keepOpen?: boolean }) => {
     const targetFolderName = data.folder || selectedFolder?.name || folders[0]?.name || 'Ideas';
     const matchedFolder = folders.find(
       (f) => f.name.trim().toLowerCase() === targetFolderName.trim().toLowerCase()
@@ -71,7 +72,9 @@ export default function FoldersScreen() {
         preview: data.body,
         folder: targetFolderName,
         isWritingType: isWriting,
-        categoryColor: data.moodColor || Palette.moodCalm,
+        categoryColor: data.moodColor || '',
+        updatedAt: new Date().toISOString(),
+        pinned: data.pinned,
         fontFamily: data.fontFamily,
         fontSize: data.fontSize,
         photos: data.photos,
@@ -87,8 +90,9 @@ export default function FoldersScreen() {
         preview: data.body,
         dateTag: formatRelativeDayTag(nowIso),
         createdAt: nowIso,
-        categoryColor: data.moodColor || Palette.moodCalm,
+        categoryColor: data.moodColor || '',
         isWritingType: isWriting,
+        pinned: data.pinned,
         fontFamily: data.fontFamily,
         fontSize: data.fontSize,
         photos: data.photos,
@@ -97,8 +101,10 @@ export default function FoldersScreen() {
         blocks: data.blocks
       });
     }
-    setNoteEditorVisible(false);
-    setEditingNote(null);
+    if (!options?.keepOpen) {
+      setNoteEditorVisible(false);
+      setEditingNote(null);
+    }
   };
 
   const handleDeleteNote = (id: string) => {
@@ -202,29 +208,38 @@ export default function FoldersScreen() {
               </View>
             ) : (
               <View style={styles.notesList}>
-                {currentFolderNotes.map((note) => (
-                  <Pressable
-                    key={note.id}
-                    style={[
-                      styles.noteCardSurface,
-                      {
-                        borderLeftWidth: 3.5,
-                        borderLeftColor: note.categoryColor || Palette.moodCalm
-                      }
-                    ]}
-                    onPress={() => handleOpenNote(note)}
-                  >
-                    <View style={styles.noteTopRow}>
-                      <Text style={styles.noteDateText}>{formatRelativeDayTag(note.createdAt, note.dateTag) || 'RECENT'}</Text>
-                    </View>
-                    <Text style={styles.noteCardTitle} numberOfLines={1}>
-                      {note.title}
-                    </Text>
-                    <Text style={styles.noteCardPreview} numberOfLines={2}>
-                      {note.preview}
-                    </Text>
-                  </Pressable>
-                ))}
+                {currentFolderNotes.map((note) => {
+                  const display = deriveEntryDisplay(note.title, note.preview, note.createdAt);
+                  const subtitle = getCardSubtitle(display.preview, note.photos?.length);
+                  return (
+                    <Pressable
+                      key={note.id}
+                      style={[styles.noteCardSurface, getCardAccentEdgeStyle(note.categoryColor)]}
+                      onPress={() => handleOpenNote(note)}
+                    >
+                      <View style={styles.noteCardRow}>
+                        <View style={styles.noteLeftEmblem}>
+                          <FolderIconBadge iconName={selectedFolder.icon} size={16} color="#EDE4D8" />
+                        </View>
+                        <View style={styles.noteTextCol}>
+                          <Text style={styles.noteCardTitle} numberOfLines={1} ellipsizeMode="tail">
+                            {display.title}
+                          </Text>
+                          <Text
+                            style={subtitle.isPlaceholder ? styles.noteCardPreviewPlaceholder : styles.noteCardPreview}
+                            numberOfLines={1}
+                            ellipsizeMode="tail"
+                          >
+                            {subtitle.text}
+                          </Text>
+                        </View>
+                        <Text style={styles.noteDateText} numberOfLines={1}>
+                          {formatRelativeDayTag(note.createdAt, note.dateTag) || 'Recent'}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  );
+                })}
               </View>
             )}
           </>
@@ -246,6 +261,7 @@ export default function FoldersScreen() {
         initialData={
           editingNote || (selectedFolder ? { folder: selectedFolder.name } : undefined)
         }
+        items={editingNote ? currentFolderNotes : undefined}
         folders={folders}
         onClose={() => {
           setNoteEditorVisible(false);
@@ -328,10 +344,9 @@ const styles = StyleSheet.create({
     paddingBottom: 80
   },
   folderCountLabel: {
-    ...font('mono', '400'),
-    fontSize: 11,
-    letterSpacing: 1.2,
-    color: '#A89E96',
+    ...font('sans', '500'),
+    fontSize: 12,
+    color: '#8F857C',
     marginBottom: 14
   },
   folderGrid: {
@@ -393,39 +408,56 @@ const styles = StyleSheet.create({
     color: Palette.ctaText
   },
   notesList: {
-    gap: 8
+    gap: 12
   },
   noteCardSurface: {
     backgroundColor: Palette.obsidianSurface,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.06)',
+    minHeight: 60,
+    justifyContent: 'center',
     paddingVertical: 10,
     paddingHorizontal: 13
   },
-  noteTopRow: {
+  noteCardRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 2
+    justifyContent: 'space-between'
+  },
+  noteLeftEmblem: {
+    width: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10
+  },
+  noteTextCol: {
+    flex: 1,
+    gap: 3
   },
   noteDateText: {
-    ...font('mono', '400'),
-    fontSize: 10.5,
-    color: Palette.obsidianTextSubtle,
-    letterSpacing: 0.4
+    ...font('sans', '500'),
+    fontSize: 11.5,
+    color: '#8C8279',
+    marginLeft: 12,
+    flexShrink: 0
   },
   noteCardTitle: {
     ...font('serif', '600'),
     fontSize: 15,
-    lineHeight: 20,
-    color: '#FAF5EE',
-    marginBottom: 2
+    lineHeight: 19,
+    color: '#FAF5EE'
   },
   noteCardPreview: {
     ...font('sans', '400'),
-    fontSize: 13,
-    color: '#A89E96',
-    lineHeight: 17.5
+    fontSize: 12.5,
+    color: '#857C74',
+    lineHeight: 16
+  },
+  noteCardPreviewPlaceholder: {
+    ...font('sans', '400'),
+    fontSize: 12.5,
+    color: '#5F5750',
+    lineHeight: 16
   }
 });

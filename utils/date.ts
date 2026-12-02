@@ -46,14 +46,14 @@ export function formatRelativeDayTag(createdAt?: string, fallback?: string): str
   const d = new Date(createdAt);
   if (isNaN(d.getTime())) return fallback || '';
   const now = new Date();
-  if (d.toDateString() === now.toDateString()) return 'TODAY';
+  if (d.toDateString() === now.toDateString()) return 'Today';
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
-  if (d.toDateString() === yesterday.toDateString()) return 'YESTERDAY';
+  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
   const sameYear = d.getFullYear() === now.getFullYear();
   return sameYear
-    ? `${MONTH_NAMES[d.getMonth()].toUpperCase()} ${d.getDate()}`
-    : `${MONTH_NAMES[d.getMonth()].toUpperCase()} ${d.getDate()}, ${d.getFullYear()}`;
+    ? `${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`
+    : `${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 export function formatRelativeTimeLabel(createdAt?: string, fallback?: string): string {

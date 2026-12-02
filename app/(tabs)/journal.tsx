@@ -12,35 +12,48 @@ import {
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
 import {
   Search,
   Plus,
   X,
   Check,
+  Sun,
+  Sunrise,
+  Moon,
   Eye,
   Flower2,
   CloudMoon,
   RotateCcw,
   Camera,
   DoorOpen,
-  ArrowUpRight
+  ArrowUpRight,
+  Pin,
+  PinOff,
+  FolderInput,
+  Info,
+  Trash2
 } from 'lucide-react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
 
 import { Palette } from '@/constants/Colors';
 import { font, FontFamily, Radius, Spacing } from '@/constants/Theme';
 import { useScale } from '@/constants/Responsive';
-import { useMoodStore, moodConfig } from '@/constants/MoodStore';
 import {
   useJournalStore,
   JournalEntry,
   DreamEntry,
+  deriveEntryDisplay,
+  getCardSubtitle,
+  getCardAccentEdgeStyle,
+  formatFullDateTime,
   formatEntryTime,
   groupEntriesByDate
 } from '@/constants/JournalStore';
 import { useFolders } from '@/constants/FoldersStore';
 import {
   FolderCard,
+  FolderIconBadge,
   NewFolderTile,
   CreateFolderModal,
   renderNoteFolderIcon
@@ -48,7 +61,7 @@ import {
 import { JournalEditor, JournalEditorSaveData } from '@/components/journal/JournalEditor';
 import { ThoughtDumpModal } from '@/components/journal/ThoughtDumpModal';
 import { AnimatedPagerView, PagerTabBar, usePagerNav } from '@/components/navigation/PagerTabs';
-import { stripBlockPrefixes, EditorBlock } from '@/components/richText';
+import { EditorBlock } from '@/components/richText';
 import { formatRelativeDayTag } from '@/utils/date';
 import { resolveJournalPhotoUri } from '@/utils/media';
 
@@ -64,6 +77,7 @@ interface NoteItem {
   createdAt?: string;
   categoryColor: string;
   isWritingType?: boolean;
+  pinned?: boolean;
   photos?: (number | string)[];
   fontFamily?: FontFamily;
   fontSize?: number;
@@ -151,7 +165,6 @@ export default function JournalScreen() {
   const pager = usePagerNav({
     onIndexChange: (i) => setActiveSegment(SEGMENTS[i]),
   });
-  const { todayMood } = useMoodStore();
 
   const {
     journalEntries,
@@ -178,11 +191,14 @@ export default function JournalScreen() {
   const [newFolderModalVisible, setNewFolderModalVisible] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchCategory, setSearchCategory] = useState<'all' | 'entries' | 'dreams' | 'notes' | 'dumps'>('all');
+  const [searchCategory, setSearchCategory] = useState<'all' | 'pinned' | 'entries' | 'dreams' | 'notes' | 'dumps'>('all');
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [editingItem, setEditingItem] = useState<any | null>(null);
   const [editorType, setEditorType] = useState<'entry' | 'dream' | 'note'>('entry');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [actionTarget, setActionTarget] = useState<{ type: 'entry' | 'dream' | 'note'; item: any } | null>(null);
+  const [showMoveFolders, setShowMoveFolders] = useState(false);
+  const [showInfoDetails, setShowInfoDetails] = useState(false);
 
   const [showAllDaily, setShowAllDaily] = useState(false);
   const [showAllDreams, setShowAllDreams] = useState(false);
@@ -234,8 +250,9 @@ export default function JournalScreen() {
     setEditorModalVisible(true);
   };
 
-  const handleSaveFromEditor = (data: JournalEditorSaveData) => {
+  const handleSaveFromEditor = (data: JournalEditorSaveData, options?: { keepOpen?: boolean }) => {
     const isEditing = Boolean(data.id);
+    const keepOpen = Boolean(options?.keepOpen);
     const nowIso = new Date().toISOString();
 
     if (editorType === 'entry') {
@@ -247,8 +264,9 @@ export default function JournalScreen() {
                 ...e,
                 title: data.title,
                 preview: data.body,
-                mood: data.mood,
+                updatedAt: nowIso,
                 moodColor: data.moodColor,
+                pinned: data.pinned ?? e.pinned,
                 fontFamily: data.fontFamily,
                 fontSize: data.fontSize,
                 photos: data.photos,
@@ -259,15 +277,15 @@ export default function JournalScreen() {
               : e
           )
         );
-        showToast('Entry updated');
+        if (!keepOpen) showToast('Entry updated');
       } else {
         const newEntry: JournalEntry = {
           id: `entry_${Date.now()}`,
           title: data.title,
           preview: data.body,
           createdAt: nowIso,
-          mood: data.mood,
           moodColor: data.moodColor,
+          pinned: data.pinned,
           fontFamily: data.fontFamily,
           fontSize: data.fontSize,
           photos: data.photos,
@@ -287,9 +305,10 @@ export default function JournalScreen() {
                 ...d,
                 title: data.title,
                 preview: data.body,
+                updatedAt: nowIso,
                 theme: data.dreamTheme || d.theme,
-                mood: data.mood,
-                moodColor: data.moodColor || d.moodColor,
+                moodColor: data.moodColor,
+                pinned: data.pinned ?? d.pinned,
                 fontFamily: data.fontFamily,
                 fontSize: data.fontSize,
                 photos: data.photos,
@@ -300,7 +319,7 @@ export default function JournalScreen() {
               : d
           )
         );
-        showToast('Dream updated');
+        if (!keepOpen) showToast('Dream updated');
       } else {
         const newDream: DreamEntry = {
           id: `dream_${Date.now()}`,
@@ -308,8 +327,8 @@ export default function JournalScreen() {
           preview: data.body,
           createdAt: nowIso,
           theme: data.dreamTheme || 'lucid',
-          mood: data.mood,
-          moodColor: data.moodColor || Palette.moodGrateful,
+          moodColor: data.moodColor,
+          pinned: data.pinned,
           fontFamily: data.fontFamily,
           fontSize: data.fontSize,
           photos: data.photos,
@@ -333,9 +352,11 @@ export default function JournalScreen() {
                 ...n,
                 title: data.title,
                 preview: data.body,
+                updatedAt: nowIso,
                 folder: data.folder,
                 isWritingType: isWriting,
-                categoryColor: data.moodColor || n.categoryColor,
+                categoryColor: data.moodColor || '',
+                pinned: data.pinned ?? n.pinned,
                 fontFamily: data.fontFamily,
                 fontSize: data.fontSize,
                 photos: data.photos,
@@ -346,7 +367,7 @@ export default function JournalScreen() {
               : n
           )
         );
-        showToast('Note updated');
+        if (!keepOpen) showToast('Note updated');
       } else {
         const nowIso = new Date().toISOString();
         const newNote: NoteItem = {
@@ -356,8 +377,9 @@ export default function JournalScreen() {
           preview: data.body,
           dateTag: formatRelativeDayTag(nowIso),
           createdAt: nowIso,
-          categoryColor: data.moodColor || Palette.moodCalm,
+          categoryColor: data.moodColor || '',
           isWritingType: isWriting,
+          pinned: data.pinned,
           fontFamily: data.fontFamily,
           fontSize: data.fontSize,
           photos: data.photos,
@@ -370,18 +392,20 @@ export default function JournalScreen() {
       }
     }
 
-    setEditorModalVisible(false);
-    setEditingItem(null);
+    if (!keepOpen) {
+      setEditorModalVisible(false);
+      setEditingItem(null);
+    }
   };
 
-  const handleDeleteItem = (id: string) => {
-    if (editorType === 'entry') {
+  const deleteByType = (type: 'entry' | 'dream' | 'note', id: string) => {
+    if (type === 'entry') {
       const target = journalEntries.find((e) => e.id === id);
       if (target) {
         setJournalEntries((prev) => prev.filter((e) => e.id !== id));
         triggerUndoToast('entry', target, 'Entry deleted');
       }
-    } else if (editorType === 'dream') {
+    } else if (type === 'dream') {
       const target = dreamEntries.find((d) => d.id === id);
       if (target) {
         setDreamEntries((prev) => prev.filter((d) => d.id !== id));
@@ -396,20 +420,66 @@ export default function JournalScreen() {
     }
   };
 
-  const renderThemeIcon = (theme: DreamEntry['theme']) => {
+  const handleDeleteItem = (id: string) => deleteByType(editorType, id);
+
+  const togglePinTarget = (type: 'entry' | 'dream' | 'note', id: string) => {
+    let nextPinned = false;
+    const toggle = <T extends { id: string; pinned?: boolean }>(list: T[]) =>
+      list.map((item) => {
+        if (item.id !== id) return item;
+        nextPinned = !item.pinned;
+        return { ...item, pinned: nextPinned };
+      });
+    if (type === 'entry') setJournalEntries(toggle);
+    else if (type === 'dream') setDreamEntries(toggle);
+    else setNotes(toggle);
+    showToast(nextPinned ? 'Pinned to top' : 'Unpinned');
+  };
+
+  const moveNoteToFolder = (noteId: string, folderName: string) => {
+    const matched = folders.find((f) => f.name.trim().toLowerCase() === folderName.trim().toLowerCase());
+    setNotes((prev) =>
+      prev.map((n) =>
+        n.id === noteId
+          ? { ...n, folder: matched?.name || folderName, isWritingType: Boolean(matched?.isWritingType) }
+          : n
+      )
+    );
+    showToast(`Moved to ${matched?.name || folderName}`);
+  };
+
+  const openActionsFor = (type: 'entry' | 'dream' | 'note', item: any) => {
+    setShowMoveFolders(false);
+    setShowInfoDetails(false);
+    setActionTarget({ type, item });
+  };
+
+  const renderDailyTimeIcon = (isoString?: string) => {
+    const d = isoString ? new Date(isoString) : new Date();
+    const h = isNaN(d.getTime()) ? 12 : d.getHours();
+    if (h >= 5 && h < 11) {
+      return <Sunrise size={16} color="#EDE4D8" strokeWidth={1.6} />;
+    }
+    if (h >= 11 && h < 18) {
+      return <Sun size={16} color="#EDE4D8" strokeWidth={1.6} />;
+    }
+    return <Moon size={16} color="#EDE4D8" strokeWidth={1.6} />;
+  };
+
+  const getDreamThemeMeta = (theme: DreamEntry['theme']): { icon: React.ReactNode; label: string } | null => {
     switch (theme) {
       case 'lucid':
-        return <Eye size={16} color={Palette.moodGrateful} strokeWidth={1.8} />;
+        return { icon: <Eye size={17} color="#EDE4D8" strokeWidth={1.6} />, label: 'Lucid' };
       case 'happy':
-        return <Flower2 size={16} color={Palette.moodJoyful} strokeWidth={1.8} />;
+        return { icon: <Flower2 size={17} color="#EDE4D8" strokeWidth={1.6} />, label: 'Peaceful' };
       case 'nightmare':
-        return <CloudMoon size={16} color={Palette.moodAngry} strokeWidth={1.8} />;
+        return { icon: <CloudMoon size={17} color="#EDE4D8" strokeWidth={1.6} />, label: 'Nightmare' };
       case 'recurring':
-        return <RotateCcw size={16} color={Palette.moodTired} strokeWidth={1.8} />;
+        return { icon: <RotateCcw size={17} color="#EDE4D8" strokeWidth={1.6} />, label: 'Recurring' };
       case 'memories':
-        return <Camera size={16} color={Palette.moodLoved} strokeWidth={1.8} />;
+        return { icon: <Camera size={17} color="#EDE4D8" strokeWidth={1.6} />, label: 'Memories' };
       case 'surreal':
-        return <DoorOpen size={16} color={Palette.moodHeavy} strokeWidth={1.8} />;
+        return { icon: <DoorOpen size={17} color="#EDE4D8" strokeWidth={1.6} />, label: 'Surreal' };
       default:
         return null;
     }
@@ -419,16 +489,18 @@ export default function JournalScreen() {
     return showAllDaily ? journalEntries : journalEntries.slice(0, 20);
   }, [journalEntries, showAllDaily]);
 
+  const pinnedDaily = useMemo(() => displayedJournalEntries.filter((e) => e.pinned), [displayedJournalEntries]);
   const groupedDaily = useMemo(() => {
-    return groupEntriesByDate(displayedJournalEntries);
+    return groupEntriesByDate(displayedJournalEntries.filter((e) => !e.pinned));
   }, [displayedJournalEntries]);
 
   const displayedDreamEntries = useMemo(() => {
     return showAllDreams ? dreamEntries : dreamEntries.slice(0, 20);
   }, [dreamEntries, showAllDreams]);
 
+  const pinnedDreams = useMemo(() => displayedDreamEntries.filter((d) => d.pinned), [displayedDreamEntries]);
   const groupedDreams = useMemo(() => {
-    return groupEntriesByDate(displayedDreamEntries);
+    return groupEntriesByDate(displayedDreamEntries.filter((d) => !d.pinned));
   }, [displayedDreamEntries]);
 
   const displayedNotes = useMemo(() => {
@@ -438,105 +510,168 @@ export default function JournalScreen() {
     );
   }, [notes, selectedFolderFilter]);
 
+  const pinnedNotes = useMemo(() => displayedNotes.filter((n) => n.pinned), [displayedNotes]);
+  const unpinnedNotes = useMemo(() => displayedNotes.filter((n) => !n.pinned), [displayedNotes]);
+
+  const editorItems = useMemo(() => {
+    if (editorType === 'entry') {
+      return [...pinnedDaily, ...groupedDaily.flatMap((g) => g.items)];
+    }
+    if (editorType === 'dream') {
+      return [...pinnedDreams, ...groupedDreams.flatMap((g) => g.items)];
+    }
+    return [...pinnedNotes, ...unpinnedNotes];
+  }, [editorType, pinnedDaily, groupedDaily, pinnedDreams, groupedDreams, pinnedNotes, unpinnedNotes]);
+
   const q = searchQuery.trim().toLowerCase();
 
-  const filteredEntries = journalEntries.filter(
-    (e) => e.title.toLowerCase().includes(q) || e.preview.toLowerCase().includes(q)
-  );
-  const filteredDreams = dreamEntries.filter(
-    (d) => d.title.toLowerCase().includes(q) || d.preview.toLowerCase().includes(q)
-  );
-  const filteredNotes = notes.filter(
-    (n) => n.title.toLowerCase().includes(q) || n.preview.toLowerCase().includes(q)
-  );
-  const filteredDumps = dumpItems.filter(
-    (dm) => dm.text.toLowerCase().includes(q)
-  );
+  const matchSearch = (item: { title: string; preview: string; createdAt?: string; pinned?: boolean }) => {
+    if (searchCategory === 'pinned' && !item.pinned) return false;
+    if (!q) return true;
+    const display = deriveEntryDisplay(item.title, item.preview, item.createdAt);
+    return (
+      display.title.toLowerCase().includes(q) ||
+      (item.preview || '').toLowerCase().includes(q)
+    );
+  };
+
+  const filteredEntries = journalEntries.filter(matchSearch);
+  const filteredDreams = dreamEntries.filter(matchSearch);
+  const filteredNotes = notes.filter(matchSearch);
+  const filteredDumps =
+    searchCategory === 'pinned' ? [] : dumpItems.filter((dm) => dm.text.toLowerCase().includes(q));
 
   const renderEntryCard = ({
     keyId,
     borderColor,
     title,
     preview,
-    dumpSnippets,
     photos,
-    footerLabel,
-    titleAccessory,
+    timeLabel,
+    leftIcon,
+    metaLabel,
     serifPreview,
-    onPress
+    onPress,
+    onLongPress
   }: {
     keyId: string;
     borderColor?: string;
     title: string;
     preview?: string;
-    dumpSnippets?: string[];
     photos?: (number | string)[];
-    footerLabel: string;
-    titleAccessory?: React.ReactNode;
+    timeLabel: string;
+    leftIcon?: React.ReactNode;
+    metaLabel?: string;
     serifPreview?: boolean;
     onPress: () => void;
-  }) => (
-    <Pressable
-      key={keyId}
-      style={[
-        styles.journalCardSurface,
-        borderColor ? { borderLeftWidth: 3.5, borderLeftColor: borderColor } : null
-      ]}
-      onPress={onPress}
-    >
-      <View style={styles.cardContentRow}>
-        <View style={styles.cardTextCol}>
-          {titleAccessory ? (
-            <View style={styles.cardTitleRow}>
-              <Text style={[styles.cardTitleSerif, { flex: 1 }]} numberOfLines={1}>
-                {title}
-              </Text>
-              <View style={styles.cardTitleIconSlot}>{titleAccessory}</View>
-            </View>
-          ) : (
-            <Text style={styles.cardTitleSerif} numberOfLines={1}>
+    onLongPress?: () => void;
+  }) => {
+    const rightMeta = [metaLabel, timeLabel].filter(Boolean).join(' · ');
+    const subtitle = getCardSubtitle(preview || '', photos?.length);
+    return (
+      <Pressable
+        key={keyId}
+        style={[styles.journalCardSurface, getCardAccentEdgeStyle(borderColor)]}
+        onPress={onPress}
+        onLongPress={() => {
+          if (!onLongPress) return;
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+          onLongPress();
+        }}
+        delayLongPress={300}
+      >
+        <View style={styles.cardContentRow}>
+          {Boolean(leftIcon) && <View style={styles.cardLeftEmblem}>{leftIcon}</View>}
+          <View style={styles.cardTextCol}>
+            <Text style={styles.cardTitleSerif} numberOfLines={1} ellipsizeMode="tail">
               {title}
             </Text>
+            <Text
+              style={
+                subtitle.isPlaceholder
+                  ? styles.cardBodyPreviewPlaceholder
+                  : serifPreview
+                    ? styles.cardBodyPreviewSerif
+                    : styles.cardBodyPreview
+              }
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {subtitle.text}
+            </Text>
+          </View>
+          {Boolean(rightMeta) && (
+            <Text style={styles.cardRightMetaText} numberOfLines={1} ellipsizeMode="middle">
+              {rightMeta}
+            </Text>
           )}
-          {(Boolean(preview) || Boolean(dumpSnippets && dumpSnippets.length > 0)) && (
-            <View style={styles.cardPreviewRow}>
-              {Boolean(preview) && (
-                <Text
-                  style={serifPreview ? styles.cardBodyPreviewSerif : styles.cardBodyPreview}
-                  numberOfLines={1}
-                  ellipsizeMode="tail"
-                >
-                  {stripBlockPrefixes(preview || '')}
-                </Text>
-              )}
-              {Boolean(dumpSnippets && dumpSnippets.length > 0) && (
-                <Pressable
-                  style={styles.cardDumpMarkerBadge}
-                  onPress={(e) => {
-                    e.stopPropagation?.();
-                    setDumpModalVisible(true);
-                  }}
-                  hitSlop={8}
-                  accessibilityLabel="View in Thought Dump"
-                >
-                  <ThoughtDumpIcon size={13} color={Palette.warmApricot} />
-                </Pressable>
-              )}
-            </View>
+          {Boolean(photos?.length) && (
+            <Image
+              source={resolveJournalPhotoUri(photos![0])}
+              style={styles.cardPhotoThumbnail}
+              contentFit="cover"
+              transition={150}
+            />
           )}
-          <Text style={styles.cardTimestampMono}>{footerLabel}</Text>
         </View>
-        {Boolean(photos?.length) && (
-          <Image
-            source={resolveJournalPhotoUri(photos![0])}
-            style={styles.cardPhotoThumbnail}
-            contentFit="cover"
-            transition={150}
-          />
-        )}
-      </View>
-    </Pressable>
-  );
+      </Pressable>
+    );
+  };
+
+  const openEditorFor = (type: 'entry' | 'dream' | 'note', item: any) => {
+    setEditingItem(item);
+    setEditorType(type);
+    setEditorModalVisible(true);
+  };
+
+  const renderDailyItem = (entry: JournalEntry) => {
+    const display = deriveEntryDisplay(entry.title, entry.preview, entry.createdAt);
+    return renderEntryCard({
+      keyId: entry.id,
+      borderColor: entry.moodColor,
+      title: display.title,
+      preview: display.preview,
+      photos: entry.photos,
+      leftIcon: renderDailyTimeIcon(entry.createdAt),
+      timeLabel: formatEntryTime(entry.createdAt),
+      onPress: () => openEditorFor('entry', entry),
+      onLongPress: () => openActionsFor('entry', entry)
+    });
+  };
+
+  const renderDreamItem = (dream: DreamEntry) => {
+    const themeMeta = getDreamThemeMeta(dream.theme);
+    const display = deriveEntryDisplay(dream.title, dream.preview, dream.createdAt);
+    return renderEntryCard({
+      keyId: dream.id,
+      borderColor: dream.moodColor,
+      title: display.title,
+      preview: display.preview,
+      photos: dream.photos,
+      leftIcon: themeMeta?.icon || <CloudMoon size={17} color="#EDE4D8" strokeWidth={1.6} />,
+      metaLabel: themeMeta?.label,
+      timeLabel: formatEntryTime(dream.createdAt) || '7:00 AM',
+      onPress: () => openEditorFor('dream', dream),
+      onLongPress: () => openActionsFor('dream', dream)
+    });
+  };
+
+  const renderNoteItem = (note: NoteItem) => {
+    const display = deriveEntryDisplay(note.title, note.preview, note.createdAt);
+    return renderEntryCard({
+      keyId: note.id,
+      borderColor: note.categoryColor,
+      title: display.title,
+      preview: display.preview,
+      photos: note.photos,
+      serifPreview: note.isWritingType,
+      leftIcon: renderNoteFolderIcon(note.folder || 'Notes', 16, '#EDE4D8'),
+      metaLabel: selectedFolderFilter ? undefined : note.folder,
+      timeLabel: formatRelativeDayTag(note.createdAt, note.dateTag),
+      onPress: () => openEditorFor('note', note),
+      onLongPress: () => openActionsFor('note', note)
+    });
+  };
 
   const recordRecentSearch = (rawQuery: string) => {
     const cleaned = rawQuery.trim();
@@ -612,36 +747,30 @@ export default function JournalScreen() {
                 )}
               </View>
 
-              {groupedDaily.length === 0 ? (
+              {pinnedDaily.length === 0 && groupedDaily.length === 0 ? (
                 <View style={styles.emptyContainer}>
                   <Text style={styles.emptyTitle}>Your pages are waiting</Text>
                   <Text style={styles.emptySubtitle}>Tap the + icon to begin your first entry.</Text>
                 </View>
               ) : (
-                groupedDaily.map((group) => (
-                  <View key={group.dateTitle} style={styles.dateGroupBlock}>
-                    <Text style={styles.dayLabelMono}>{group.dateTitle}</Text>
-                    <View style={styles.cardsStack}>
-                      {group.items.map((entry) => {
-                        const color = entry.mood ? moodConfig[entry.mood]?.color : (entry.moodColor || Palette.moodJoyful);
-                        return renderEntryCard({
-                          keyId: entry.id,
-                          borderColor: color,
-                          title: entry.title,
-                          preview: entry.preview,
-                          dumpSnippets: entry.dumpSnippets,
-                          photos: entry.photos,
-                          footerLabel: formatEntryTime(entry.createdAt),
-                          onPress: () => {
-                            setEditingItem(entry);
-                            setEditorType('entry');
-                            setEditorModalVisible(true);
-                          }
-                        });
-                      })}
+                <>
+                  {pinnedDaily.length > 0 && (
+                    <View style={styles.dateGroupBlock}>
+                      <View style={styles.pinnedSectionHeader}>
+                        <Pin size={12} color={Palette.warmApricot} strokeWidth={2.2} />
+                        <Text style={styles.pinnedSectionLabel}>Pinned</Text>
+                      </View>
+                      <View style={styles.cardsStack}>{pinnedDaily.map(renderDailyItem)}</View>
                     </View>
-                  </View>
-                ))
+                  )}
+
+                  {groupedDaily.map((group) => (
+                    <View key={group.dateTitle} style={styles.dateGroupBlock}>
+                      <Text style={styles.dayLabelMono}>{group.dateTitle}</Text>
+                      <View style={styles.cardsStack}>{group.items.map(renderDailyItem)}</View>
+                    </View>
+                  ))}
+                </>
               )}
             </View>
           </ScrollView>
@@ -669,37 +798,30 @@ export default function JournalScreen() {
                 )}
               </View>
 
-              {groupedDreams.length === 0 ? (
+              {pinnedDreams.length === 0 && groupedDreams.length === 0 ? (
                 <View style={styles.emptyContainer}>
                   <Text style={styles.emptyTitle}>No dreams recorded yet</Text>
                   <Text style={styles.emptySubtitle}>Tap the + icon to capture night visions.</Text>
                 </View>
               ) : (
-                groupedDreams.map((group) => (
-                  <View key={group.dateTitle} style={styles.dateGroupBlock}>
-                    <Text style={styles.dayLabelMono}>{group.dateTitle}</Text>
-                    <View style={styles.cardsStack}>
-                      {group.items.map((dream) => {
-                        const color = dream.mood ? moodConfig[dream.mood]?.color : (dream.moodColor || Palette.moodGrateful);
-                        return renderEntryCard({
-                          keyId: dream.id,
-                          borderColor: color,
-                          title: dream.title,
-                          preview: dream.preview,
-                          dumpSnippets: dream.dumpSnippets,
-                          photos: dream.photos,
-                          footerLabel: formatEntryTime(dream.createdAt) || '7:00 AM',
-                          titleAccessory: renderThemeIcon(dream.theme),
-                          onPress: () => {
-                            setEditingItem(dream);
-                            setEditorType('dream');
-                            setEditorModalVisible(true);
-                          }
-                        });
-                      })}
+                <>
+                  {pinnedDreams.length > 0 && (
+                    <View style={styles.dateGroupBlock}>
+                      <View style={styles.pinnedSectionHeader}>
+                        <Pin size={12} color={Palette.warmApricot} strokeWidth={2.2} />
+                        <Text style={styles.pinnedSectionLabel}>Pinned</Text>
+                      </View>
+                      <View style={styles.cardsStack}>{pinnedDreams.map(renderDreamItem)}</View>
                     </View>
-                  </View>
-                ))
+                  )}
+
+                  {groupedDreams.map((group) => (
+                    <View key={group.dateTitle} style={styles.dateGroupBlock}>
+                      <Text style={styles.dayLabelMono}>{group.dateTitle}</Text>
+                      <View style={styles.cardsStack}>{group.items.map(renderDreamItem)}</View>
+                    </View>
+                  ))}
+                </>
               )}
             </View>
           </ScrollView>
@@ -764,7 +886,7 @@ export default function JournalScreen() {
               </View>
 
               <View style={styles.cardsStack}>
-                {displayedNotes.length === 0 ? (
+                {pinnedNotes.length === 0 && unpinnedNotes.length === 0 ? (
                   <View style={styles.emptyContainer}>
                     <Text style={styles.emptyTitle}>
                       No notes in {selectedFolderFilter || 'this section'} yet
@@ -774,26 +896,19 @@ export default function JournalScreen() {
                     </Text>
                   </View>
                 ) : (
-                  displayedNotes.map((note) =>
-                    renderEntryCard({
-                      keyId: note.id,
-                      borderColor: note.categoryColor,
-                      title: note.title,
-                      preview: note.preview,
-                      dumpSnippets: note.dumpSnippets,
-                      photos: note.photos,
-                      serifPreview: note.isWritingType,
-                      titleAccessory: note.folder ? renderNoteFolderIcon(note.folder) : undefined,
-                      footerLabel: note.folder
-                        ? `${note.folder} · ${formatRelativeDayTag(note.createdAt, note.dateTag)}`
-                        : formatRelativeDayTag(note.createdAt, note.dateTag),
-                      onPress: () => {
-                        setEditingItem(note);
-                        setEditorType('note');
-                        setEditorModalVisible(true);
-                      }
-                    })
-                  )
+                  <>
+                    {pinnedNotes.length > 0 && (
+                      <View style={styles.dateGroupBlock}>
+                        <View style={styles.pinnedSectionHeader}>
+                          <Pin size={12} color={Palette.warmApricot} strokeWidth={2.2} />
+                          <Text style={styles.pinnedSectionLabel}>Pinned</Text>
+                        </View>
+                        <View style={styles.cardsStack}>{pinnedNotes.map(renderNoteItem)}</View>
+                      </View>
+                    )}
+
+                    {unpinnedNotes.map(renderNoteItem)}
+                  </>
                 )}
               </View>
           </View>
@@ -818,8 +933,8 @@ export default function JournalScreen() {
         visible={editorModalVisible}
         editorType={editorType}
         initialData={editingItem}
+        items={editorItems}
         folders={folders}
-        defaultMood={todayMood}
         onClose={() => {
           setEditorModalVisible(false);
           setEditingItem(null);
@@ -857,6 +972,117 @@ export default function JournalScreen() {
           if (created) setSelectedFolderFilter(created.name);
         }}
       />
+
+      <Modal
+        visible={actionTarget !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setActionTarget(null)}
+      >
+        <Pressable style={styles.actionOverlay} onPress={() => setActionTarget(null)}>
+          <Pressable style={styles.actionSheet} onPress={() => {}}>
+            <Text style={styles.actionSheetTitle} numberOfLines={1}>
+              {actionTarget
+                ? deriveEntryDisplay(
+                  actionTarget.item.title,
+                  actionTarget.item.preview,
+                  actionTarget.item.createdAt
+                ).title
+                : ''}
+            </Text>
+
+            <Pressable
+              style={styles.actionRow}
+              onPress={() => {
+                if (!actionTarget) return;
+                togglePinTarget(actionTarget.type, actionTarget.item.id);
+                setActionTarget(null);
+              }}
+            >
+              {actionTarget?.item?.pinned
+                ? <PinOff size={16} color={Palette.warmApricot} />
+                : <Pin size={16} color={Palette.warmApricot} />}
+              <Text style={styles.actionRowText}>
+                {actionTarget?.item?.pinned ? 'Unpin' : 'Pin to top'}
+              </Text>
+            </Pressable>
+
+            {actionTarget?.type === 'note' && (
+              <>
+                <Pressable
+                  style={styles.actionRow}
+                  onPress={() => setShowMoveFolders((prev) => !prev)}
+                >
+                  <FolderInput size={16} color="#C7B9AB" />
+                  <Text style={styles.actionRowText}>Move to folder</Text>
+                </Pressable>
+
+                {showMoveFolders && (
+                  <View style={styles.moveFoldersWrap}>
+                    {folders.map((f) => {
+                      const active = (actionTarget.item.folder || '').trim().toLowerCase() === f.name.trim().toLowerCase();
+                      return (
+                        <Pressable
+                          key={f.id}
+                          style={[styles.moveFolderChip, active && styles.moveFolderChipActive]}
+                          onPress={() => {
+                            moveNoteToFolder(actionTarget.item.id, f.name);
+                            setActionTarget(null);
+                          }}
+                        >
+                          <FolderIconBadge iconName={f.icon} size={13} color={active ? Palette.warmApricot : '#A89E96'} />
+                          <Text style={[styles.moveFolderText, active && { color: Palette.warmApricot }]}>
+                            {f.name}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                )}
+              </>
+            )}
+
+            <Pressable
+              style={styles.actionRow}
+              onPress={() => setShowInfoDetails((prev) => !prev)}
+            >
+              <Info size={16} color="#C7B9AB" />
+              <Text style={styles.actionRowText}>Info</Text>
+            </Pressable>
+
+            {showInfoDetails && actionTarget && (
+              <View style={styles.infoDetailsCard}>
+                <View style={styles.infoDetailRow}>
+                  <Text style={styles.infoDetailLabel}>Created</Text>
+                  <Text style={styles.infoDetailValue}>
+                    {formatFullDateTime(actionTarget.item.createdAt)}
+                  </Text>
+                </View>
+                <View style={styles.infoDetailRow}>
+                  <Text style={styles.infoDetailLabel}>Modified</Text>
+                  <Text style={styles.infoDetailValue}>
+                    {formatFullDateTime(actionTarget.item.updatedAt || actionTarget.item.createdAt)}
+                  </Text>
+                </View>
+              </View>
+            )}
+
+            <View style={styles.actionDivider} />
+
+            <Pressable
+              style={styles.actionRow}
+              onPress={() => {
+                if (!actionTarget) return;
+                deleteByType(actionTarget.type, actionTarget.item.id);
+                setActionTarget(null);
+              }}
+            >
+              <Trash2 size={16} color="#E06D5E" />
+              <Text style={[styles.actionRowText, { color: '#E06D5E' }]}>Delete</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <Modal
         visible={searchModalVisible}
@@ -914,6 +1140,7 @@ export default function JournalScreen() {
             >
               {([
                 ['all', 'All'],
+                ['pinned', 'Pinned'],
                 ['entries', 'Journal'],
                 ['dreams', 'Dreams'],
                 ['notes', 'Notes'],
@@ -932,7 +1159,7 @@ export default function JournalScreen() {
             </ScrollView>
 
             <ScrollView style={styles.searchResultsScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-              {searchQuery.trim().length === 0 ? (
+              {searchQuery.trim().length === 0 && searchCategory !== 'pinned' ? (
                 <View>
                   {recentSearches.length > 0 ? (
                     <>
@@ -964,34 +1191,37 @@ export default function JournalScreen() {
                     { key: 'dreams', label: 'Dreams', items: filteredDreams, seg: 'dream' as const, page: 1, type: 'dream' as const },
                     { key: 'notes', label: 'Notes', items: filteredNotes, seg: 'notes' as const, page: 2, type: 'note' as const },
                   ].map(({ key, label, items, seg, page, type }) =>
-                    (searchCategory === 'all' || searchCategory === key) && items.length > 0 ? (
+                    (searchCategory === 'all' || searchCategory === 'pinned' || searchCategory === key) && items.length > 0 ? (
                       <View key={key}>
                         <Text style={styles.searchCategoryHeader}>{label} ({items.length})</Text>
-                        {items.map((item) => (
-                          <Pressable
-                            key={item.id}
-                            style={styles.searchResultRow}
-                            onPress={() => {
-                              recordRecentSearch(searchQuery);
-                              setSearchModalVisible(false);
-                              setActiveSegment(seg);
-                              pager.goTo(page);
-                              setEditorType(type);
-                              setEditingItem(item);
-                              setEditorModalVisible(true);
-                            }}
-                          >
-                            <SearchMatch value={item.title} query={searchQuery} style={styles.searchResultTitle} numberOfLines={1} />
-                            {Boolean(item.preview) && (
-                              <SearchMatch
-                                value={stripBlockPrefixes(item.preview)}
-                                query={searchQuery}
-                                style={styles.searchResultDesc}
-                                numberOfLines={1}
-                              />
-                            )}
-                          </Pressable>
-                        ))}
+                        {items.map((item) => {
+                          const display = deriveEntryDisplay(item.title, item.preview, item.createdAt);
+                          return (
+                            <Pressable
+                              key={item.id}
+                              style={styles.searchResultRow}
+                              onPress={() => {
+                                if (searchQuery.trim()) recordRecentSearch(searchQuery);
+                                setSearchModalVisible(false);
+                                setActiveSegment(seg);
+                                pager.goTo(page);
+                                setEditorType(type);
+                                setEditingItem(item);
+                                setEditorModalVisible(true);
+                              }}
+                            >
+                              <SearchMatch value={display.title} query={searchQuery} style={styles.searchResultTitle} numberOfLines={1} />
+                              {Boolean(display.preview) && (
+                                <SearchMatch
+                                  value={display.preview}
+                                  query={searchQuery}
+                                  style={styles.searchResultDesc}
+                                  numberOfLines={1}
+                                />
+                              )}
+                            </Pressable>
+                          );
+                        })}
                       </View>
                     ) : null
                   )}
@@ -1004,7 +1234,7 @@ export default function JournalScreen() {
                           key={dm.id}
                           style={styles.searchResultRow}
                           onPress={() => {
-                            recordRecentSearch(searchQuery);
+                            if (searchQuery.trim()) recordRecentSearch(searchQuery);
                             setSearchModalVisible(false);
                             setDumpModalVisible(true);
                           }}
@@ -1017,13 +1247,20 @@ export default function JournalScreen() {
 
                   {((searchCategory === 'all' &&
                     filteredEntries.length + filteredDreams.length + filteredNotes.length + filteredDumps.length === 0) ||
+                    (searchCategory === 'pinned' && filteredEntries.length + filteredDreams.length + filteredNotes.length === 0) ||
                     (searchCategory === 'entries' && filteredEntries.length === 0) ||
                     (searchCategory === 'dreams' && filteredDreams.length === 0) ||
                     (searchCategory === 'notes' && filteredNotes.length === 0) ||
                     (searchCategory === 'dumps' && filteredDumps.length === 0)) && (
                       <View style={styles.searchEmptyState}>
-                        <Text style={styles.searchEmptyTitle}>No matches found</Text>
-                        <Text style={styles.searchEmptyText}>Try another word or choose a different category.</Text>
+                        <Text style={styles.searchEmptyTitle}>
+                          {searchCategory === 'pinned' && !q ? 'Nothing pinned yet' : 'No matches found'}
+                        </Text>
+                        <Text style={styles.searchEmptyText}>
+                          {searchCategory === 'pinned' && !q
+                            ? 'Hold any card or tap Pin inside the editor.'
+                            : 'Try another word or choose a different category.'}
+                        </Text>
                       </View>
                     )}
                 </View>
@@ -1072,28 +1309,30 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.05)',
   },
   clearFilterChipText: { ...font('sans', '400'), fontSize: 12, color: '#A89E96' },
-  dateGroupBlock: { marginBottom: 14 },
-  dayLabelMono: { ...font('mono', '400'), fontSize: 11, letterSpacing: 1.2, color: '#A89E96', marginBottom: 9, textTransform: 'uppercase' },
-  cardsStack: { gap: 7 },
+  dateGroupBlock: { marginBottom: 18 },
+  pinnedSectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 10 },
+  pinnedSectionLabel: { ...font('sans', '600'), fontSize: 12, color: Palette.warmApricot },
+  dayLabelMono: { ...font('serif', '500'), fontSize: 14, color: '#CFC4B8', marginBottom: 10 },
+  cardsStack: { gap: 12 },
   journalCardSurface: {
     backgroundColor: Palette.obsidianSurface,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.07)',
-    paddingVertical: 9,
+    minHeight: 60,
+    justifyContent: 'center',
+    paddingVertical: 10,
     paddingHorizontal: 13,
   },
   cardContentRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  cardTextCol: { flex: 1, marginRight: 0, gap: 2.5 },
-  cardTitleSerif: { ...font('serif', '600'), fontSize: 14.5, lineHeight: 19, color: '#FAF5EE', flex: 1 },
-  cardPreviewRow: { flexDirection: 'row', alignItems: 'center' },
-  cardBodyPreview: { ...font('sans', '400'), fontSize: 12.5, lineHeight: 17, color: '#A89E96', flex: 1 },
-  cardBodyPreviewSerif: { ...font('serif', '400'), fontSize: 12.5, lineHeight: 17, color: '#A89E96', flex: 1 },
-  cardDumpMarkerBadge: { marginLeft: 6, padding: 2 },
-  cardTimestampMono: { ...font('mono', '400'), fontSize: 10.5, lineHeight: 14, letterSpacing: 0.3, color: '#8A7F75' },
+  cardLeftEmblem: { width: 28, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+  cardTextCol: { flex: 1, gap: 3 },
+  cardTitleSerif: { ...font('serif', '600'), fontSize: 15, lineHeight: 19, color: '#FAF5EE' },
+  cardRightMetaText: { ...font('sans', '500'), fontSize: 11.5, color: '#8C8279', marginLeft: 12, maxWidth: 148, flexShrink: 0 },
+  cardBodyPreview: { ...font('sans', '400'), fontSize: 12.5, lineHeight: 16, color: '#857C74' },
+  cardBodyPreviewSerif: { ...font('serif', '400'), fontSize: 12.5, lineHeight: 16, color: '#857C74' },
+  cardBodyPreviewPlaceholder: { ...font('sans', '400'), fontSize: 12.5, lineHeight: 16, color: '#5F5750' },
   cardPhotoThumbnail: { width: 38, height: 38, borderRadius: 7, marginLeft: 10 },
-  cardTitleRow: { flexDirection: 'row', alignItems: 'center' },
-  cardTitleIconSlot: { marginLeft: 6 },
   folderGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 10 },
   emptyContainer: {
     alignItems: 'center',
@@ -1189,11 +1428,9 @@ const styles = StyleSheet.create({
   searchEmptyTitle: { ...font('serif', '600'), fontSize: 21, color: '#F5EEE5', marginBottom: 8 },
   searchEmptyText: { ...font('sans', '400'), fontSize: 13, lineHeight: 20, color: '#A89E96', textAlign: 'center' },
   searchCategoryHeader: {
-    ...font('mono', '400'),
-    fontSize: 11,
-    letterSpacing: 1.0,
-    color: '#A89E96',
-    textTransform: 'uppercase',
+    ...font('sans', '600'),
+    fontSize: 12,
+    color: '#8F857C',
     marginTop: 12,
     marginBottom: 6,
   },
@@ -1201,4 +1438,50 @@ const styles = StyleSheet.create({
   searchResultTitle: { ...font('serif', '500'), fontSize: 14, color: '#FAF5EE', marginBottom: 2 },
   searchResultDesc: { ...font('sans', '400'), fontSize: 12.5, color: Palette.obsidianTextSubtle },
   searchMatch: { color: '#F1C18F', backgroundColor: 'rgba(212,163,115,0.16)' },
+  actionOverlay: { flex: 1, backgroundColor: 'rgba(6,5,4,0.72)', justifyContent: 'flex-end', padding: 16 },
+  actionSheet: {
+    backgroundColor: '#16120F',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+  },
+  actionSheetTitle: { ...font('serif', '600'), fontSize: 16, color: '#FAF5EE', paddingHorizontal: 6, paddingBottom: 10 },
+  actionRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 6 },
+  actionRowText: { ...font('sans', '500'), fontSize: 14.5, color: '#EAE2D7' },
+  actionDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.07)', marginVertical: 4 },
+  moveFoldersWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 6, paddingBottom: 10 },
+  moveFolderChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: Radius.full,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  moveFolderChipActive: { borderColor: Palette.warmApricot, backgroundColor: 'rgba(212,163,115,0.14)' },
+  moveFolderText: { ...font('sans', '500'), fontSize: 12.5, color: '#D6CBC0' },
+  infoDetailsCard: {
+    backgroundColor: 'rgba(255,255,255,0.035)',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginHorizontal: 6,
+    marginBottom: 8,
+    gap: 8,
+  },
+  infoDetailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  infoDetailLabel: { ...font('sans', '500'), fontSize: 12.5, color: '#8F857C' },
+  infoDetailValue: { ...font('sans', '500'), fontSize: 12.5, color: '#EAE2D7' },
 });

@@ -20,7 +20,9 @@ export interface NoteItem {
   preview: string;
   dateTag: string;
   categoryColor: string;
+  pinned?: boolean;
   createdAt?: string;
+  updatedAt?: string;
   isWritingType?: boolean;
   photos?: (number | string)[];
   fontFamily?: FontFamily;
