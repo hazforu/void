@@ -1,4 +1,3 @@
-import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -198,11 +197,6 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: D.bg,
-  },
-  topRow: {
-    height: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
   },
   eyebrow: {
     ...font('sans', '500'),

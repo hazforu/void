@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Modal,
   Platform,
@@ -73,7 +73,14 @@ export function OnboardingModal() {
   };
 
   return (
-    <Modal visible animationType="fade" transparent={false}>
+    <Modal
+      visible
+      animationType="fade"
+      transparent={false}
+      onRequestClose={() => {
+        if (step > 0) setStep((s) => s - 1);
+      }}
+    >
       <View
         style={[
           styles.root,

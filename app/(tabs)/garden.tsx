@@ -1,5 +1,6 @@
-import React, { useState, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { StyleSheet, View, Text, ScrollView, Pressable, useWindowDimensions } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RotateCcw, X, Sprout } from 'lucide-react-native';
 import { useGardenStore } from '@/constants/GardenStore';
@@ -7,6 +8,7 @@ import { getTreeStageForDays } from '@/services/garden/growthRules';
 import { getTasksState, useTasksStore, formatLocalDate } from '@/constants/TasksStore';
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
+import { useFocusedHardwareBack } from '@/utils/useHardwareBack';
 
 import { GardenHeader } from '@/components/grow/GardenHeader';
 import { GardenScene } from '@/components/grow/GardenScene';
@@ -27,9 +29,7 @@ export default function GardenScreen() {
   const {
     derived,
     atmosphere,
-    autoAtmosphere,
-    setAtmosphere,
-    setAutoAtmosphere
+    setAtmosphere
   } = useGardenStore();
 
   const { tasks, habits, fireflies } = useTasksStore();
@@ -38,10 +38,37 @@ export default function GardenScreen() {
   const [atmosphereSheetVisible, setAtmosphereSheetVisible] = useState(false);
   const [howGrowsSheetVisible, setHowGrowsSheetVisible] = useState(false);
 
+  useFocusedHardwareBack(() => {
+    if (howGrowsSheetVisible) {
+      setHowGrowsSheetVisible(false);
+      return true;
+    }
+    if (atmosphereSheetVisible) {
+      setAtmosphereSheetVisible(false);
+      return true;
+    }
+    if (currentView !== 'main') {
+      setCurrentView('main');
+      return true;
+    }
+    return false;
+  });
+
   const [isReplaying, setIsReplaying] = useState(false);
   const [replayDay, setReplayDay] = useState(1);
-  const [sliderWidth, setSliderWidth] = useState(0);
+  const sliderWidthRef = useRef(0);
   const trackPageXRef = useRef(0);
+  const lastReplayRef = useRef(1);
+  const sliderTrackW = useSharedValue(0);
+  const replayRatio = useSharedValue(1);
+
+  const sliderFillStyle = useAnimatedStyle(() => ({
+    width: sliderTrackW.value * replayRatio.value
+  }));
+
+  const sliderThumbStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: Math.max(0, sliderTrackW.value - 20) * replayRatio.value }]
+  }));
 
   const maxDays = Math.max(1, derived.daysGrown);
   const effectiveDays = isReplaying ? replayDay : derived.daysGrown;
@@ -119,11 +146,26 @@ export default function GardenScreen() {
     return fireflies.filter((f) => f.released).length;
   }, [fireflies]);
 
+  const pickReplayDay = (pageX: number) => {
+    const width = sliderWidthRef.current;
+    if (width <= 0) return;
+    const relX = Math.max(0, Math.min(width, pageX - trackPageXRef.current));
+    const ratio = relX / width;
+    replayRatio.value = ratio;
+    const picked = Math.max(1, Math.round(1 + ratio * (maxDays - 1)));
+    if (picked !== lastReplayRef.current) {
+      lastReplayRef.current = picked;
+      setReplayDay(picked);
+    }
+  };
+
   return (
     <View style={styles.root}>
-      {currentView === 'main' && (
-        <View style={[styles.mainContainer, { paddingTop: insets.top }]}>
-          <GardenHeader
+      <View
+        style={[styles.mainContainer, { paddingTop: insets.top }]}
+        pointerEvents={currentView === 'main' ? 'auto' : 'none'}
+      >
+        <GardenHeader
             atmosphere={atmosphere}
             onOpenAtmosphere={() => setAtmosphereSheetVisible(true)}
             onOpenHowGrows={() => setHowGrowsSheetVisible(true)}
@@ -146,12 +188,15 @@ export default function GardenScreen() {
                 releasedFirefliesCount={releasedFirefliesCount}
                 firefliesCount={fireflies.length}
                 cardHeight={calculatedHeroHeight}
+                instant={isReplaying}
               />
 
               <Pressable
                 style={styles.replayToggleBtn}
                 onPress={() => {
                   if (!isReplaying) {
+                    replayRatio.value = 1;
+                    lastReplayRef.current = maxDays;
                     setReplayDay(maxDays);
                     setIsReplaying(true);
                   } else {
@@ -181,6 +226,8 @@ export default function GardenScreen() {
                   </Text>
                   <Pressable
                     onPress={() => {
+                      replayRatio.value = 1;
+                      lastReplayRef.current = maxDays;
                       setReplayDay(maxDays);
                       setIsReplaying(false);
                     }}
@@ -194,41 +241,26 @@ export default function GardenScreen() {
                   style={styles.sliderTrackTouchWrap}
                   onStartShouldSetResponder={() => true}
                   onMoveShouldSetResponder={() => true}
+                  onResponderTerminationRequest={() => false}
                   onResponderGrant={(e) => {
-                    if (sliderWidth <= 0) return;
                     trackPageXRef.current = e.nativeEvent.pageX - e.nativeEvent.locationX;
-                    const relX = Math.max(0, Math.min(sliderWidth, e.nativeEvent.pageX - trackPageXRef.current));
-                    const ratio = relX / sliderWidth;
-                    const picked = Math.max(1, Math.round(1 + ratio * (maxDays - 1)));
-                    setReplayDay(picked);
+                    pickReplayDay(e.nativeEvent.pageX);
                   }}
-                  onResponderMove={(e) => {
-                    if (sliderWidth <= 0) return;
-                    const relX = Math.max(0, Math.min(sliderWidth, e.nativeEvent.pageX - trackPageXRef.current));
-                    const ratio = relX / sliderWidth;
-                    const picked = Math.max(1, Math.round(1 + ratio * (maxDays - 1)));
-                    setReplayDay(picked);
+                  onResponderMove={(e) => pickReplayDay(e.nativeEvent.pageX)}
+                  onLayout={(e) => {
+                    const w = e.nativeEvent.layout.width;
+                    sliderWidthRef.current = w;
+                    sliderTrackW.value = w;
                   }}
-                  onLayout={(e) => setSliderWidth(e.nativeEvent.layout.width)}
                 >
                   <View pointerEvents="none" style={styles.sliderTrackBg} />
-                  <View
+                  <Animated.View
                     pointerEvents="none"
-                    style={[
-                      styles.sliderTrackFill,
-                      {
-                        width: maxDays <= 1 ? '100%' : `${Math.round(((replayDay - 1) / (maxDays - 1)) * 100)}%`
-                      }
-                    ]}
+                    style={[styles.sliderTrackFill, sliderFillStyle]}
                   />
-                  <View
+                  <Animated.View
                     pointerEvents="none"
-                    style={[
-                      styles.sliderThumb,
-                      {
-                        left: maxDays <= 1 ? 0 : `${Math.max(0, Math.min(94, Math.round(((replayDay - 1) / (maxDays - 1)) * 94)))}%`
-                      }
-                    ]}
+                    style={[styles.sliderThumb, sliderThumbStyle]}
                   />
                 </View>
 
@@ -277,33 +309,29 @@ export default function GardenScreen() {
 
             <DiaryPill
               onPress={() => setCurrentView('diary')}
-              pagesCount={derived.summary.currentMonthDiaryPagesWritten}
+              pagesCount={derived.diaryDays.length}
             />
           </ScrollView>
+      </View>
+
+      {currentView !== 'main' && (
+        <View style={styles.subviewOverlay}>
+          {currentView === 'path' ? (
+            <PathScene
+              days={derived.pathDays}
+              latestDayNumber={derived.latestDayNumber}
+              onBack={() => setCurrentView('main')}
+            />
+          ) : (
+            <DiaryBook onBack={() => setCurrentView('main')} />
+          )}
         </View>
-      )}
-
-      {currentView === 'path' && (
-        <PathScene
-          days={derived.pathDays}
-          latestDayNumber={derived.latestDayNumber}
-          onBack={() => setCurrentView('main')}
-        />
-      )}
-
-      {currentView === 'diary' && (
-        <DiaryBook
-          moments={derived.diaryMoments}
-          onBack={() => setCurrentView('main')}
-        />
       )}
 
       <AtmosphereSheet
         visible={atmosphereSheetVisible}
         currentAtmosphere={atmosphere}
-        autoAtmosphere={autoAtmosphere}
-        onSelectAtmosphere={(atmo) => setAtmosphere(atmo)}
-        onToggleAuto={(val) => setAutoAtmosphere(val)}
+        onSelectAtmosphere={setAtmosphere}
         onClose={() => setAtmosphereSheetVisible(false)}
       />
 
@@ -322,6 +350,10 @@ const styles = StyleSheet.create({
   },
   mainContainer: {
     flex: 1
+  },
+  subviewOverlay: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 20
   },
   mainScrollView: {
     flex: 1
@@ -403,6 +435,7 @@ const styles = StyleSheet.create({
   },
   sliderThumb: {
     position: 'absolute',
+    left: 0,
     top: 6,
     width: 20,
     height: 20,

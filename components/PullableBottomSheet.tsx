@@ -147,9 +147,6 @@ export function PullableBottomSheet({
   const handleCloseRef = useRef(handleClose);
   handleCloseRef.current = handleClose;
 
-  // Always allow pulling up, even when the content is short.
-  const canExpand = () => true;
-
   const panResponder = useMemo(
     () =>
       PanResponder.create({
@@ -157,7 +154,7 @@ export function PullableBottomSheet({
         onMoveShouldSetPanResponder: (_, gestureState) =>
           Math.abs(gestureState.dy) > 3,
         onPanResponderGrant: () => {
-          if (!expandedRef.current && canExpand()) {
+          if (!expandedRef.current) {
             heightAnim.setValue(restHeightRef.current);
             setFixed(true);
           }

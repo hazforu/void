@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   StyleSheet,
   ScrollView,
@@ -8,6 +8,7 @@ import {
   TextInput,
   Image
 } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ChevronRight,
@@ -35,12 +36,14 @@ import { MilestoneCelebrationModal } from '@/components/tasks/letgo/MilestoneCel
 import { GoalDetailsModal } from '@/components/tasks/letgo/GoalDetailsModal';
 import { FireflyJarModal } from '@/components/tasks/letgo/FireflyJarModal';
 import { PullableBottomSheet } from '@/components/PullableBottomSheet';
+import { MotivationPhotoField } from '@/components/tasks/letgo/MotivationAnchor';
+import { resolveJournalPhotoUri } from '@/utils/media';
 
 export interface LetGoTabProps {
   reset: ResetJourney;
   fireflies: FireflyMemory[];
   hasUnreadFirefly: boolean;
-  setupReset: (behavior: string, targetDays: number, whyIStarted: string) => void;
+  setupReset: (behavior: string, targetDays: number, whyIStarted: string, motivationPhoto?: string) => void;
   updateReset: (updates: Partial<ResetJourney>) => void;
   recordSlip: (trigger: string, note?: string) => void;
   recordUrgeResisted: () => void;
@@ -70,6 +73,7 @@ export function LetGoTab({
   const [showFireflyJar, setShowFireflyJar] = useState(false);
   const [showEditWhySheet, setShowEditWhySheet] = useState(false);
   const [editWhyText, setEditWhyText] = useState('');
+  const [editWhyPhoto, setEditWhyPhoto] = useState<string | undefined>(undefined);
 
   const [showMilestoneModal, setShowMilestoneModal] = useState(false);
   const [milestoneModalDays, setMilestoneModalDays] = useState(3);
@@ -199,18 +203,28 @@ export function LetGoTab({
                 style={styles.whyStartedRow}
                 onPress={() => {
                   setEditWhyText(reset.whyIStarted || '');
+                  setEditWhyPhoto(reset.motivationPhoto);
                   setShowEditWhySheet(true);
                 }}
                 accessibilityLabel="Why I started"
               >
-                <Sprout size={sc(20)} color={Palette.warmApricot} />
+                {reset.motivationPhoto ? (
+                  <ExpoImage
+                    source={resolveJournalPhotoUri(reset.motivationPhoto)}
+                    style={styles.whyStartedThumb}
+                    contentFit="cover"
+                    transition={150}
+                  />
+                ) : (
+                  <Sprout size={sc(20)} color={Palette.warmApricot} />
+                )}
                 <View style={styles.whyStartedContent}>
                   <Text style={[styles.whyStartedTitle, { fontSize: fs(14) }]}>Why I started</Text>
                   <Text
                     style={[styles.whyStartedQuote, { fontSize: fs(12.5) }]}
                     numberOfLines={1}
                   >
-                    {reset.whyIStarted || 'Add your reason...'}
+                    {reset.whyIStarted || (reset.motivationPhoto ? 'Photo saved · Tap to edit reason' : 'Add your reason or photo...')}
                   </Text>
                 </View>
                 <ChevronRight size={sc(18)} color={Palette.obsidianTextSubtle} />
@@ -264,14 +278,16 @@ export function LetGoTab({
       <StartGoalModal
         visible={showStartGoal}
         onClose={() => setShowStartGoal(false)}
-        onStart={(behavior, targetDays, whyIStarted) => {
-          setupReset(behavior, targetDays, whyIStarted);
+        onStart={(behavior, targetDays, whyIStarted, motivationPhoto) => {
+          setupReset(behavior, targetDays, whyIStarted, motivationPhoto);
           showLetGoToast('Goal started. One day at a time.');
         }}
       />
 
       <ThePauseModal
         visible={showPauseModal}
+        motivationPhoto={reset.motivationPhoto}
+        whyIStarted={reset.whyIStarted}
         onClose={() => setShowPauseModal(false)}
         onUrgeResisted={() => {
           recordUrgeResisted();
@@ -289,6 +305,8 @@ export function LetGoTab({
         cleanStreakDays={reset.cleanStreakDays}
         totalCleanDays={reset.totalDays}
         bestStreak={reset.bestStreak}
+        motivationPhoto={reset.motivationPhoto}
+        whyIStarted={reset.whyIStarted}
         onClose={() => setShowSlipModal(false)}
         onSubmit={(trigger, note) => {
           recordSlip(trigger, note);
@@ -333,7 +351,7 @@ export function LetGoTab({
       >
         <Text style={[styles.sheetHeading, { fontSize: fs(18) }]}>Why I Started</Text>
         <TextInput
-          style={[styles.sheetTitleInput, { fontSize: fs(15), minHeight: 80 }]}
+          style={[styles.sheetTitleInput, { fontSize: fs(15), minHeight: 80, marginBottom: 14 }]}
           placeholder="Why does letting go matter to you?..."
           placeholderTextColor={Palette.obsidianTextSubtle}
           value={editWhyText}
@@ -341,13 +359,26 @@ export function LetGoTab({
           multiline
         />
 
+        <MotivationPhotoField
+          photo={editWhyPhoto}
+          onChange={setEditWhyPhoto}
+        />
+
         <Pressable
-          style={[styles.primarySaveButton, !editWhyText.trim() ? styles.primarySaveButtonDisabled : null]}
+          style={[
+            styles.primarySaveButton,
+            !editWhyText.trim() && !editWhyPhoto && editWhyPhoto === reset.motivationPhoto
+              ? styles.primarySaveButtonDisabled
+              : null
+          ]}
           onPress={() => {
-            updateReset({ whyIStarted: editWhyText.trim() });
+            updateReset({
+              whyIStarted: editWhyText.trim(),
+              motivationPhoto: editWhyPhoto
+            });
             setShowEditWhySheet(false);
           }}
-          disabled={!editWhyText.trim()}
+          disabled={!editWhyText.trim() && !editWhyPhoto && editWhyPhoto === reset.motivationPhoto}
         >
           <Text style={[styles.primarySaveButtonText, { fontSize: fs(14) }]}>Save</Text>
         </Pressable>
@@ -511,6 +542,11 @@ const styles = StyleSheet.create({
   },
   whyStartedContent: {
     flex: 1
+  },
+  whyStartedThumb: {
+    width: 38,
+    height: 38,
+    borderRadius: 10
   },
   whyStartedTitle: {
     ...font('serif', '500'),

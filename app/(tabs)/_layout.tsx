@@ -1,4 +1,3 @@
-import React from 'react';
 import { Tabs } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import {
@@ -22,6 +21,7 @@ export default function TabLayout() {
 
   return (
     <Tabs
+      backBehavior="initialRoute"
       screenOptions={{
         sceneStyle: { backgroundColor: Palette.obsidianBg },
         tabBarActiveTintColor: Palette.warmApricot,

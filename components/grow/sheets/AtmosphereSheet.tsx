@@ -1,4 +1,4 @@
-import React from 'react';
+import { type ComponentType } from 'react';
 import {
   StyleSheet,
   View,
@@ -14,15 +14,13 @@ import { AtmosphereType } from '@/constants/GardenStore';
 interface AtmosphereSheetProps {
   visible: boolean;
   currentAtmosphere: AtmosphereType;
-  autoAtmosphere: boolean;
   onSelectAtmosphere: (atmo: AtmosphereType) => void;
-  onToggleAuto: (enabled: boolean) => void;
   onClose: () => void;
 }
 
 const ATMOSPHERE_CONFIG: Record<
   AtmosphereType,
-  { label: string; icon: React.ComponentType<any>; color: string; bg: string }
+  { label: string; icon: ComponentType<any>; color: string; bg: string }
 > = {
   morning: {
     label: 'Morning',
@@ -67,9 +65,7 @@ const ATMOSPHERES: { id: AtmosphereType; label: string; icon: React.ComponentTyp
 export function AtmosphereSheet({
   visible,
   currentAtmosphere,
-  autoAtmosphere,
   onSelectAtmosphere,
-  onToggleAuto,
   onClose
 }: AtmosphereSheetProps) {
   const currentConfig = ATMOSPHERE_CONFIG[currentAtmosphere] || ATMOSPHERE_CONFIG.moonlit;

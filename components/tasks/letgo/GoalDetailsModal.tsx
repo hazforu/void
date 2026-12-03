@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   StyleSheet,
   View,
@@ -23,6 +23,7 @@ import {
   getMilestonesForTarget
 } from '@/constants/TasksStore';
 import { PullableBottomSheet } from '@/components/PullableBottomSheet';
+import { MotivationPhotoField } from './MotivationAnchor';
 
 interface GoalDetailsModalProps {
   visible: boolean;
@@ -68,7 +69,17 @@ export function GoalDetailsModal({
   const [editBehavior, setEditBehavior] = useState(reset.behavior);
   const [editTargetDays, setEditTargetDays] = useState(String(reset.targetDays));
   const [editWhy, setEditWhy] = useState(reset.whyIStarted);
+  const [editPhoto, setEditPhoto] = useState<string | undefined>(reset.motivationPhoto);
   const [savedSuccess, setSavedSuccess] = useState(false);
+
+  useEffect(() => {
+    if (visible) {
+      setEditBehavior(reset.behavior);
+      setEditTargetDays(String(reset.targetDays));
+      setEditWhy(reset.whyIStarted);
+      setEditPhoto(reset.motivationPhoto);
+    }
+  }, [visible, reset.behavior, reset.targetDays, reset.whyIStarted, reset.motivationPhoto]);
 
   const prevMonth = () => {
     if (calendarMonth === 0) {
@@ -97,7 +108,8 @@ export function GoalDetailsModal({
     onUpdateGoal({
       behavior: editBehavior.trim(),
       targetDays: target,
-      whyIStarted: editWhy.trim()
+      whyIStarted: editWhy.trim(),
+      motivationPhoto: editPhoto
     });
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 2000);
@@ -334,6 +346,11 @@ export function GoalDetailsModal({
               multiline
               placeholder="Reason..."
               placeholderTextColor={Palette.obsidianTextSubtle}
+            />
+
+            <MotivationPhotoField
+              photo={editPhoto}
+              onChange={setEditPhoto}
             />
 
             <Pressable

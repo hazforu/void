@@ -16,17 +16,6 @@ export interface GardenHabitFlower {
   isPaused?: boolean;
 }
 
-export interface GardenDiaryMoment {
-  id: string;
-  pageNumber: number;
-  totalPages: number;
-  dateLabel: string;
-  momentTitle: string;
-  reflectionQuote: string;
-  journalEntryId?: string;
-  snapshotType: 'stream' | 'pond' | 'sprout' | 'bridge' | 'bloom';
-}
-
 export interface DiaryDayItem {
   type: 'task' | 'habit' | 'journal' | 'urge';
   label: string;
@@ -53,7 +42,6 @@ export interface DerivedGardenState {
   waterStageName: string;
   pathDays: DayActivity[];
   latestDayNumber: number;
-  diaryMoments: GardenDiaryMoment[];
   diaryDays: DiaryDay[];
   summary: ActivitySummary;
 }
@@ -259,30 +247,6 @@ export function deriveGarden(unlockData?: GardenUnlockData): DerivedGardenState 
     };
   });
 
-  const diaryMoments: GardenDiaryMoment[] = diaryDays.map((dd, idx) => {
-    const primaryItem = dd.items[0]?.label || dd.plantStage.currentStage.name;
-    const snapType: GardenDiaryMoment['snapshotType'] =
-      dd.items.some((it) => it.type === 'journal')
-        ? 'bloom'
-        : dd.items.some((it) => it.type === 'habit')
-          ? 'sprout'
-          : dd.items.some((it) => it.type === 'task')
-            ? 'bridge'
-            : 'stream';
-
-    return {
-      id: `diary_day_${dd.dayNumber}`,
-      pageNumber: idx + 1,
-      totalPages: diaryDays.length || 1,
-      dateLabel: dd.dateLabel,
-      momentTitle: dd.unlockedToday ? `Reached ${dd.unlockedToday}` : primaryItem,
-      reflectionQuote: dd.isStageStart
-        ? `A new season begins: ${dd.plantStage.currentStage.subtitle}`
-        : 'Every little step becomes part of your story.',
-      snapshotType: snapType
-    };
-  });
-
   return {
     daysGrown,
     stageName: stageInfo.currentStage.name,
@@ -294,7 +258,6 @@ export function deriveGarden(unlockData?: GardenUnlockData): DerivedGardenState 
     waterStageName,
     pathDays: summary.activeDays,
     latestDayNumber: daysGrown,
-    diaryMoments,
     diaryDays,
     summary
   };

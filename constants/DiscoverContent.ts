@@ -946,15 +946,6 @@ export const GROUPS: Group[] = [
 
 export const CURATED_IDS = ['mind', 'people', 'self', 'heavier'];
 
-export const POPULAR: { id: string; sprite: 'aster' | 'ivy' | 'butterfly' | 'pressedFlower' | 'dandelion' | 'fern' }[] = [
-  { id: 'anxiety', sprite: 'aster' },
-  { id: 'social-anxiety', sprite: 'ivy' },
-  { id: 'overthinking', sprite: 'butterfly' },
-  { id: 'body-image', sprite: 'pressedFlower' },
-  { id: 'depression', sprite: 'dandelion' },
-  { id: 'schizophrenia', sprite: 'fern' },
-];
-
 export const MORE: { kind: 'group' | 'topic'; id: string; thumb: ThumbKey }[] = [
   { kind: 'group', id: 'phobias', thumb: 'phobias' },
   { kind: 'group', id: 'sleep', thumb: 'sleep' },
@@ -962,7 +953,7 @@ export const MORE: { kind: 'group' | 'topic'; id: string; thumb: ThumbKey }[] = 
   { kind: 'group', id: 'habits', thumb: 'habits' },
 ];
 
-export const EXPLORE_TOPIC_IDS = [
+export const RAIL_IDS = [
   'loneliness',
   'grief',
   'burnout',
@@ -971,8 +962,6 @@ export const EXPLORE_TOPIC_IDS = [
   'procrastination',
   'sleep-difficulties',
 ];
-
-export const RAIL_IDS = EXPLORE_TOPIC_IDS;
 
 const BY_ID: Record<string, Topic> = Object.fromEntries(TOPICS.map((t) => [t.id, t]));
 

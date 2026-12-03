@@ -35,6 +35,7 @@ import {
   Trash2
 } from 'lucide-react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
+import { useFocusedHardwareBack } from '@/utils/useHardwareBack';
 
 import { Palette } from '@/constants/Colors';
 import { font, FontFamily, Radius, Spacing } from '@/constants/Theme';
@@ -62,6 +63,7 @@ import { JournalEditor, JournalEditorSaveData } from '@/components/journal/Journ
 import { ThoughtDumpModal } from '@/components/journal/ThoughtDumpModal';
 import { AnimatedPagerView, PagerTabBar, usePagerNav } from '@/components/navigation/PagerTabs';
 import { EditorBlock } from '@/components/richText';
+import { SearchMatch } from '@/components/SearchMatch';
 import { formatRelativeDayTag } from '@/utils/date';
 import { resolveJournalPhotoUri } from '@/utils/media';
 
@@ -84,42 +86,6 @@ interface NoteItem {
   dumpSnippets?: string[];
   formats?: any[];
   blocks?: EditorBlock[];
-}
-
-function SearchMatch({
-  value,
-  query,
-  style,
-  numberOfLines
-}: {
-  value: string;
-  query: string;
-  style: any;
-  numberOfLines?: number;
-}) {
-  const term = query.trim();
-  if (!term) {
-    return (
-      <Text style={style} numberOfLines={numberOfLines} ellipsizeMode="tail">
-        {value}
-      </Text>
-    );
-  }
-  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const parts = value.split(new RegExp(`(${escaped})`, 'ig'));
-  return (
-    <Text style={style} numberOfLines={numberOfLines} ellipsizeMode="tail">
-      {parts.map((part, index) =>
-        part.toLowerCase() === term.toLowerCase() ? (
-          <Text key={index} style={styles.searchMatch}>
-            {part}
-          </Text>
-        ) : (
-          part
-        )
-      )}
-    </Text>
-  );
 }
 
 function ThoughtDumpIcon({ size = 20, color = '#A89E96' }: { size?: number; color?: string }) {
@@ -184,6 +150,14 @@ export default function JournalScreen() {
 
   const [selectedFolderFilter, setSelectedFolderFilter] = useState<string | null>(null);
   const displayFolders = folders.slice(0, 3);
+
+  useFocusedHardwareBack(() => {
+    if (selectedFolderFilter) {
+      setSelectedFolderFilter(null);
+      return true;
+    }
+    return false;
+  });
 
   const [dumpModalVisible, setDumpModalVisible] = useState(false);
   const [searchModalVisible, setSearchModalVisible] = useState(false);
@@ -1437,7 +1411,6 @@ const styles = StyleSheet.create({
   searchResultRow: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.04)' },
   searchResultTitle: { ...font('serif', '500'), fontSize: 14, color: '#FAF5EE', marginBottom: 2 },
   searchResultDesc: { ...font('sans', '400'), fontSize: 12.5, color: Palette.obsidianTextSubtle },
-  searchMatch: { color: '#F1C18F', backgroundColor: 'rgba(212,163,115,0.16)' },
   actionOverlay: { flex: 1, backgroundColor: 'rgba(6,5,4,0.72)', justifyContent: 'flex-end', padding: 16 },
   actionSheet: {
     backgroundColor: '#16120F',

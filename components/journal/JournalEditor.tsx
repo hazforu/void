@@ -12,16 +12,14 @@ import {
   Keyboard,
   Platform
 } from 'react-native';
-import PagerView from 'react-native-pager-view';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
   Easing
 } from 'react-native-reanimated';
+import { AnimatedPagerView } from '@/components/navigation/PagerTabs';
 import { Image } from 'expo-image';
-import * as FileSystem from 'expo-file-system/legacy';
-import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -64,8 +62,7 @@ import { DreamEntry } from '@/constants/JournalStore';
 import { FolderItem } from '@/constants/FoldersStore';
 import { storage } from '@/services/storage/storageAdapter';
 import {
-  extractJournalPhotoFilename,
-  getJournalPhotosDir,
+  pickAndSaveLocalPhoto,
   resolveJournalPhotoUri
 } from '@/utils/media';
 import {
@@ -92,7 +89,6 @@ import {
 } from '@/components/richText';
 
 const STORAGE_KEY_DRAFT = '@void_journal_draft_v1';
-const AnimatedPagerView = RNAnimated.createAnimatedComponent(PagerView);
 
 function ThoughtDumpIcon({ size = 20, color = '#A89E96' }: { size?: number; color?: string }) {
   return (
@@ -1270,76 +1266,52 @@ export function JournalEditor({
       });
       return;
     }
-    try {
-      const res = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: false,
-        quality: 0.8
-      });
-      if (!res.canceled && res.assets && res.assets.length > 0) {
-        const sourceUri = res.assets[0].uri;
-        if (sourceUri && imageCount < 4) {
-          let persistentUri = sourceUri;
-          try {
-            const dir = getJournalPhotosDir();
-            if (dir) {
-              const dirInfo = await FileSystem.getInfoAsync(dir);
-              if (!dirInfo.exists) {
-                await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
-              }
-              const filename = extractJournalPhotoFilename(sourceUri);
-              const destUri = `${dir}${filename}`;
-              await FileSystem.copyAsync({ from: sourceUri, to: destUri });
-              persistentUri = filename;
-            }
-          } catch { }
+    const persistentUri = await pickAndSaveLocalPhoto();
+    if (!persistentUri || imageCount >= 4) return;
 
-          const curIdx = blocks.findIndex((b) => b.id === activeBlockId);
-          const targetIdx = curIdx >= 0 ? curIdx : blocks.length - 1;
-          const curBlock = blocks[targetIdx];
-          const imgBlock: EditorBlock = { id: makeBlockId(), kind: 'image', photo: persistentUri };
-          let nextFocusId = makeBlockId();
-          const nextBlocks = [...blocks];
+    const curIdx = blocks.findIndex((b) => b.id === activeBlockId);
+    const targetIdx = curIdx >= 0 ? curIdx : blocks.length - 1;
+    const curBlock = blocks[targetIdx];
+    const imgBlock: EditorBlock = { id: makeBlockId(), kind: 'image', photo: persistentUri };
+    const nextFocusId = makeBlockId();
+    const nextBlocks = [...blocks];
 
-          if (curBlock && curBlock.kind !== 'image') {
-            const txt = curBlock.text || '';
-            const fmts = curBlock.formats || [];
-            const splitPos = Math.max(0, Math.min(selectionRef.current.start, txt.length));
-            const beforeRaw = txt.slice(0, splitPos).replace(/\n+$/, '');
-            const afterRaw = txt.slice(splitPos).replace(/^\n+/, '');
-            const beforeFmts = sliceRangesBetween(fmts, 0, beforeRaw.length);
-            const afterOffset = txt.length - afterRaw.length;
-            const afterFmts = sliceRangesBetween(fmts, afterOffset, txt.length);
+    if (curBlock && curBlock.kind !== 'image') {
+      const txt = curBlock.text || '';
+      const fmts = curBlock.formats || [];
+      const splitPos = Math.max(0, Math.min(selectionRef.current.start, txt.length));
+      const beforeRaw = txt.slice(0, splitPos).replace(/\n+$/, '');
+      const afterRaw = txt.slice(splitPos).replace(/^\n+/, '');
+      const beforeFmts = sliceRangesBetween(fmts, 0, beforeRaw.length);
+      const afterOffset = txt.length - afterRaw.length;
+      const afterFmts = sliceRangesBetween(fmts, afterOffset, txt.length);
 
-            if (beforeRaw.length === 0 && afterRaw.length === 0) {
-              const afterBlock: EditorBlock = { id: nextFocusId, kind: 'text', text: '', formats: [] };
-              nextBlocks.splice(targetIdx, 1, imgBlock, afterBlock);
-            } else {
-              const updatedCurrent: EditorBlock = {
-                ...curBlock,
-                text: beforeRaw,
-                formats: beforeFmts,
-              };
-              const afterBlock: EditorBlock = {
-                id: nextFocusId,
-                kind: 'text',
-                text: afterRaw,
-                formats: afterFmts,
-              };
-              nextBlocks.splice(targetIdx, 1, updatedCurrent, imgBlock, afterBlock);
-            }
-          } else {
-            const afterBlock: EditorBlock = { id: nextFocusId, kind: 'text', text: '', formats: [] };
-            nextBlocks.splice(targetIdx + 1, 0, imgBlock, afterBlock);
-          }
-
-          setBlocks(nextBlocks);
-          pushHistoryNow(nextBlocks);
-          setOpenDropdown(null);
-          focusBlockAt(nextFocusId, 0);
-        }
+      if (beforeRaw.length === 0 && afterRaw.length === 0) {
+        const afterBlock: EditorBlock = { id: nextFocusId, kind: 'text', text: '', formats: [] };
+        nextBlocks.splice(targetIdx, 1, imgBlock, afterBlock);
+      } else {
+        const updatedCurrent: EditorBlock = {
+          ...curBlock,
+          text: beforeRaw,
+          formats: beforeFmts,
+        };
+        const afterBlock: EditorBlock = {
+          id: nextFocusId,
+          kind: 'text',
+          text: afterRaw,
+          formats: afterFmts,
+        };
+        nextBlocks.splice(targetIdx, 1, updatedCurrent, imgBlock, afterBlock);
       }
-    } catch { }
+    } else {
+      const afterBlock: EditorBlock = { id: nextFocusId, kind: 'text', text: '', formats: [] };
+      nextBlocks.splice(targetIdx + 1, 0, imgBlock, afterBlock);
+    }
+
+    setBlocks(nextBlocks);
+    pushHistoryNow(nextBlocks);
+    setOpenDropdown(null);
+    focusBlockAt(nextFocusId, 0);
   };
 
   const handleRemoveImageBlock = (blockId: string) => {

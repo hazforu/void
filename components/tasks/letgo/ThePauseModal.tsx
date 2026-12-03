@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet,
   View,
@@ -20,9 +20,12 @@ import {
 
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
+import { MotivationAnchorBanner } from './MotivationAnchor';
 
 interface ThePauseModalProps {
   visible: boolean;
+  motivationPhoto?: string;
+  whyIStarted?: string;
   onClose: () => void;
   onUrgeResisted?: () => void;
   onLogSlip?: () => void;
@@ -30,13 +33,14 @@ interface ThePauseModalProps {
 
 export function ThePauseModal({
   visible,
+  motivationPhoto,
+  whyIStarted,
   onClose,
   onUrgeResisted,
   onLogSlip
 }: ThePauseModalProps) {
   const insets = useSafeAreaInsets();
   const [secondsLeft, setSecondsLeft] = useState(60);
-  const [selectedTip, setSelectedTip] = useState<string | null>(null);
   const [breathPhase, setBreathPhase] = useState('Inhale slowly');
   const [timerKey, setTimerKey] = useState(0);
 
@@ -46,7 +50,6 @@ export function ThePauseModal({
   useEffect(() => {
     if (!visible) {
       setSecondsLeft(60);
-      setSelectedTip(null);
       setBreathPhase('Inhale slowly');
       return;
     }
@@ -112,7 +115,6 @@ export function ThePauseModal({
   const timeFormatted = `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 
   const resetTimer = () => {
-    setSelectedTip(null);
     setBreathPhase('Inhale slowly');
     setTimerKey((k) => k + 1);
   };
@@ -179,29 +181,23 @@ export function ThePauseModal({
             </Text>
           </View>
 
+          <MotivationAnchorBanner
+            photo={motivationPhoto}
+            whyIStarted={whyIStarted}
+            eyebrow="YOUR ANCHOR"
+          />
+
           <Text style={styles.sectionHeading}>Try something else</Text>
           <View style={styles.alternativesRow}>
-            <Pressable
-              style={[
-                styles.alternativeCard,
-                selectedTip === 'walk' && styles.alternativeCardActive
-              ]}
-              onPress={() => setSelectedTip(selectedTip === 'walk' ? null : 'walk')}
-            >
+            <View style={styles.alternativeCard}>
               <Footprints size={20} color={Palette.warmApricot} />
               <Text style={styles.alternativeText}>Take a short walk</Text>
-            </Pressable>
+            </View>
 
-            <Pressable
-              style={[
-                styles.alternativeCard,
-                selectedTip === 'water' && styles.alternativeCardActive
-              ]}
-              onPress={() => setSelectedTip(selectedTip === 'water' ? null : 'water')}
-            >
+            <View style={styles.alternativeCard}>
               <Droplets size={20} color={Palette.warmApricot} />
               <Text style={styles.alternativeText}>Drink water</Text>
-            </Pressable>
+            </View>
           </View>
 
           {isCompleted && (
@@ -358,10 +354,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     gap: 8
-  },
-  alternativeCardActive: {
-    borderColor: Palette.warmApricot,
-    backgroundColor: 'rgba(212, 163, 115, 0.14)'
   },
   alternativeText: {
     ...font('sans', '400'),

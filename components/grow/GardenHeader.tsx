@@ -1,4 +1,3 @@
-import React from 'react';
 import { StyleSheet, View, Text, Pressable } from 'react-native';
 import { Sun, Sunrise, Moon, CloudRain, HelpCircle } from 'lucide-react-native';
 import { Palette } from '@/constants/Colors';

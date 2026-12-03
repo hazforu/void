@@ -1,8 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutChangeEvent, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
-import Animated, {
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { LayoutChangeEvent, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import {
   Easing,
-  useAnimatedStyle,
   useDerivedValue,
   useSharedValue,
   withDelay,
@@ -61,6 +60,7 @@ interface GardenSceneProps {
   urgesResistedCount?: number;
   releasedFirefliesCount?: number;
   firefliesCount?: number;
+  instant?: boolean;
 }
 
 function stagePos(v: number, keys: number[]) {
@@ -137,7 +137,8 @@ export function GardenScene({
   cleanStreakDays,
   urgesResistedCount,
   releasedFirefliesCount,
-  firefliesCount
+  firefliesCount,
+  instant = false
 }: GardenSceneProps) {
   const window = useWindowDimensions();
   const [size, setSize] = useState({ w: window.width - 40, h: cardHeight ?? 400 });
@@ -164,6 +165,7 @@ export function GardenScene({
 
   const flowerSig = habitFlowers.map((h) => `${h.habitId}:${h.checkIns}`).join('|');
   useEffect(() => {
+    if (instant) return;
     const t = setTimeout(() => {
       const cur: Seen = {
         days: Math.max(1, days),
@@ -174,11 +176,15 @@ export function GardenScene({
       seenRef.current = cur;
     }, 2500);
     return () => clearTimeout(t);
+  }, [days, tasks, flowerSig, instant]);
 
-  }, [days, tasks, flowerSig]);
+  const storedSlotsRef = useRef<Record<string, number> | null>(null);
+  if (storedSlotsRef.current === null) {
+    storedSlotsRef.current = readJSON<Record<string, number>>(SLOT_KEY) ?? {};
+  }
 
   const slots = useMemo(() => {
-    const stored = readJSON<Record<string, number>>(SLOT_KEY) ?? {};
+    const stored = storedSlotsRef.current ?? {};
     const present = new Set(habitFlowers.map((h) => h.habitId));
     const next: Record<string, number> = {};
     const used = new Set<number>();
@@ -201,11 +207,12 @@ export function GardenScene({
         }
       }
     });
+    storedSlotsRef.current = next;
     return next;
   }, [habitFlowers]);
   useEffect(() => {
-    writeJSON(SLOT_KEY, slots);
-  }, [slots]);
+    if (!instant) writeJSON(SLOT_KEY, slots);
+  }, [slots, instant]);
 
   const wind = useWind();
   const flowClock = useClock(3000);
@@ -218,8 +225,12 @@ export function GardenScene({
   const rain = useDerivedValue(() => Math.max(rainEvent.value, ambientRain.value));
 
   useEffect(() => {
+    if (instant) {
+      rainEvent.value = withTiming(0, { duration: 90 });
+      level.value = withTiming(levelTo, { duration: 90, easing: Easing.out(Easing.quad) });
+      return;
+    }
     if (levelTo > level.value + 0.01) {
-
       rainEvent.value = withDelay(
         500,
         withSequence(
@@ -234,7 +245,7 @@ export function GardenScene({
     } else if (levelTo < level.value - 0.01) {
       level.value = withTiming(levelTo, { duration: 2000 });
     }
-  }, [levelTo, level, rainEvent]);
+  }, [levelTo, level, rainEvent, instant]);
 
   useEffect(() => {
     ambientRain.value = withTiming(atmosphere === 'rainy' ? 0.7 : 0, { duration: 1500 });
@@ -258,14 +269,8 @@ export function GardenScene({
     return () => clearTimeout(t);
   }, [atmosphere]);
 
-  const appear = useSharedValue(0);
-  useEffect(() => {
-    appear.value = withTiming(1, { duration: 700, easing: Easing.out(Easing.quad) });
-  }, [appear]);
-  const appearStyle = useAnimatedStyle(() => ({ opacity: appear.value }));
-
   const cfg = ATMOS[atmosphere] ?? ATMOS.moonlit;
-  const items: { y: number; node: React.ReactNode }[] = [];
+  const items: { y: number; node: ReactNode }[] = [];
 
   const treeGrass = (p: number) => clamp01(p / 3);
   TREE_TUFTS.forEach((t, i) => {
@@ -289,6 +294,7 @@ export function GardenScene({
           y={y}
           scale={perspective(TREE_POS.y)}
           phase={i * 1.3}
+          duration={instant ? 90 : 3200}
         />
       )
     });
@@ -308,8 +314,8 @@ export function GardenScene({
         scale={1}
         windAmp={Math.max(0.5, 1.6 - 0.14 * treeTo)}
         phase={0}
-        delay={900}
-        duration={5200}
+        delay={instant ? 0 : 900}
+        duration={instant ? 90 : 5200}
         shadowWidth={110 + treeTo * 28}
       />
     )
@@ -341,6 +347,7 @@ export function GardenScene({
           x={P.x}
           y={P.y + 8}
           scale={pers * 0.8}
+          duration={instant ? 90 : 3200}
         />
       )
     });
@@ -366,6 +373,7 @@ export function GardenScene({
             y={y}
             scale={pers}
             phase={slot * 0.9 + i * 1.7}
+            duration={instant ? 90 : 3200}
           />
         )
       });
@@ -390,8 +398,8 @@ export function GardenScene({
             windAmp={h.isPaused ? 0.6 : family === 'tulip' ? 1.6 : 2.3}
             windK={mi === 1 ? 2 : 1}
             phase={slot * 1.7 + mi * 2.3}
-            delay={700 + mi * 350 + slot * 180}
-            duration={3600}
+            delay={instant ? 0 : 700 + mi * 350 + slot * 180}
+            duration={instant ? 90 : 3600}
             opacity={h.isPaused ? 0.72 : 1}
           />
         )
@@ -429,11 +437,10 @@ export function GardenScene({
   }
 
   return (
-    <Animated.View
+    <View
       style={[
         styles.cardFrame,
-        cardHeight ? { height: cardHeight, minHeight: cardHeight } : null,
-        appearStyle
+        cardHeight ? { height: cardHeight, minHeight: cardHeight } : null
       ]}
       onLayout={onLayout}
     >
@@ -496,7 +503,7 @@ export function GardenScene({
           accessibilityLabel="Habit flowers"
         />
       ))}
-    </Animated.View>
+    </View>
   );
 }
 

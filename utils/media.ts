@@ -1,4 +1,5 @@
 import * as FileSystem from 'expo-file-system/legacy';
+import * as ImagePicker from 'expo-image-picker';
 
 const JOURNAL_PHOTOS_SUBDIR = 'journal_photos/';
 
@@ -38,6 +39,34 @@ export function resolveJournalPhotoUri(photo: number | string): number | string 
     return `${dir}${trimmed}`;
   }
   return trimmed;
+}
+
+export async function pickAndSaveLocalPhoto(): Promise<string | null> {
+  try {
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: false,
+      quality: 0.85
+    });
+    if (res.canceled || !res.assets || res.assets.length === 0) return null;
+    const sourceUri = res.assets[0].uri;
+    if (!sourceUri) return null;
+    const dir = getJournalPhotosDir();
+    if (!dir) return sourceUri;
+    try {
+      const dirInfo = await FileSystem.getInfoAsync(dir);
+      if (!dirInfo.exists) {
+        await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+      }
+      const filename = extractJournalPhotoFilename(sourceUri);
+      await FileSystem.copyAsync({ from: sourceUri, to: `${dir}${filename}` });
+      return filename;
+    } catch {
+      return sourceUri;
+    }
+  } catch {
+    return null;
+  }
 }
 
 export async function clearAllJournalPhotos(): Promise<void> {
@@ -81,22 +110,6 @@ export async function readJournalPhotoBase64(filename: string): Promise<string |
   }
 }
 
-export async function replaceAllJournalPhotos(
-  photos: { filename: string; base64: string }[]
-): Promise<void> {
-  const dir = getJournalPhotosDir();
-  if (!dir) return;
-  await clearAllJournalPhotos();
-  if (photos.length === 0) return;
-  await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
-  for (const item of photos) {
-    if (!isSafePhotoFilename(item.filename) || !item.base64) continue;
-    await FileSystem.writeAsStringAsync(`${dir}${item.filename}`, item.base64, {
-      encoding: FileSystem.EncodingType.Base64
-    });
-  }
-}
-
 export async function beginStagingJournalPhotos(): Promise<void> {
   const staging = getStagedJournalPhotosDir();
   if (!staging) return;
@@ -111,15 +124,6 @@ export async function stageJournalPhotoBase64(filename: string, base64: string):
     encoding: FileSystem.EncodingType.Base64
   });
   return true;
-}
-
-export async function stageJournalPhotos(
-  photos: { filename: string; base64: string }[]
-): Promise<void> {
-  await beginStagingJournalPhotos();
-  for (const item of photos) {
-    await stageJournalPhotoBase64(item.filename, item.base64);
-  }
 }
 
 export async function commitStagedJournalPhotos(hasPhotos: boolean): Promise<void> {

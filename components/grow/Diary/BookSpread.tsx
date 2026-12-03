@@ -53,7 +53,6 @@ interface Props {
     onSpreadChange: (n: number) => void;
     onPagePress?: (side: Side) => void;
     onCoverPress?: () => void;
-    onRibbonPress?: () => void;
     onFlipStart?: () => void;
     onFlipEnd?: () => void;
 }
@@ -281,7 +280,6 @@ export const BookSpread = forwardRef<BookSpreadHandle, Props>(function BookSprea
         onSpreadChange,
         onPagePress,
         onCoverPress,
-        onRibbonPress,
         onFlipStart,
         onFlipEnd
     },

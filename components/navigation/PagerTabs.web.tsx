@@ -22,6 +22,7 @@ type WebPagerProps = {
   initialPage?: number;
   offscreenPageLimit?: number;
   overScrollMode?: string;
+  scrollEnabled?: boolean;
   onPageScroll?: (e: any) => void;
   onPageScrollStateChanged?: (e: any) => void;
   onPageSelected?: (e: { nativeEvent: { position: number } }) => void;

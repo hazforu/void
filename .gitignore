@@ -43,3 +43,8 @@ assets/design/
 # generated native folders
 /ios
 /android
+
+# local archives & builds
+*.zip
+*.apk
+*.aab

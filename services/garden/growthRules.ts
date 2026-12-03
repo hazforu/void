@@ -1,19 +1,6 @@
 import { TREE_STAGES, TreeStageConfig } from '@/components/grow/scene/sceneConfig';
 export { TREE_STAGES, TreeStageConfig };
 
-export interface HabitFlowerStageConfig {
-  stage: 'seed' | 'sprout' | 'bud' | 'bloom';
-  name: string;
-  minCheckIns: number;
-}
-
-export const HABIT_FLOWER_STAGES: HabitFlowerStageConfig[] = [
-  { stage: 'seed', name: 'Seed', minCheckIns: 1 },
-  { stage: 'sprout', name: 'Sprout', minCheckIns: 3 },
-  { stage: 'bud', name: 'Bud', minCheckIns: 7 },
-  { stage: 'bloom', name: 'Bloom', minCheckIns: 21 }
-];
-
 export interface WaterStageConfig {
   stage: 'spring' | 'stream' | 'basin' | 'pond' | 'lily_pads';
   name: string;

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import {
   StyleSheet,
   View,
@@ -18,18 +18,14 @@ import * as Haptics from 'expo-haptics';
 import {
   ChevronLeft,
   ArrowUp,
-  ArrowDown,
-  List,
-  Compass,
-  Sprout
+  ArrowDown
 } from 'lucide-react-native';
-import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 import { useSettings } from '@/constants/SettingsStore';
 import { DayActivity } from '@/services/garden/activityAdapter';
 import { formatLocalDate } from '@/utils/date';
 import { PathDaySheet } from './PathDaySheet';
-import { generatePathWorld } from './pathWorldGenerator';
+import { generatePathWorld, MarkerPoint } from './pathWorldGenerator';
 
 interface PathSceneProps {
   days: DayActivity[];
@@ -40,16 +36,13 @@ interface PathSceneProps {
 const CHUNK_ASSETS: Record<string, any> = {
   path1: require('@/assets/grow/path/path_1.webp'),
   path2: require('@/assets/grow/path/path_2.webp'),
-  path3: require('@/assets/grow/path/path_3.webp'),
-  path1Base: require('@/assets/grow/path/path_1_base.webp'),
-  path2Base: require('@/assets/grow/path/path_2_base.webp'),
-  path3Base: require('@/assets/grow/path/path_3_base.webp')
+  path3: require('@/assets/grow/path/path_3.webp')
 };
 
-const MARKER_ASSETS: Record<string, any> = {
-  stoneA: require('@/assets/grow/path/stone_marker_a.webp'),
-  stoneB: require('@/assets/grow/path/stone_marker_b.webp'),
-  milestoneStone: require('@/assets/grow/path/milestone_stone.webp')
+const MARKER_ASSETS: Record<MarkerPoint['markerType'], any> = {
+  locked: require('@/assets/grow/path/stone_locked.webp'),
+  current: require('@/assets/grow/path/stone_current.webp'),
+  done: require('@/assets/grow/path/stone_done.webp')
 };
 
 export function PathScene({ days, latestDayNumber, onBack }: PathSceneProps) {
@@ -60,7 +53,6 @@ export function PathScene({ days, latestDayNumber, onBack }: PathSceneProps) {
   const scrollRef = useRef<any>(null);
   const currentScrollYRef = useRef(0);
   const [selectedDay, setSelectedDay] = useState<DayActivity | null>(null);
-  const [isListView, setIsListView] = useState(false);
 
   const [todayVisible, setTodayVisible] = useState(false);
   const [todayDirection, setTodayDirection] = useState<'up' | 'down'>('up');
@@ -103,9 +95,19 @@ export function PathScene({ days, latestDayNumber, onBack }: PathSceneProps) {
     return () => loopGlow.stop();
   }, [effectiveReducedMotion]);
 
+  const activeDayNumbers = useMemo(() => {
+    const set = new Set<number>();
+    for (const d of days) {
+      if (d.journalWritten || d.tasksDone > 0 || d.habitsChecked > 0 || d.urgesResisted > 0) {
+        set.add(d.dayNumber);
+      }
+    }
+    return set;
+  }, [days]);
+
   const world = useMemo(
-    () => generatePathWorld(days.length, latestDayNumber, canvasWidth, windowHeight),
-    [days.length, latestDayNumber, canvasWidth, windowHeight]
+    () => generatePathWorld(activeDayNumbers, latestDayNumber, canvasWidth, windowHeight),
+    [activeDayNumbers, latestDayNumber, canvasWidth, windowHeight]
   );
 
   const overlayHeightAnim = useRef(new Animated.Value(world.overlayHeight)).current;
@@ -161,6 +163,19 @@ export function PathScene({ days, latestDayNumber, onBack }: PathSceneProps) {
     return () => clearTimeout(timer);
   }, []);
 
+  const fadeTo = (anim: Animated.Value, toValue: number, duration: number) => {
+    if (effectiveReducedMotion) {
+      anim.setValue(toValue);
+      return;
+    }
+    Animated.timing(anim, {
+      toValue,
+      duration,
+      easing: Easing.out(Easing.ease),
+      useNativeDriver: Platform.OS !== 'web'
+    }).start();
+  };
+
   const handleSelectDayNumber = (dayNum: number) => {
     const found = days.find((d) => d.dayNumber === dayNum);
     if (found) {
@@ -190,125 +205,33 @@ export function PathScene({ days, latestDayNumber, onBack }: PathSceneProps) {
     outputRange: [0.4, 0.85]
   });
 
-  const displayDaysDescending = [...days].sort((a, b) => b.dayNumber - a.dayNumber);
-
   return (
     <View style={styles.root}>
-      <View style={[styles.topHeader, { paddingTop: insets.top + 8 }]}>
-        <View style={styles.headerTopRow}>
-          <View style={styles.headerLeftGroup}>
-            <Pressable
-              style={styles.backBtn}
-              onPress={onBack}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              accessibilityLabel="Back to Grow"
-              accessibilityRole="button"
-            >
-              <ChevronLeft size={20} color="#FAF5EE" />
-            </Pressable>
-
-            <View style={styles.headerTitleWrap}>
-              <Text style={styles.headerTitle}>Your Path</Text>
-              <Text style={styles.headerSubtitle}>A little progress, every day.</Text>
-            </View>
-          </View>
-
-          <Pressable
-            style={styles.iconCircleBtn}
-            onPress={() => setIsListView(!isListView)}
-            accessibilityLabel="Toggle list view"
-            accessibilityRole="button"
-          >
-            {isListView ? (
-              <Compass size={17} color={Palette.warmApricot} />
-            ) : (
-              <List size={17} color="#A89E96" />
-            )}
-          </Pressable>
-        </View>
-      </View>
-
-      {isListView ? (
+      <View style={styles.mapArea}>
         <ScrollView
+          ref={scrollRef}
+          style={styles.mapScrollView}
           contentContainerStyle={[
-            styles.listContainer,
-            { paddingTop: 16, paddingBottom: insets.bottom + 40 }
+            styles.mapScrollContent,
+            {
+              width: canvasWidth,
+              height: world.totalHeight
+            }
           ]}
-          showsVerticalScrollIndicator={false}
-        >
-          {displayDaysDescending.map((day) => (
-            <Pressable
-              key={day.dayNumber}
-              style={[
-                styles.listCard,
-                day.dayNumber === latestDayNumber && styles.listCardCurrent
-              ]}
-              onPress={() => setSelectedDay(day)}
-            >
-              <View style={styles.listCardLeft}>
-                <View
-                  style={[
-                    styles.listNodeCircle,
-                    day.dayNumber === latestDayNumber && styles.listNodeCurrentCircle
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.listNodeNumber,
-                      day.dayNumber === latestDayNumber && styles.listNodeCurrentNumber
-                    ]}
-                  >
-                    {day.dayNumber}
-                  </Text>
-                </View>
-
-                <View>
-                  <Text style={styles.listCardTitle}>
-                    Day {day.dayNumber} · {day.dayTitle}
-                  </Text>
-                  <Text style={styles.listCardDate}>{day.dateLabel}</Text>
-                </View>
-              </View>
-
-              <Text style={styles.listCardAction}>View</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      ) : (
-        <View style={styles.mapArea}>
-          <ScrollView
-            ref={scrollRef}
-            style={styles.mapScrollView}
-            contentContainerStyle={[
-              styles.mapScrollContent,
-              {
-                width: canvasWidth,
-                height: world.totalHeight
-              }
-            ]}
-            onScroll={(e) => {
-              const scrollY = e.nativeEvent.contentOffset.y;
-              currentScrollYRef.current = scrollY;
-              const currentMarker = world.markers.find((m) => m.isCurrent);
-              if (currentMarker) {
-                const nodeY = currentMarker.y;
-                const isAbove = nodeY < scrollY + 40;
-                const isBelow = nodeY > scrollY + windowHeight - 40;
-                const isOffscreen = isAbove || isBelow;
+          onScroll={(e) => {
+            const scrollY = e.nativeEvent.contentOffset.y;
+            currentScrollYRef.current = scrollY;
+            const currentMarker = world.markers.find((m) => m.isCurrent);
+            if (currentMarker) {
+              const nodeY = currentMarker.y;
+              const isAbove = nodeY < scrollY + insets.top + 64;
+              const isBelow = nodeY > scrollY + windowHeight - 40;
+              const isOffscreen = isAbove || isBelow;
 
                 if (isOffscreen !== todayVisibleRef.current) {
                   todayVisibleRef.current = isOffscreen;
                   setTodayVisible(isOffscreen);
-                  if (effectiveReducedMotion) {
-                    todayAnim.setValue(isOffscreen ? 1 : 0);
-                  } else {
-                    Animated.timing(todayAnim, {
-                      toValue: isOffscreen ? 1 : 0,
-                      duration: 200,
-                      easing: Easing.out(Easing.ease),
-                      useNativeDriver: Platform.OS !== 'web'
-                    }).start();
-                  }
+                  fadeTo(todayAnim, isOffscreen ? 1 : 0, 200);
                 }
 
                 if (isOffscreen) {
@@ -340,12 +263,12 @@ export function PathScene({ days, latestDayNumber, onBack }: PathSceneProps) {
             showsVerticalScrollIndicator={false}
           >
             {world.chunks.map((chunk, idx) => {
-              if (chunk.isPartial) {
+              if (chunk.isClipped) {
                 return (
                   <View
                     key={chunk.id}
                     style={[
-                      styles.partialChunkContainer,
+                      styles.clippedChunkContainer,
                       {
                         top: chunk.top,
                         height: chunk.height,
@@ -357,8 +280,9 @@ export function PathScene({ days, latestDayNumber, onBack }: PathSceneProps) {
                     <Image
                       source={CHUNK_ASSETS[chunk.chunkKey]}
                       style={[
-                        styles.partialChunkImage,
+                        styles.clippedChunkImage,
                         {
+                          top: chunk.imageOffsetTop,
                           height: chunk.fullHeight,
                           width: chunk.width,
                           transform: chunk.isFlipped ? [{ scaleX: -1 }] : undefined
@@ -436,15 +360,9 @@ export function PathScene({ days, latestDayNumber, onBack }: PathSceneProps) {
             </Svg>
 
             {world.markers.map((marker) => {
-              const isMilestoneOrCurrent = marker.isMilestone || marker.isCurrent;
-              const assetSource = isMilestoneOrCurrent
-                ? MARKER_ASSETS.milestoneStone
-                : marker.markerType === 'stoneA'
-                ? MARKER_ASSETS.stoneA
-                : MARKER_ASSETS.stoneB;
-
-              const markerW = isMilestoneOrCurrent ? 66 : 56;
-              const markerH = isMilestoneOrCurrent ? 112 : 92;
+              const markerW = marker.isCurrent ? 86 : marker.markerType === 'done' ? 78 : 70;
+              const markerH = Math.round(markerW * (304 / 452));
+              const assetSource = MARKER_ASSETS[marker.markerType];
 
               return (
                 <Pressable
@@ -460,7 +378,7 @@ export function PathScene({ days, latestDayNumber, onBack }: PathSceneProps) {
                     }
                   ]}
                   onPress={() => handleSelectDayNumber(marker.dayNumber)}
-                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                  hitSlop={{ top: 12, bottom: 14, left: 12, right: 12 }}
                   accessibilityRole="button"
                   accessibilityLabel={`Day ${marker.dayNumber}`}
                 >
@@ -477,7 +395,7 @@ export function PathScene({ days, latestDayNumber, onBack }: PathSceneProps) {
                         pointerEvents="none"
                       />
                       <View style={styles.youAreHereTooltip} pointerEvents="none">
-                        <Text style={styles.youAreHereText}>YOU ARE HERE</Text>
+                        <Text style={styles.youAreHereText} numberOfLines={1}>YOU ARE HERE</Text>
                       </View>
                     </>
                   )}
@@ -490,25 +408,19 @@ export function PathScene({ days, latestDayNumber, onBack }: PathSceneProps) {
 
                   <View
                     style={[
-                      styles.markerTextOverlay,
-                      isMilestoneOrCurrent && styles.markerTextOverlayMilestone
+                      styles.markerDayPill,
+                      marker.markerType === 'current' && styles.markerDayPillCurrent,
+                      marker.markerType === 'done' && styles.markerDayPillDone
                     ]}
+                    pointerEvents="none"
                   >
-                    {marker.isCurrent && (
-                      <Sprout
-                        size={12}
-                        color="#FCE8B3"
-                        strokeWidth={2.4}
-                        style={styles.currentCrestIcon}
-                      />
-                    )}
                     <Text
                       style={[
                         styles.markerDayText,
                         marker.isCurrent && styles.markerDayTextCurrent
                       ]}
                     >
-                      {marker.dayNumber}
+                      {marker.isCurrent ? `Day ${marker.dayNumber}` : marker.dayNumber}
                     </Text>
                   </View>
                 </Pressable>
@@ -556,7 +468,39 @@ export function PathScene({ days, latestDayNumber, onBack }: PathSceneProps) {
             </Pressable>
           </Animated.View>
         </View>
-      )}
+
+      <View
+        style={[styles.topHeader, { paddingTop: insets.top + 8 }]}
+        pointerEvents="box-none"
+      >
+        <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%">
+          <Defs>
+            <LinearGradient id="pathHeaderScrim" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#090C07" stopOpacity="0.95" />
+              <Stop offset="0.56" stopColor="#090C07" stopOpacity="0.74" />
+              <Stop offset="1" stopColor="#090C07" stopOpacity="0" />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill="url(#pathHeaderScrim)" />
+        </Svg>
+
+        <View style={styles.headerLeftGroup} pointerEvents="box-none">
+          <Pressable
+            style={styles.backBtn}
+            onPress={onBack}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            accessibilityLabel="Back to Grow"
+            accessibilityRole="button"
+          >
+            <ChevronLeft size={20} color="#FAF5EE" />
+          </Pressable>
+
+          <View style={styles.headerTitleWrap} pointerEvents="none">
+            <Text style={styles.headerTitle}>Your Path</Text>
+            <Text style={styles.headerSubtitle}>A little progress, every day.</Text>
+          </View>
+        </View>
+      </View>
 
       <PathDaySheet
         day={selectedDay}
@@ -573,23 +517,18 @@ const styles = StyleSheet.create({
     backgroundColor: '#201E0A'
   },
   topHeader: {
-    backgroundColor: '#0D0A08',
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(212, 163, 115, 0.16)',
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
     paddingHorizontal: 20,
-    paddingBottom: 12,
+    paddingBottom: 34,
     zIndex: 50
-  },
-  headerTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between'
   },
   headerLeftGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    flex: 1
+    gap: 12
   },
   headerTitleWrap: {
     flex: 1
@@ -600,32 +539,27 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(38, 28, 22, 0.75)',
+    backgroundColor: 'rgba(18, 20, 14, 0.72)',
     borderWidth: 1,
-    borderColor: 'rgba(212, 163, 115, 0.25)'
+    borderColor: 'rgba(212, 163, 115, 0.28)'
   },
   headerTitle: {
     ...font('serif', '600'),
     fontSize: 22,
     color: '#FAF5EE',
-    lineHeight: 26
+    lineHeight: 26,
+    textShadowColor: 'rgba(0, 0, 0, 0.55)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4
   },
   headerSubtitle: {
     ...font('sans', '400'),
     fontSize: 13,
-    color: '#A89E96',
-    marginTop: 2
-  },
-  iconCircleBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(38, 28, 22, 0.65)',
-    borderWidth: 1,
-    borderColor: 'rgba(212, 163, 115, 0.2)',
-    marginLeft: 12
+    color: '#EDE5DA',
+    marginTop: 2,
+    textShadowColor: 'rgba(0, 0, 0, 0.85)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 5
   },
   mapArea: {
     flex: 1,
@@ -633,25 +567,24 @@ const styles = StyleSheet.create({
   },
   mapScrollView: {
     flex: 1,
-    backgroundColor: '#201E0A'
+    backgroundColor: '#14190C'
   },
   mapScrollContent: {
     alignSelf: 'center',
     position: 'relative',
-    backgroundColor: '#201E0A'
+    backgroundColor: '#14190C'
   },
   chunkImage: {
     position: 'absolute',
     left: 0
   },
-  partialChunkContainer: {
+  clippedChunkContainer: {
     position: 'absolute',
     left: 0,
     overflow: 'hidden'
   },
-  partialChunkImage: {
+  clippedChunkImage: {
     position: 'absolute',
-    bottom: 0,
     left: 0
   },
   dimOverlay: {
@@ -669,32 +602,35 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%'
   },
-  markerTextOverlay: {
+  markerDayPill: {
     position: 'absolute',
-    top: '52%',
-    left: 0,
-    right: 0,
+    bottom: -8,
+    paddingHorizontal: 7,
+    paddingVertical: 1.5,
+    borderRadius: 9,
+    backgroundColor: 'rgba(18, 16, 11, 0.90)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
     alignItems: 'center',
     justifyContent: 'center'
   },
-  markerTextOverlayMilestone: {
-    top: '44%'
+  markerDayPillCurrent: {
+    borderColor: 'rgba(140, 224, 159, 0.65)',
+    backgroundColor: 'rgba(16, 28, 18, 0.94)',
+    paddingHorizontal: 9
   },
-  currentCrestIcon: {
-    marginBottom: 1
+  markerDayPillDone: {
+    borderColor: 'rgba(246, 201, 142, 0.48)'
   },
   markerDayText: {
     ...font('serif', '700'),
-    fontSize: 13.5,
-    color: '#FAF5EE',
-    textAlign: 'center',
-    textShadowColor: 'rgba(0, 0, 0, 0.85)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3
+    fontSize: 11,
+    color: '#EDE4D8',
+    textAlign: 'center'
   },
   markerDayTextCurrent: {
-    color: '#FFF2C6',
-    fontSize: 14.5
+    color: '#D9F7DF',
+    fontSize: 11.5
   },
   haloGlow: {
     position: 'absolute',
@@ -706,9 +642,11 @@ const styles = StyleSheet.create({
   },
   youAreHereTooltip: {
     position: 'absolute',
-    top: -22,
+    top: -20,
+    minWidth: 94,
+    alignItems: 'center',
     backgroundColor: '#EBD2B0',
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 2.5,
     borderRadius: 8,
     shadowColor: '#000',
@@ -750,67 +688,5 @@ const styles = StyleSheet.create({
     ...font('sans', '600'),
     fontSize: 13.5,
     color: '#1C1510'
-  },
-  listContainer: {
-    paddingHorizontal: 20
-  },
-  listCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(26, 20, 16, 0.85)',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 163, 115, 0.2)',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    marginBottom: 10
-  },
-  listCardCurrent: {
-    borderColor: Palette.warmApricot,
-    backgroundColor: 'rgba(38, 28, 20, 0.95)'
-  },
-  listCardLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12
-  },
-  listNodeCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(54, 42, 34, 0.9)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(212, 163, 115, 0.35)'
-  },
-  listNodeCurrentCircle: {
-    backgroundColor: Palette.warmApricot,
-    borderColor: '#FFF2C6'
-  },
-  listNodeNumber: {
-    ...font('sans', '600'),
-    fontSize: 13,
-    color: '#FAF5EE'
-  },
-  listNodeCurrentNumber: {
-    color: '#1C1510'
-  },
-  listCardTitle: {
-    ...font('serif', '500'),
-    fontSize: 15,
-    color: '#FAF5EE'
-  },
-  listCardDate: {
-    ...font('sans', '400'),
-    fontSize: 12,
-    color: Palette.obsidianTextMuted,
-    marginTop: 2
-  },
-  listCardAction: {
-    ...font('sans', '500'),
-    fontSize: 12.5,
-    color: Palette.warmApricot
   }
 });

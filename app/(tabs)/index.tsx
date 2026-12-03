@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { Fragment, useState, useEffect, useMemo, useRef } from 'react';
 import {
   StyleSheet,
   ScrollView,
@@ -11,7 +11,16 @@ import {
   AppStateStatus
 } from 'react-native';
 import { Image } from 'expo-image';
-import Animated, { useSharedValue, useAnimatedStyle, withTiming, ReduceMotion } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
+import Animated, {
+  Easing,
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming
+} from 'react-native-reanimated';
 import { useRouter, useIsFocused } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { G, Ellipse, Circle, Defs, RadialGradient, Stop, Path } from 'react-native-svg';
@@ -21,7 +30,6 @@ import {
   ChevronRight,
   ChevronLeft,
   X,
-  CheckCircle2,
   PauseCircle,
   Feather,
   Settings,
@@ -68,47 +76,47 @@ interface MoodGuidanceItem {
 
 const moodGuidance: Record<MoodType, MoodGuidanceItem> = {
   Joyful: {
-    line: 'Notice this brightness while it is here.',
-    actionText: 'Write in Journal',
+    line: 'Hold onto this light.',
+    actionText: 'Journal',
     route: '/(tabs)/journal',
     actionType: 'route'
   },
   Calm: {
-    line: 'A quiet stillness in your day.',
+    line: 'Stillness in your day.',
     actionText: 'Gentle Read',
     route: '/(tabs)/discover',
     actionType: 'route'
   },
   Loved: {
-    line: 'Keep this warmth close to you.',
-    actionText: 'Capture in Journal',
+    line: 'Keep this warmth close.',
+    actionText: 'Journal',
     route: '/(tabs)/journal',
     actionType: 'route'
   },
   Grateful: {
-    line: 'Notice the quiet things supporting you.',
-    actionText: 'Add Reflection',
+    line: 'Notice what supports you.',
+    actionText: 'Reflect',
     route: '/(tabs)/journal',
     actionType: 'route'
   },
   Tired: {
-    line: 'Rest is part of the growth too.',
+    line: 'Rest is growth too.',
     actionText: '1-Min Pause',
     actionType: 'pause'
   },
   Anxious: {
-    line: 'Anxious is normal. Want to dump it out?',
+    line: 'Let it out gently.',
     actionText: 'Thought Dump',
     route: '/notes/thought-dump',
     actionType: 'route'
   },
   Heavy: {
-    line: 'When things feel heavy, breathe with us.',
+    line: 'Take one slow breath.',
     actionText: 'The Pause',
     actionType: 'pause'
   },
   Angry: {
-    line: 'Release the heat onto the page without judgment.',
+    line: 'Let the heat out here.',
     actionText: 'Thought Dump',
     route: '/notes/thought-dump',
     actionType: 'route'
@@ -116,14 +124,19 @@ const moodGuidance: Record<MoodType, MoodGuidanceItem> = {
 };
 
 interface DayBloom {
+  dateKey: string;
   day: number;
+  monthIndex: number;
   weekday: string;
   dayName: string;
+  isToday: boolean;
+  isPast: boolean;
   mood?: MoodType;
-  taskText?: string;
-  tasksCompleted?: number;
-  tasksTotal?: number;
-  hasTasks?: boolean;
+  hasScheduled: boolean;
+  scheduleSummary: string;
+  scheduledItems: { id: string; title: string; time: string; completed: boolean }[];
+  historyDone: number;
+  historyTotal: number;
 }
 
 function FigmaFlower({
@@ -144,6 +157,121 @@ function FigmaFlower({
       </G>
       <Circle cx="20" cy="20" r="4" fill={Palette.flowerCenterDark} />
     </Svg>
+  );
+}
+
+function BloomingFlower({
+  color,
+  size,
+  moodKey,
+  reduceMotion
+}: {
+  color: string;
+  size: number;
+  moodKey?: MoodType;
+  reduceMotion: ReduceMotion;
+}) {
+  const prevMoodRef = useRef<MoodType | undefined>(moodKey);
+  const scale = useSharedValue(1);
+  const rotate = useSharedValue(0);
+
+  useEffect(() => {
+    if (moodKey && prevMoodRef.current !== moodKey) {
+      scale.value = withSequence(
+        withTiming(0.76, { duration: 70, reduceMotion }),
+        withTiming(1.22, { duration: 150, easing: Easing.out(Easing.back(1.6)), reduceMotion }),
+        withSpring(1, { damping: 11, stiffness: 200, reduceMotion })
+      );
+      rotate.value = withSequence(
+        withTiming(-12, { duration: 90, reduceMotion }),
+        withSpring(0, { damping: 12, stiffness: 180, reduceMotion })
+      );
+    }
+    prevMoodRef.current = moodKey;
+  }, [moodKey, reduceMotion, rotate, scale]);
+
+  const bloomStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }, { rotate: `${rotate.value}deg` }]
+  }));
+
+  return (
+    <Animated.View style={bloomStyle}>
+      <FigmaFlower color={color} size={size} />
+    </Animated.View>
+  );
+}
+
+function FocusCheckCircle({
+  checked,
+  size,
+  iconSize,
+  marginRight,
+  reduceMotion
+}: {
+  checked: boolean;
+  size: number;
+  iconSize: number;
+  marginRight: number;
+  reduceMotion: ReduceMotion;
+}) {
+  const fill = useSharedValue(checked ? 1 : 0);
+  const pop = useSharedValue(1);
+  const prevRef = useRef(checked);
+
+  useEffect(() => {
+    fill.value = withTiming(checked ? 1 : 0, {
+      duration: 180,
+      easing: Easing.out(Easing.quad),
+      reduceMotion
+    });
+    if (checked && !prevRef.current) {
+      pop.value = withSequence(
+        withTiming(1.18, { duration: 95, easing: Easing.out(Easing.quad), reduceMotion }),
+        withSpring(1, { damping: 12, stiffness: 220, reduceMotion })
+      );
+    }
+    prevRef.current = checked;
+  }, [checked, fill, pop, reduceMotion]);
+
+  const wrapStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pop.value }]
+  }));
+
+  const fillStyle = useAnimatedStyle(() => ({
+    opacity: fill.value,
+    transform: [{ scale: 0.35 + 0.65 * fill.value }]
+  }));
+
+  return (
+    <Animated.View
+      style={[
+        styles.taskCircleButton,
+        wrapStyle,
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          marginRight,
+          borderColor: Palette.warmApricot,
+          overflow: 'hidden'
+        }
+      ]}
+    >
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFill,
+          fillStyle,
+          {
+            backgroundColor: Palette.warmApricot,
+            borderRadius: size / 2,
+            alignItems: 'center',
+            justifyContent: 'center'
+          }
+        ]}
+      >
+        <Check size={iconSize} color="#0C0A09" strokeWidth={3} />
+      </Animated.View>
+    </Animated.View>
   );
 }
 
@@ -333,7 +461,7 @@ function getDailyReflection(d: Date = new Date()): string {
 function HeroCard() {
   const { sc, fs } = useScale();
   const isFocused = useIsFocused();
-  const plantWidth = sc(256);
+  const plantWidth = sc(216);
   const plantHeight = plantWidth * (1024 / 1536);
 
   const { derived } = useGardenStore();
@@ -402,62 +530,58 @@ function HeroCard() {
   });
 
   return (
-    <View style={[styles.heroCard, { minHeight: sc(156), borderRadius: sc(20), marginBottom: sc(18) }]}>
+    <View style={[styles.heroCard, { minHeight: sc(130), borderRadius: sc(20), marginBottom: sc(16) }]}>
       <View
         style={{
           flex: 1,
           paddingLeft: sc(18),
-          paddingTop: sc(15),
-          paddingBottom: sc(14),
+          paddingTop: sc(12),
+          paddingBottom: sc(12),
           zIndex: 2,
-          maxWidth: '60%',
-          justifyContent: 'space-between',
-
+          maxWidth: '62%',
+          justifyContent: 'center',
         }}
       >
-        <View>
-          <Text
-            style={[
-              styles.heroDateTag,
-              { fontSize: fs(11), letterSpacing: sc(1.0), marginBottom: sc(6) },
-            ]}
-          >
-            {todayDateTag}
-          </Text>
-          <Text
-            style={[
-              styles.heroQuoteSerif,
-              { fontSize: fs(21), lineHeight: fs(26), letterSpacing: -0.2 },
-            ]}
-          >
-            {dailyReflection}
-          </Text>
-        </View>
+        <Text
+          style={[
+            styles.heroDateTag,
+            { fontSize: fs(11), letterSpacing: sc(1.0), marginBottom: sc(4) },
+          ]}
+        >
+          {todayDateTag}
+        </Text>
+        <Text
+          style={[
+            styles.heroQuoteSerif,
+            { fontSize: fs(19.5), lineHeight: fs(23), letterSpacing: -0.2 },
+          ]}
+        >
+          {dailyReflection}
+        </Text>
 
         {liveClock ? (
-          <View style={[styles.heroClockWrapper, { marginTop: sc(12) }]}>
-            <Text
-              style={[
-                styles.heroClockText,
-                { fontSize: fs(18), letterSpacing: sc(0.5) },
-              ]}
-            >
-              {liveClock}
-            </Text>
-            <View style={[styles.heroGrowingRow, { marginTop: sc(6) }]}>
-              <Sprout size={sc(11)} color="#A89E96" strokeWidth={1.8} style={{ marginRight: sc(5) }} />
-              <Text
-                style={[
-                  styles.heroGrowingText,
-                  { fontSize: fs(11), letterSpacing: sc(0.6) },
-                ]}
-                numberOfLines={2}
-              >
-                DAY {daysGrown} OF BECOMING BETTER
-              </Text>
-            </View>
-          </View>
+          <Text
+            style={[
+              styles.heroClockText,
+              { fontSize: fs(15), lineHeight: fs(18), letterSpacing: sc(0.5), marginTop: sc(10) },
+            ]}
+          >
+            {liveClock}
+          </Text>
         ) : null}
+
+        <View style={[styles.heroGrowingRow, { marginTop: sc(10) }]}>
+          <Sprout size={sc(11)} color="#A89E96" strokeWidth={1.8} style={{ marginRight: sc(5) }} />
+          <Text
+            style={[
+              styles.heroGrowingText,
+              { fontSize: fs(11), lineHeight: fs(14), letterSpacing: sc(0.6) },
+            ]}
+            numberOfLines={2}
+          >
+            DAY {daysGrown} OF BECOMING BETTER
+          </Text>
+        </View>
       </View>
 
       <View
@@ -467,7 +591,7 @@ function HeroCard() {
           right: sc(2),
           top: 0,
           bottom: 0,
-          width: sc(205),
+          width: sc(188),
           alignItems: 'center',
           justifyContent: 'flex-end',
           overflow: 'hidden',
@@ -477,12 +601,12 @@ function HeroCard() {
         <View
           style={{
             position: 'absolute',
-            top: sc(-18),
-            transform: [{ translateX: sc(28) }]
+            top: sc(-16),
+            transform: [{ translateX: sc(26) }]
           }}
         >
           <Animated.View style={sunAnimatedStyle}>
-            <HeroSunSvg size={sc(205)} />
+            <HeroSunSvg size={sc(178)} />
           </Animated.View>
 
           <Animated.View
@@ -491,7 +615,7 @@ function HeroCard() {
               moonAnimatedStyle
             ]}
           >
-            <HeroMoonSvg size={sc(205)} />
+            <HeroMoonSvg size={sc(178)} />
           </Animated.View>
         </View>
 
@@ -501,7 +625,7 @@ function HeroCard() {
           style={{
             width: plantWidth,
             height: plantHeight,
-            marginBottom: sc(-11),
+            marginBottom: sc(-10),
           }}
         />
       </View>
@@ -509,47 +633,76 @@ function HeroCard() {
   );
 }
 
+function matchesScheduledDate(dueDate: string, dateKey: string, todayKey: string, tomorrowKey: string): boolean {
+  if (!dueDate) return false;
+  if (dueDate === dateKey) return true;
+  if (dueDate === 'Today') return dateKey === todayKey;
+  if (dueDate === 'Tomorrow') return dateKey === tomorrowKey;
+  return false;
+}
+
+function getTaskClockTime(time?: string): string {
+  const clean = time?.trim() || '';
+  return clean && clean !== 'No Time' ? clean : '';
+}
+
+function formatScheduledSummary(sorted: TaskItem[]): string {
+  if (sorted.length === 0) return 'Nothing scheduled';
+  const first = sorted[0];
+  const firstTime = getTaskClockTime(first.time);
+  if (sorted.length === 1) {
+    return firstTime ? `${first.title} · ${firstTime}` : first.title;
+  }
+  return firstTime
+    ? `${sorted.length} scheduled · ${first.title} ${firstTime}`
+    : `${sorted.length} scheduled · ${first.title}`;
+}
+
 function buildDayBloom(
   d: Date,
   allTasks: TaskItem[],
   allHabits: HabitItem[],
-  allMoods: Record<string, MoodType>
+  allMoods: Record<string, MoodType>,
+  todayKey: string,
+  tomorrowKey: string
 ): DayBloom {
   const dateKey = formatDateKey(d);
-  const now = new Date();
-  const isToday = d.toDateString() === now.toDateString();
+  const isToday = dateKey === todayKey;
   const mood = allMoods[dateKey] || undefined;
   const weekdays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
   const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-  const tasksOnDay = allTasks.filter((t) => {
-    if (t.completedAt && formatDateKey(new Date(t.completedAt)) === dateKey) {
-      return true;
-    }
-    if (isTaskDueToday(t.dueDate, dateKey)) {
-      return true;
-    }
-    return false;
-  });
-
-  const completedTasksOnDay = tasksOnDay.filter((t) => t.completed).length;
-  const completedHabitsOnDay = allHabits.filter((h) => h.completedDates && h.completedDates.includes(dateKey)).length;
-  const completedCount = completedTasksOnDay + completedHabitsOnDay;
-  const totalCount = tasksOnDay.length + (isToday ? allHabits.filter((h) => !h.paused).length : completedHabitsOnDay);
-
-  const hasItems = totalCount > 0;
-  const firstCompletedTask = tasksOnDay.find((t) => t.completed);
-  const firstHabit = allHabits.find((h) => h.completedDates && h.completedDates.includes(dateKey));
+  const scheduledTasks = allTasks
+    .filter((t) => matchesScheduledDate(t.dueDate, dateKey, todayKey, tomorrowKey))
+    .sort(
+      (a, b) => Number(Boolean(getTaskClockTime(b.time))) - Number(Boolean(getTaskClockTime(a.time)))
+    );
+  const scheduledIds = new Set(scheduledTasks.map((t) => t.id));
+  const extraCompletedTasks = allTasks.filter(
+    (t) => !scheduledIds.has(t.id) && t.completedAt && formatDateKey(new Date(t.completedAt)) === dateKey
+  );
+  const completedHabitsOnDay = allHabits.filter((h) => h.completedDates?.includes(dateKey)).length;
+  const scheduledDone = scheduledTasks.filter((t) => t.completed).length;
 
   return {
+    dateKey,
     day: d.getDate(),
+    monthIndex: d.getMonth(),
     weekday: weekdays[d.getDay()],
     dayName: dayNames[d.getDay()],
+    isToday,
+    isPast: dateKey < todayKey,
     mood,
-    tasksCompleted: completedCount,
-    tasksTotal: totalCount,
-    hasTasks: hasItems,
-    taskText: firstCompletedTask ? firstCompletedTask.title : (firstHabit ? firstHabit.name : undefined)
+    hasScheduled: scheduledTasks.length > 0,
+    scheduleSummary: formatScheduledSummary(scheduledTasks),
+    scheduledItems: scheduledTasks.map((t) => ({
+      id: t.id,
+      title: t.title,
+      time: getTaskClockTime(t.time),
+      completed: t.completed
+    })),
+    historyDone: scheduledDone + extraCompletedTasks.length + completedHabitsOnDay,
+    historyTotal: scheduledTasks.length + extraCompletedTasks.length + completedHabitsOnDay
   };
 }
 
@@ -559,7 +712,7 @@ export default function HomeScreen() {
   const { sc, fs } = useScale();
 
   const { todayMood, setDailyMood, allMoods } = useMoodStore();
-  const [selectedDay, setSelectedDay] = useState<number>(() => new Date().getDate());
+  const [selectedDayKey, setSelectedDayKey] = useState<string>(() => formatDateKey(new Date()));
   const [calendarVisible, setCalendarVisible] = useState(false);
   const [calendarViewDate, setCalendarViewDate] = useState(() => new Date());
   const [showPauseModal, setShowPauseModal] = useState(false);
@@ -575,7 +728,22 @@ export default function HomeScreen() {
   } = useTasksStore();
   const { journalEntries, dreamEntries } = useJournalStore();
   const { notes, dumpItems } = useFolders();
-  const { lastBackupAt, lastBackupPromptDismissedAt, update: updateAppSettings } = useSettings();
+  const { reducedMotion, lastBackupAt, lastBackupPromptDismissedAt, update: updateAppSettings } = useSettings();
+  const motionPolicy = reducedMotion ? ReduceMotion.Always : ReduceMotion.System;
+
+  const enterProgress = useSharedValue(reducedMotion ? 1 : 0);
+  useEffect(() => {
+    enterProgress.value = withTiming(1, {
+      duration: 240,
+      easing: Easing.out(Easing.quad),
+      reduceMotion: motionPolicy
+    });
+  }, [enterProgress, motionPolicy]);
+
+  const enterStyle = useAnimatedStyle(() => ({
+    opacity: enterProgress.value,
+    transform: [{ translateY: (1 - enterProgress.value) * 10 }]
+  }));
 
   const hasLocalData =
     allTasks.length > 0 ||
@@ -626,18 +794,23 @@ export default function HomeScreen() {
     };
   }, [allHabits, allTasks]);
 
-  const weekBlooms = useMemo(() => {
+  const { weekBlooms, todayKey, tomorrowKey } = useMemo(() => {
     const now = new Date();
+    const tKey = formatDateKey(now);
+    const tm = new Date(now);
+    tm.setDate(now.getDate() + 1);
+    const tmKey = formatDateKey(tm);
     const list: DayBloom[] = [];
     for (let offset = 6; offset >= 0; offset--) {
       const d = new Date(now);
       d.setDate(now.getDate() - offset);
-      list.push(buildDayBloom(d, allTasks, allHabits, allMoods));
+      list.push(buildDayBloom(d, allTasks, allHabits, allMoods, tKey, tmKey));
     }
-    return list;
+    return { weekBlooms: list, todayKey: tKey, tomorrowKey: tmKey };
   }, [allTasks, allHabits, allMoods]);
 
-  const currentSelectedRecord = weekBlooms.find((w) => w.day === selectedDay) ?? weekBlooms[weekBlooms.length - 1];
+  const currentSelectedRecord =
+    weekBlooms.find((w) => w.dateKey === selectedDayKey) ?? weekBlooms[weekBlooms.length - 1];
 
   const monthCells = useMemo(() => {
     const year = calendarViewDate.getFullYear();
@@ -653,11 +826,11 @@ export default function HomeScreen() {
 
     for (let d = 1; d <= daysInMonth; d++) {
       const cur = new Date(year, month, d);
-      cells.push(buildDayBloom(cur, allTasks, allHabits, allMoods));
+      cells.push(buildDayBloom(cur, allTasks, allHabits, allMoods, todayKey, tomorrowKey));
     }
 
     return cells;
-  }, [calendarViewDate, allTasks, allHabits, allMoods]);
+  }, [calendarViewDate, allTasks, allHabits, allMoods, todayKey, tomorrowKey]);
 
   const monthNames = [
     'January', 'February', 'March', 'April', 'May', 'June',
@@ -681,7 +854,8 @@ export default function HomeScreen() {
       contentContainerStyle={[styles.contentContainer, { paddingTop: insets.top + 16 }]}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.headerRow}>
+      <Animated.View style={enterStyle}>
+        <View style={styles.headerRow}>
         <Text style={[styles.greetingLargeText, { fontSize: fs(24) }]}>
           {getGreetingHeader()}
         </Text>
@@ -726,11 +900,14 @@ export default function HomeScreen() {
         ) : (
           <>
             {displayItems.map((item, index) => (
-              <React.Fragment key={`${item.kind}_${item.id}`}>
+              <Fragment key={`${item.kind}_${item.id}`}>
                 {index > 0 && <View style={styles.taskDivider} />}
                 <Pressable
                   style={[styles.taskItemRow, { paddingVertical: sc(9) }]}
                   onPress={() => {
+                    if (Platform.OS !== 'web') {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                    }
                     if (item.kind === 'habit') {
                       toggleHabit(item.id);
                     } else {
@@ -738,21 +915,13 @@ export default function HomeScreen() {
                     }
                   }}
                 >
-                  <View
-                    style={[
-                      styles.taskCircleButton,
-                      {
-                        width: sc(22),
-                        height: sc(22),
-                        borderRadius: sc(11),
-                        marginRight: sc(14),
-                        borderColor: Palette.warmApricot,
-                        backgroundColor: item.completed ? Palette.warmApricot : 'transparent'
-                      }
-                    ]}
-                  >
-                    {item.completed && <Check size={sc(13)} color="#0C0A09" strokeWidth={3} />}
-                  </View>
+                  <FocusCheckCircle
+                    checked={item.completed}
+                    size={sc(22)}
+                    iconSize={sc(13)}
+                    marginRight={sc(14)}
+                    reduceMotion={motionPolicy}
+                  />
 
                   <Text
                     style={[styles.taskLabelText, { fontSize: fs(14.5), flex: 1 }, item.completed && styles.taskLabelDone]}
@@ -781,7 +950,7 @@ export default function HomeScreen() {
                     </View>
                   )}
                 </Pressable>
-              </React.Fragment>
+              </Fragment>
             ))}
             {totalFocusCount > 4 && (
               <Pressable
@@ -803,9 +972,9 @@ export default function HomeScreen() {
         <Text style={[styles.sectionSubtitle, { fontSize: fs(13) }]}>How are you feeling today?</Text>
       </View>
 
-      <View style={[styles.cardSurfaceMood, { borderRadius: sc(20), paddingVertical: sc(12), paddingHorizontal: sc(6), marginBottom: sc(18) }]}>
+      <View style={[styles.cardSurfaceMood, { borderRadius: sc(20), paddingVertical: sc(10), paddingHorizontal: sc(8), marginBottom: sc(16) }]}>
         {moodRows.map((row, rowIdx) => (
-          <View key={rowIdx} style={styles.moodRow}>
+          <View key={rowIdx} style={[styles.moodRow, rowIdx > 0 && { marginTop: sc(4) }]}>
             {row.map((mood) => {
               const cfg = moodConfig[mood];
               const isSelected = todayMood === mood;
@@ -813,14 +982,20 @@ export default function HomeScreen() {
                 <Pressable
                   key={mood}
                   style={styles.moodItemContainer}
-                  onPress={() => setDailyMood(mood)}
+                  hitSlop={4}
+                  onPress={() => {
+                    if (Platform.OS !== 'web') {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                    }
+                    setDailyMood(mood);
+                  }}
                   accessibilityLabel={cfg.name}
                 >
-                  <View style={[styles.moodSvgWrapper, { width: sc(40), height: sc(40) }]}>
+                  <View style={[styles.moodSvgWrapper, { width: sc(34), height: sc(34) }]}>
                     <MoodCircleSvg
                       color={cfg.color}
                       isSelected={isSelected}
-                      size={sc(40)}
+                      size={sc(34)}
                     />
                   </View>
 
@@ -840,27 +1015,25 @@ export default function HomeScreen() {
 
         {todayMood && moodGuidance[todayMood] ? (
           <View style={styles.moodGuidanceBox}>
-            <View style={styles.moodGuidanceContent}>
-              <Text style={styles.moodGuidanceLine}>
-                {moodGuidance[todayMood].line}
+            <Text style={styles.moodGuidanceLine} numberOfLines={1} ellipsizeMode="tail">
+              {moodGuidance[todayMood].line}
+            </Text>
+            <Pressable
+              style={styles.moodGuidanceButton}
+              onPress={() => {
+                const item = moodGuidance[todayMood];
+                if (item.actionType === 'pause') {
+                  setShowPauseModal(true);
+                } else if (item.route) {
+                  router.push(item.route as any);
+                }
+              }}
+            >
+              <Text style={styles.moodGuidanceButtonText} numberOfLines={1}>
+                {moodGuidance[todayMood].actionText}
               </Text>
-              <Pressable
-                style={styles.moodGuidanceButton}
-                onPress={() => {
-                  const item = moodGuidance[todayMood];
-                  if (item.actionType === 'pause') {
-                    setShowPauseModal(true);
-                  } else if (item.route) {
-                    router.push(item.route as any);
-                  }
-                }}
-              >
-                <Text style={styles.moodGuidanceButtonText}>
-                  {moodGuidance[todayMood].actionText}
-                </Text>
-                <ChevronRight size={13} color="#0C0A09" />
-              </Pressable>
-            </View>
+              <ChevronRight size={12} color="#0C0A09" />
+            </Pressable>
           </View>
         ) : (
           <View style={styles.quickReadLinkRow}>
@@ -901,19 +1074,18 @@ export default function HomeScreen() {
       <View style={[styles.weeklyBloomCard, { borderRadius: sc(20), paddingHorizontal: sc(10), paddingTop: sc(14), paddingBottom: sc(16), marginBottom: sc(18) }]}>
         <View style={styles.weeklyColumnsRow}>
           {weekBlooms.map((wb) => {
-            const isSelected = selectedDay === wb.day;
+            const isSelected = currentSelectedRecord.dateKey === wb.dateKey;
             const flowerColor = wb.mood ? moodConfig[wb.mood].color : Palette.flowerNeutral;
-            const isToday = wb.day === new Date().getDate();
 
             return (
               <Pressable
-                key={wb.day}
+                key={wb.dateKey}
                 style={[
                   styles.weekdayColumn,
                   isSelected && styles.weekdayColumnSelected,
-                  isToday && !isSelected && styles.weekdayColumnToday
+                  wb.isToday && !isSelected && styles.weekdayColumnToday
                 ]}
-                onPress={() => setSelectedDay(wb.day)}
+                onPress={() => setSelectedDayKey(wb.dateKey)}
               >
                 <Text
                   style={[
@@ -929,14 +1101,14 @@ export default function HomeScreen() {
                   style={[
                     styles.dateNumberCircle,
                     isSelected && styles.dateNumberCircleSelected,
-                    isToday && !isSelected && styles.dateNumberCircleToday
+                    wb.isToday && !isSelected && styles.dateNumberCircleToday
                   ]}
                 >
                   <Text
                     style={[
                       styles.dateNumberText,
                       isSelected && styles.dateNumberTextSelected,
-                      isToday && !isSelected && styles.dateNumberTextToday,
+                      wb.isToday && !isSelected && styles.dateNumberTextToday,
                       { fontSize: fs(12.5) }
                     ]}
                   >
@@ -945,11 +1117,16 @@ export default function HomeScreen() {
                 </View>
 
                 <View style={[styles.flowerBloomSlot, { height: sc(26) }]}>
-                  <FigmaFlower color={flowerColor} size={sc(22)} />
+                  <BloomingFlower
+                    color={flowerColor}
+                    size={sc(22)}
+                    moodKey={wb.mood}
+                    reduceMotion={motionPolicy}
+                  />
                 </View>
 
                 <View style={styles.dotSlot}>
-                  {wb.hasTasks ? <View style={styles.taskDotIndicator} /> : null}
+                  {wb.hasScheduled ? <View style={styles.taskDotIndicator} /> : null}
                 </View>
               </Pressable>
             );
@@ -960,7 +1137,7 @@ export default function HomeScreen() {
 
         <View style={styles.selectedDayDetailRow}>
           <Text style={[styles.selectedDayDateTitle, { fontSize: fs(14) }]}>
-            {currentSelectedRecord.dayName}, {monthNames[new Date().getMonth()]} {currentSelectedRecord.day}
+            {currentSelectedRecord.dayName}, {monthNames[currentSelectedRecord.monthIndex]} {currentSelectedRecord.day}
           </Text>
           <View style={styles.selectedDayMetaBadges}>
             {currentSelectedRecord.mood && (
@@ -971,39 +1148,38 @@ export default function HomeScreen() {
               </View>
             )}
             <Text style={[styles.selectedDayMetaLabel, { fontSize: fs(11.5) }]}>
-              {currentSelectedRecord.day === new Date().getDate() ? 'Today' : 'Selected day'}
+              {currentSelectedRecord.isToday ? 'Today' : 'Selected day'}
             </Text>
           </View>
         </View>
 
-        <View style={styles.selectedDayTaskRow}>
+        <Pressable
+          style={styles.selectedDayTaskRow}
+          onPress={() => router.push('/tasks')}
+          disabled={!currentSelectedRecord.hasScheduled}
+        >
           <View
             style={[
-              styles.selectedDayTaskCheckCircle,
-              {
-                width: sc(18),
-                height: sc(18),
-                borderRadius: sc(9),
-                borderColor: currentSelectedRecord.hasTasks
-                  ? (currentSelectedRecord.tasksCompleted ?? 0) === (currentSelectedRecord.tasksTotal ?? 0) && (currentSelectedRecord.tasksTotal ?? 0) > 0
-                    ? '#D4A373'
-                    : '#A89E96'
-                  : 'rgba(255, 255, 255, 0.15)'
-              }
+              styles.scheduleDot,
+              !currentSelectedRecord.hasScheduled && styles.scheduleDotEmpty
             ]}
+          />
+          <Text
+            style={[
+              styles.selectedDayTaskText,
+              { fontSize: fs(13.5), flex: 1 },
+              !currentSelectedRecord.hasScheduled && styles.selectedDayTaskMuted
+            ]}
+            numberOfLines={1}
           >
-            {(currentSelectedRecord.tasksCompleted ?? 0) > 0 && (
-              <Check size={sc(10)} color="#D4A373" strokeWidth={2.8} />
-            )}
-          </View>
-          <Text style={[styles.selectedDayTaskText, { fontSize: fs(13.5) }]}>
-            {currentSelectedRecord.hasTasks
-              ? (currentSelectedRecord.tasksCompleted ?? 0) > 0
-                ? `${currentSelectedRecord.tasksCompleted} of ${currentSelectedRecord.tasksTotal} completed`
-                : `${currentSelectedRecord.tasksTotal} item${(currentSelectedRecord.tasksTotal ?? 0) === 1 ? '' : 's'} scheduled for this day`
-              : 'No habits or tasks for this day'}
+            {currentSelectedRecord.scheduleSummary}
           </Text>
-        </View>
+          {currentSelectedRecord.isPast && currentSelectedRecord.historyTotal > 0 && (
+            <Text style={[styles.selectedDayHistoryText, { fontSize: fs(11.5) }]}>
+              {currentSelectedRecord.historyDone} of {currentSelectedRecord.historyTotal} done
+            </Text>
+          )}
+        </Pressable>
       </View>
 
       <View style={{ marginBottom: sc(10) }}>
@@ -1014,45 +1190,35 @@ export default function HomeScreen() {
         <Pressable
           style={({ pressed }) => [
             styles.momentPill,
-            { minHeight: sc(56), paddingVertical: sc(8), borderRadius: sc(16), paddingHorizontal: sc(10) },
+            { minHeight: sc(44), paddingVertical: sc(7), borderRadius: sc(14), paddingHorizontal: sc(10) },
             pressed && styles.momentPillPressed,
           ]}
           onPress={() => setShowPauseModal(true)}
-          accessibilityLabel="The Pause (1 min breath)"
+          accessibilityLabel="The Pause"
         >
-          <View style={styles.momentIconWrap}>
-            <PauseCircle size={sc(18)} color={Palette.warmApricot} strokeWidth={1.8} />
+          <View style={[styles.momentIconWrap, { width: sc(28), height: sc(28) }]}>
+            <PauseCircle size={sc(16)} color={Palette.warmApricot} strokeWidth={1.8} />
           </View>
-          <View style={styles.momentTextCol}>
-            <Text style={[styles.momentTitle, { fontSize: fs(13), lineHeight: fs(16) }]} numberOfLines={1}>
-              The Pause
-            </Text>
-            <Text style={[styles.momentSubtitle, { fontSize: fs(11), lineHeight: fs(14) }]} numberOfLines={1}>
-              (1 min breath)
-            </Text>
-          </View>
+          <Text style={[styles.momentTitle, { fontSize: fs(13), flex: 1 }]} numberOfLines={1}>
+            The Pause
+          </Text>
         </Pressable>
 
         <Pressable
           style={({ pressed }) => [
             styles.momentPill,
-            { minHeight: sc(56), paddingVertical: sc(8), borderRadius: sc(16), paddingHorizontal: sc(10) },
+            { minHeight: sc(44), paddingVertical: sc(7), borderRadius: sc(14), paddingHorizontal: sc(10) },
             pressed && styles.momentPillPressed,
           ]}
           onPress={() => router.push('/notes/thought-dump' as any)}
-          accessibilityLabel="Thought Dump (free your mind)"
+          accessibilityLabel="Thought Dump"
         >
-          <View style={styles.momentIconWrap}>
-            <Feather size={sc(17)} color={Palette.flowerSage} strokeWidth={1.8} />
+          <View style={[styles.momentIconWrap, { width: sc(28), height: sc(28) }]}>
+            <Feather size={sc(15)} color={Palette.flowerSage} strokeWidth={1.8} />
           </View>
-          <View style={styles.momentTextCol}>
-            <Text style={[styles.momentTitle, { fontSize: fs(13), lineHeight: fs(16) }]} numberOfLines={1}>
-              Thought Dump
-            </Text>
-            <Text style={[styles.momentSubtitle, { fontSize: fs(11), lineHeight: fs(14) }]} numberOfLines={1}>
-              (free your mind)
-            </Text>
-          </View>
+          <Text style={[styles.momentTitle, { fontSize: fs(13), flex: 1 }]} numberOfLines={1}>
+            Thought Dump
+          </Text>
         </Pressable>
       </View>
 
@@ -1110,6 +1276,7 @@ export default function HomeScreen() {
           </Pressable>
         </View>
       )}
+      </Animated.View>
 
       <ThePauseModal
         visible={showPauseModal}
@@ -1188,11 +1355,11 @@ export default function HomeScreen() {
                   return <View key={`blank_${idx}`} style={styles.calendarCell} />;
                 }
                 const flowerColor = md.mood ? moodConfig[md.mood].color : Palette.flowerNeutral;
-                const isSelected = modalSelectedRecord?.day === md.day;
+                const isSelected = modalSelectedRecord?.dateKey === md.dateKey;
 
                 return (
                   <Pressable
-                    key={md.day}
+                    key={md.dateKey}
                     style={[
                       styles.calendarCell,
                       isSelected && styles.calendarCellSelected
@@ -1206,7 +1373,7 @@ export default function HomeScreen() {
                       <Text style={styles.cellDateText}>
                         {md.day}
                       </Text>
-                      {md.hasTasks ? (
+                      {md.hasScheduled ? (
                         <View style={styles.cellTaskDot} />
                       ) : null}
                     </View>
@@ -1234,19 +1401,66 @@ export default function HomeScreen() {
                       </Text>
                     </View>
                   </View>
-                  <Pressable onPress={() => setModalSelectedRecord(null)}>
-                    <X size={16} color="#A89E96" />
-                  </Pressable>
-                </View>
-
-                <View style={styles.summaryMetaRow}>
-                  <View style={styles.metaPill}>
-                    <CheckCircle2 size={13} color={Palette.warmApricot} />
-                    <Text style={styles.metaPillText}>
-                      {modalSelectedRecord.tasksCompleted ?? 0} completed
-                    </Text>
+                  <View style={styles.summaryTopRight}>
+                    {modalSelectedRecord.isPast && modalSelectedRecord.historyTotal > 0 && (
+                      <Text style={styles.selectedDayHistoryText}>
+                        {modalSelectedRecord.historyDone} of {modalSelectedRecord.historyTotal} done
+                      </Text>
+                    )}
+                    <Pressable onPress={() => setModalSelectedRecord(null)} hitSlop={8}>
+                      <X size={16} color="#A89E96" />
+                    </Pressable>
                   </View>
                 </View>
+
+                {modalSelectedRecord.scheduledItems.length === 0 ? (
+                  <View style={styles.summaryMetaRow}>
+                    <View style={styles.metaPill}>
+                      <View style={[styles.scheduleDot, styles.scheduleDotEmpty]} />
+                      <Text style={[styles.metaPillText, styles.selectedDayTaskMuted]}>
+                        Nothing scheduled
+                      </Text>
+                    </View>
+                  </View>
+                ) : (
+                  <ScrollView
+                    style={styles.summaryEventsList}
+                    nestedScrollEnabled
+                    showsVerticalScrollIndicator={false}
+                  >
+                    {modalSelectedRecord.scheduledItems.map((ev) => (
+                      <Pressable
+                        key={ev.id}
+                        style={styles.summaryEventRow}
+                        onPress={() => {
+                          setCalendarVisible(false);
+                          setModalSelectedRecord(null);
+                          router.push('/tasks');
+                        }}
+                      >
+                        <View
+                          style={[
+                            styles.scheduleDot,
+                            ev.completed && styles.scheduleDotEmpty
+                          ]}
+                        />
+                        <Text
+                          style={[
+                            styles.metaPillText,
+                            { flex: 1 },
+                            ev.completed && styles.taskLabelDone
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {ev.title}
+                        </Text>
+                        {ev.time ? (
+                          <Text style={styles.summaryEventTime}>{ev.time}</Text>
+                        ) : null}
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                )}
               </View>
             )}
           </View>
@@ -1300,13 +1514,12 @@ const styles = StyleSheet.create({
   heroQuoteSerif: {
     ...font('serif', '400'),
     color: '#FAF5EE',
-  },
-  heroClockWrapper: {
-    justifyContent: 'center',
+    includeFontPadding: false,
   },
   heroClockText: {
     ...font('mono', '400'),
-    color: '#EAE2D7',
+    color: '#E6D5BC',
+    includeFontPadding: false,
   },
   heroGrowingRow: {
     flexDirection: 'row',
@@ -1315,6 +1528,7 @@ const styles = StyleSheet.create({
   heroGrowingText: {
     ...font('mono', '400'),
     color: '#A89E96',
+    includeFontPadding: false,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -1385,12 +1599,12 @@ const styles = StyleSheet.create({
   moodRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 2,
   },
   moodItemContainer: {
     width: '25%',
     alignItems: 'center',
     justifyContent: 'center',
+    paddingVertical: 2,
   },
   moodSvgWrapper: {
     alignItems: 'center',
@@ -1398,8 +1612,9 @@ const styles = StyleSheet.create({
   },
   moodItemLabel: {
     ...font('sans', '400'),
-    marginTop: 4,
+    marginTop: 2,
     textAlign: 'center',
+    includeFontPadding: false,
   },
   viewMonthTabletButton: {
     flexDirection: 'row',
@@ -1535,19 +1750,29 @@ const styles = StyleSheet.create({
   selectedDayTaskRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
     paddingHorizontal: 8,
   },
-  selectedDayTaskCheckCircle: {
-    borderWidth: 1.8,
-    borderColor: '#D4A373',
-    backgroundColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
+  scheduleDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Palette.warmApricot,
+  },
+  scheduleDotEmpty: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
   },
   selectedDayTaskText: {
     ...font('sans', '400'),
     color: '#FAF5EE',
+  },
+  selectedDayTaskMuted: {
+    color: Palette.obsidianTextMuted,
+  },
+  selectedDayHistoryText: {
+    ...font('sans', '400'),
+    color: Palette.obsidianTextMuted,
+    marginLeft: 8,
   },
   takeMomentLabel: {
     ...font('sans', '600'),
@@ -1556,7 +1781,7 @@ const styles = StyleSheet.create({
   },
   momentPillsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'stretch',
   },
   momentPill: {
     flex: 1,
@@ -1572,8 +1797,6 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.985 }],
   },
   momentIconWrap: {
-    width: 30,
-    height: 30,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1581,18 +1804,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.05)',
   },
-  momentTextCol: {
-    flex: 1,
-    justifyContent: 'center',
-  },
   momentTitle: {
     ...font('serif', '500'),
     color: Palette.obsidianText,
-  },
-  momentSubtitle: {
-    ...font('sans', '400'),
-    color: Palette.obsidianTextMuted,
-    marginTop: 1,
   },
   discoverStripCard: {
     flexDirection: 'row',
@@ -1747,6 +1961,26 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     marginBottom: Spacing.sm,
   },
+  summaryTopRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  summaryEventsList: {
+    maxHeight: 112,
+    marginTop: Spacing.xs,
+  },
+  summaryEventRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 4,
+  },
+  summaryEventTime: {
+    ...font('mono', '400'),
+    fontSize: 11,
+    color: Palette.obsidianTextMuted,
+  },
   summaryTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1764,13 +1998,15 @@ const styles = StyleSheet.create({
   },
   summaryMetaRow: {
     flexDirection: 'row',
-    gap: Spacing.md,
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginTop: Spacing.xs,
   },
   metaPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    flex: 1,
+    gap: 8,
   },
   metaPillText: {
     ...font('sans', '400'),
@@ -1793,30 +2029,30 @@ const styles = StyleSheet.create({
     color: Palette.warmApricot,
   },
   moodGuidanceBox: {
-    marginTop: 10,
-    marginHorizontal: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: Radius.md,
-    backgroundColor: 'rgba(212, 163, 115, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(212, 163, 115, 0.18)',
-  },
-  moodGuidanceContent: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 10,
+    marginTop: 8,
+    marginHorizontal: 4,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: 'rgba(212, 163, 115, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.18)',
   },
   moodGuidanceLine: {
     ...font('sans', '400'),
     fontSize: 12,
     color: '#FAF5EE',
     flex: 1,
+    includeFontPadding: false,
   },
   moodGuidanceButton: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     gap: 3,
     paddingHorizontal: 10,
     paddingVertical: 5,
@@ -1827,14 +2063,15 @@ const styles = StyleSheet.create({
     ...font('sans', '600'),
     fontSize: 11,
     color: '#0C0A09',
+    includeFontPadding: false,
   },
   quickReadLinkRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    marginTop: 10,
-    paddingTop: 8,
+    gap: 8,
+    marginTop: 8,
+    paddingTop: 7,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.05)',
   },

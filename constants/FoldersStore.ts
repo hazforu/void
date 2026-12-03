@@ -142,10 +142,6 @@ export function getFoldersWithCounts(): FolderItem[] {
   });
 }
 
-export function getFolders(): FolderItem[] {
-  return getFoldersWithCounts();
-}
-
 export function getNotes(): NoteItem[] {
   return currentNotes;
 }
@@ -214,12 +210,6 @@ export function updateNote(id: string, updates: Partial<NoteItem>) {
 
 export function deleteNote(id: string) {
   currentNotes = currentNotes.filter((n) => n.id !== id);
-  notifyAll();
-  flushFoldersPersistence();
-}
-
-export function setAllNotes(notes: NoteItem[]) {
-  currentNotes = notes;
   notifyAll();
   flushFoldersPersistence();
 }

@@ -1,5 +1,5 @@
-import { getTasksState, formatLocalDate, MONTH_NAMES } from '@/constants/TasksStore';
-import { syncActivityLog, getActivityLog, ActivityLogEntry } from './activityLog';
+import { getTasksState, formatLocalDate } from '@/constants/TasksStore';
+import { syncActivityLog, getActivityLog } from './activityLog';
 
 export interface DayActivity {
   dayNumber: number;
@@ -17,10 +17,6 @@ export interface DayActivity {
 export interface ActivitySummary {
   totalActiveDays: number;
   activeDays: DayActivity[];
-  currentMonthName: string;
-  currentMonthActiveDays: number;
-  currentMonthTasksFinished: number;
-  currentMonthDiaryPagesWritten: number;
   hasGapFollowedByReturn: boolean;
   totalCompletedTasks: number;
   totalHabitCheckIns: number;
@@ -54,14 +50,14 @@ function resolveDayTitle(activity: {
   return { title: 'Small Step', quote: 'Every little step becomes part of your story.' };
 }
 
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 export function extractActivitySummary(): ActivitySummary {
   syncActivityLog();
   const log = getActivityLog();
   const tasksState = getTasksState();
 
   const now = new Date();
-  const currentMonthIdx = now.getMonth();
-  const currentMonthName = MONTH_NAMES[currentMonthIdx] || 'November';
 
   const dateMap = new Map<
     string,
@@ -121,7 +117,7 @@ export function extractActivitySummary(): ActivitySummary {
   const activeDays: DayActivity[] = sortedKeys.map((key, idx) => {
     const data = dateMap.get(key)!;
     const d = data.rawDate;
-    const mName = MONTH_NAMES[d.getMonth()] || 'Nov';
+    const mName = SHORT_MONTHS[d.getMonth()] || 'Nov';
     const dayNum = d.getDate();
     const dateLabel = `${mName} ${dayNum}`;
     const { title, quote } = resolveDayTitle(data);
@@ -140,19 +136,6 @@ export function extractActivitySummary(): ActivitySummary {
     };
   });
 
-  const currentMonthPrefix = `${now.getFullYear()}-${String(currentMonthIdx + 1).padStart(2, '0')}-`;
-  let currentMonthActive = 0;
-  let currentMonthTasks = 0;
-  let currentMonthDiary = 0;
-
-  activeDays.forEach((a) => {
-    if (a.dateKey.startsWith(currentMonthPrefix)) {
-      currentMonthActive += 1;
-      currentMonthTasks += a.tasksDone;
-      if (a.journalWritten) currentMonthDiary += 1;
-    }
-  });
-
   let hasGapFollowedByReturn = false;
   const todayKey = formatLocalDate(now);
   const todayIdx = activeDays.findIndex((a) => a.dateKey === todayKey);
@@ -169,10 +152,6 @@ export function extractActivitySummary(): ActivitySummary {
   return {
     totalActiveDays: activeDays.length,
     activeDays,
-    currentMonthName,
-    currentMonthActiveDays: currentMonthActive,
-    currentMonthTasksFinished: currentMonthTasks,
-    currentMonthDiaryPagesWritten: currentMonthDiary,
     hasGapFollowedByReturn,
     totalCompletedTasks: totalTasks,
     totalHabitCheckIns: totalHabits,

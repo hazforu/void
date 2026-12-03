@@ -250,10 +250,6 @@ export function getCleanPreviewLines(text: string): string[] {
         .filter(Boolean);
 }
 
-export function stripBlockPrefixes(text: string): string {
-    return getCleanPreviewLines(text).join(' ');
-}
-
 export interface TypographicListInfo {
     kind: ListStyleKind;
     prefix: string;

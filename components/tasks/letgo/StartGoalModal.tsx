@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   StyleSheet,
   View,
@@ -11,11 +11,12 @@ import {
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 import { PullableBottomSheet } from '@/components/PullableBottomSheet';
+import { MotivationPhotoField } from './MotivationAnchor';
 
 interface StartGoalModalProps {
   visible: boolean;
   onClose: () => void;
-  onStart: (behavior: string, targetDays: number, whyIStarted: string) => void;
+  onStart: (behavior: string, targetDays: number, whyIStarted: string, motivationPhoto?: string) => void;
 }
 
 const SUGGESTIONS = [
@@ -32,6 +33,7 @@ export function StartGoalModal({ visible, onClose, onStart }: StartGoalModalProp
   const [selectedDuration, setSelectedDuration] = useState<number | 'custom'>(30);
   const [customDays, setCustomDays] = useState('60');
   const [whyIStarted, setWhyIStarted] = useState('');
+  const [motivationPhoto, setMotivationPhoto] = useState<string | undefined>(undefined);
 
   const parsedCustomDays = parseInt(customDays, 10);
   const isCustomValid =
@@ -47,9 +49,10 @@ export function StartGoalModal({ visible, onClose, onStart }: StartGoalModalProp
 
   const handleStart = () => {
     if (!canSubmit) return;
-    onStart(behavior.trim(), targetDaysNumber, whyIStarted.trim());
+    onStart(behavior.trim(), targetDaysNumber, whyIStarted.trim(), motivationPhoto);
     setBehavior('');
     setWhyIStarted('');
+    setMotivationPhoto(undefined);
     setSelectedDuration(30);
     setCustomDays('60');
     onClose();
@@ -173,6 +176,11 @@ export function StartGoalModal({ visible, onClose, onStart }: StartGoalModalProp
           value={whyIStarted}
           onChangeText={setWhyIStarted}
           multiline
+        />
+
+        <MotivationPhotoField
+          photo={motivationPhoto}
+          onChange={setMotivationPhoto}
         />
 
         <Pressable

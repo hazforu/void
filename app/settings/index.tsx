@@ -17,6 +17,7 @@ import {
   Clock,
   Download,
   FolderOpen,
+  Info,
   Lock,
   ShieldCheck,
   Sparkles,
@@ -90,7 +91,7 @@ function MinimalSwitch({
     <Pressable
       onPress={() => {
         if (disabled) return;
-        Haptics.selectionAsync().catch(() => {});
+        Haptics.selectionAsync().catch(() => { });
         onValueChange(!value);
       }}
       disabled={disabled}
@@ -161,7 +162,15 @@ export default function SettingsScreen() {
   const [passphraseError, setPassphraseError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<SettingsDialogState | null>(null);
   const [progress, setProgress] = useState<BackupProgress | null>(null);
+  const [showDevHint, setShowDevHint] = useState(false);
   const lastProgressKey = useRef('');
+  const devHintTimerRef = useRef<any>(null);
+
+  useEffect(() => {
+    return () => {
+      if (devHintTimerRef.current) clearTimeout(devHintTimerRef.current);
+    };
+  }, []);
 
   const handleProgress = (p: BackupProgress) => {
     const key = `${p.label}:${Math.round(p.fraction * 100)}`;
@@ -317,7 +326,7 @@ export default function SettingsScreen() {
 
   const handleToggleReminders = (enabled: boolean) => {
     update({ gentleRemindersEnabled: enabled });
-    resyncAllReminders(enabled).catch(() => {});
+    resyncAllReminders(enabled).catch(() => { });
   };
 
   const handleToggleLock = async (next: boolean) => {
@@ -360,11 +369,38 @@ export default function SettingsScreen() {
           <ChevronLeft size={20} color="#D6CBC0" strokeWidth={2} />
         </Pressable>
         <Text style={styles.headerTitle}>Settings</Text>
-        <View style={styles.headerSpacer} />
+        <View style={styles.infoButtonWrap}>
+          <Pressable
+            style={styles.backButton}
+            onPress={() => {
+              setShowDevHint(false);
+              router.push('/settings/developer' as any);
+            }}
+            onHoverIn={() => setShowDevHint(true)}
+            onHoverOut={() => setShowDevHint(false)}
+            onLongPress={() => {
+              Haptics.selectionAsync().catch(() => { });
+              setShowDevHint(true);
+              if (devHintTimerRef.current) clearTimeout(devHintTimerRef.current);
+              devHintTimerRef.current = setTimeout(() => setShowDevHint(false), 1800);
+            }}
+            accessibilityLabel="Creator and Developer info"
+            accessibilityHint="Opens developer profile and contact details"
+          >
+            <Info size={18} color="#D6CBC0" strokeWidth={1.9} />
+          </Pressable>
+          {showDevHint && (
+            <View style={styles.infoTooltip} pointerEvents="none">
+              <Text style={styles.infoTooltipText} numberOfLines={1}>
+                Creator & Developer
+              </Text>
+            </View>
+          )}
+        </View>
       </View>
 
       <ScrollView
-        style={styles.container}
+        style={styles.root}
         contentContainerStyle={[styles.contentContainer, { paddingBottom: Math.max(insets.bottom, 24) + 28 }]}
         showsVerticalScrollIndicator={false}
       >
@@ -402,7 +438,7 @@ export default function SettingsScreen() {
                       <Pressable
                         key={opt.value}
                         onPress={() => {
-                          Haptics.selectionAsync().catch(() => {});
+                          Haptics.selectionAsync().catch(() => { });
                           update({ lockDelaySec: opt.value });
                         }}
                         accessibilityRole="button"
@@ -551,73 +587,73 @@ export default function SettingsScreen() {
 
         <View style={styles.aboutFooter}>
           <Text style={styles.aboutBrand}>VOID</Text>
-          <Text style={styles.aboutTagline}>v1.0.0 · Private by default</Text>
+          <Text style={styles.aboutTagline}>v1.0.0 · Your space to grow</Text>
         </View>
 
-      <BackupPassphraseModal
-        visible={passphraseModalVisible}
-        mode={passphraseMode}
-        filename={pendingRestoreSource?.filename}
-        busy={dataBusy}
-        progressLabel={progress ? `${progress.label}… ${Math.round(progress.fraction * 100)}%` : undefined}
-        externalError={passphraseError}
-        onClose={() => {
-          if (dataBusy) return;
-          setPassphraseModalVisible(false);
-          setPendingRestoreSource(null);
-          setPassphraseError(null);
-        }}
-        onSubmit={(passphrase) => {
-          if (passphraseMode === 'export') runExport(passphrase);
-          else if (pendingRestoreSource) finishRestore(pendingRestoreSource, passphrase);
-        }}
-        onExportUnencrypted={passphraseMode === 'export' ? () => runExport(undefined) : undefined}
-      />
+        <BackupPassphraseModal
+          visible={passphraseModalVisible}
+          mode={passphraseMode}
+          filename={pendingRestoreSource?.filename}
+          busy={dataBusy}
+          progressLabel={progress ? `${progress.label}… ${Math.round(progress.fraction * 100)}%` : undefined}
+          externalError={passphraseError}
+          onClose={() => {
+            if (dataBusy) return;
+            setPassphraseModalVisible(false);
+            setPendingRestoreSource(null);
+            setPassphraseError(null);
+          }}
+          onSubmit={(passphrase) => {
+            if (passphraseMode === 'export') runExport(passphrase);
+            else if (pendingRestoreSource) finishRestore(pendingRestoreSource, passphrase);
+          }}
+          onExportUnencrypted={passphraseMode === 'export' ? () => runExport(undefined) : undefined}
+        />
 
-      <Modal visible={dataBusy && !passphraseModalVisible && progress !== null} transparent animationType="fade">
-        <View style={styles.dialogBackdrop}>
-          <View style={styles.dialogCard}>
-            <Text style={styles.dialogTitle}>Working…</Text>
-            <Text style={styles.dialogMessage}>
-              {progress ? `${progress.label}… ${Math.round(progress.fraction * 100)}%` : ''}
-            </Text>
-          </View>
-        </View>
-      </Modal>
-
-      <Modal visible={dialog !== null} transparent animationType="fade" onRequestClose={() => setDialog(null)}>
-        <View style={styles.dialogBackdrop}>
-          <View style={styles.dialogCard}>
-            <Text style={styles.dialogTitle}>{dialog?.title}</Text>
-            <Text style={styles.dialogMessage}>{dialog?.message}</Text>
-            <View style={styles.dialogActions}>
-              {dialog?.onConfirm ? (
-                <>
-                  <Pressable style={styles.dialogCancelBtn} onPress={() => setDialog(null)}>
-                    <Text style={styles.dialogCancelText}>Cancel</Text>
-                  </Pressable>
-                  <Pressable
-                    style={[styles.dialogConfirmBtn, dialog.destructive && styles.dialogDestructiveBtn]}
-                    onPress={() => {
-                      const fn = dialog.onConfirm;
-                      setDialog(null);
-                      fn?.();
-                    }}
-                  >
-                    <Text style={[styles.dialogConfirmText, dialog.destructive && styles.dialogDestructiveText]}>
-                      {dialog.confirmLabel || 'Continue'}
-                    </Text>
-                  </Pressable>
-                </>
-              ) : (
-                <Pressable style={styles.dialogConfirmBtn} onPress={() => setDialog(null)}>
-                  <Text style={styles.dialogConfirmText}>OK</Text>
-                </Pressable>
-              )}
+        <Modal visible={dataBusy && !passphraseModalVisible && progress !== null} transparent animationType="fade">
+          <View style={styles.dialogBackdrop}>
+            <View style={styles.dialogCard}>
+              <Text style={styles.dialogTitle}>Working…</Text>
+              <Text style={styles.dialogMessage}>
+                {progress ? `${progress.label}… ${Math.round(progress.fraction * 100)}%` : ''}
+              </Text>
             </View>
           </View>
-        </View>
-      </Modal>
+        </Modal>
+
+        <Modal visible={dialog !== null} transparent animationType="fade" onRequestClose={() => setDialog(null)}>
+          <View style={styles.dialogBackdrop}>
+            <View style={styles.dialogCard}>
+              <Text style={styles.dialogTitle}>{dialog?.title}</Text>
+              <Text style={styles.dialogMessage}>{dialog?.message}</Text>
+              <View style={styles.dialogActions}>
+                {dialog?.onConfirm ? (
+                  <>
+                    <Pressable style={styles.dialogCancelBtn} onPress={() => setDialog(null)}>
+                      <Text style={styles.dialogCancelText}>Cancel</Text>
+                    </Pressable>
+                    <Pressable
+                      style={[styles.dialogConfirmBtn, dialog.destructive && styles.dialogDestructiveBtn]}
+                      onPress={() => {
+                        const fn = dialog.onConfirm;
+                        setDialog(null);
+                        fn?.();
+                      }}
+                    >
+                      <Text style={[styles.dialogConfirmText, dialog.destructive && styles.dialogDestructiveText]}>
+                        {dialog.confirmLabel || 'Continue'}
+                      </Text>
+                    </Pressable>
+                  </>
+                ) : (
+                  <Pressable style={styles.dialogConfirmBtn} onPress={() => setDialog(null)}>
+                    <Text style={styles.dialogConfirmText}>OK</Text>
+                  </Pressable>
+                )}
+              </View>
+            </View>
+          </View>
+        </Modal>
       </ScrollView>
     </View>
   );
@@ -632,6 +668,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.base,
     paddingBottom: 10,
     backgroundColor: Palette.obsidianBg,
+    zIndex: 20,
+  },
+  infoButtonWrap: {
+    position: 'relative',
+    zIndex: 25,
+  },
+  infoTooltip: {
+    position: 'absolute',
+    top: 42,
+    right: 0,
+    backgroundColor: '#1C1714',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.28)',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    minWidth: 132,
+    alignItems: 'center',
+    ...(Platform.OS === 'ios' ? { shadowColor: '#000', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.35, shadowRadius: 10 } : {}),
+  },
+  infoTooltipText: {
+    ...font('sans', '500'),
+    fontSize: 11.5,
+    color: '#FAF5EE',
   },
   backButton: {
     width: 36,
@@ -644,8 +704,6 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.07)',
   },
   headerTitle: { ...font('serif', '600'), fontSize: 20, color: Palette.obsidianText, letterSpacing: -0.2 },
-  headerSpacer: { width: 36 },
-  container: { flex: 1, backgroundColor: Palette.obsidianBg },
   contentContainer: { paddingHorizontal: Spacing.base, paddingTop: 8 },
   privacyPill: {
     flexDirection: 'row',

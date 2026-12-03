@@ -15,6 +15,7 @@ import { Spacing, font } from '@/constants/Theme';
 import { useFolders, FolderItem, NoteItem } from '@/constants/FoldersStore';
 import { deriveEntryDisplay, getCardSubtitle, getCardAccentEdgeStyle } from '@/constants/JournalStore';
 import { formatRelativeDayTag } from '@/utils/date';
+import { useFocusedHardwareBack } from '@/utils/useHardwareBack';
 import {
   FolderCard,
   CreateFolderModal,
@@ -41,6 +42,14 @@ export default function FoldersScreen() {
 
   const [noteEditorVisible, setNoteEditorVisible] = useState(false);
   const [editingNote, setEditingNote] = useState<NoteItem | null>(null);
+
+  useFocusedHardwareBack(() => {
+    if (selectedFolder) {
+      setSelectedFolder(null);
+      return true;
+    }
+    return false;
+  });
 
   const currentFolderNotes = selectedFolder
     ? notes.filter(

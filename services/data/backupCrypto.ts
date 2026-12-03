@@ -6,7 +6,6 @@ import { utf8ToBytes } from '@noble/hashes/utils.js';
 
 export const ENCRYPTED_BACKUP_FORMAT = 'void-encrypted-backup';
 export const ENCRYPTED_BACKUP_VERSION = 2;
-export const ENCRYPTED_BACKUP_VERSION_BINARY = 3;
 
 const DEFAULT_KDF_ITERATIONS = 100000;
 const NATIVE_KDF_ITERATIONS = 600000;

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   StyleSheet,
   View,
@@ -16,6 +16,7 @@ import { TodosTab } from '@/components/tasks/TodosTab';
 import { HabitsTab } from '@/components/tasks/HabitsTab';
 import { LetGoTab } from '@/components/tasks/LetGoTab';
 import { AddTaskSheet } from '@/components/tasks/AddTaskSheet';
+import { TasksSearchModal } from '@/components/tasks/TasksSearchModal';
 import { AnimatedPagerView, PagerTabBar, usePagerNav } from '@/components/navigation/PagerTabs';
 
 type PrimaryTab = 'todos' | 'habits' | 'letgo';
@@ -52,7 +53,6 @@ export default function TasksScreen() {
   const [activeTab, setActiveTab] = useState<PrimaryTab>('todos');
   const [showAddTaskSheet, setShowAddTaskSheet] = useState(false);
   const [showAddHabitModal, setShowAddHabitModal] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
   const [showSearchModal, setShowSearchModal] = useState(false);
 
   const pager = usePagerNav({
@@ -104,10 +104,6 @@ export default function TasksScreen() {
           toggleSubtask={toggleSubtask}
           updateTask={updateTask}
           deleteTask={deleteTask}
-          searchQuery={searchQuery}
-          setSearchQuery={setSearchQuery}
-          showSearchModal={showSearchModal}
-          setShowSearchModal={setShowSearchModal}
         />
       </View>
 
@@ -165,6 +161,16 @@ export default function TasksScreen() {
             completed: false
           });
         }}
+      />
+
+      <TasksSearchModal
+        visible={showSearchModal}
+        tasks={tasks}
+        habits={habits}
+        onClose={() => setShowSearchModal(false)}
+        onToggleTask={toggleTask}
+        onToggleHabit={toggleHabit}
+        onJumpToTab={pager.goTo}
       />
     </View>
   );

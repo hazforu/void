@@ -1,4 +1,3 @@
-import React from 'react';
 import { StyleSheet, View, Text, Pressable, Modal } from 'react-native';
 import { X, CheckCircle2, Sprout, BookOpen, ShieldCheck } from 'lucide-react-native';
 import { Palette } from '@/constants/Colors';

@@ -187,10 +187,11 @@ export function GrowSprite({
 
   useEffect(() => {
     if (Math.abs(progress.value - to) < 0.001) return;
-    progress.value = withDelay(
-      delay,
-      withTiming(to, { duration, easing: Easing.inOut(Easing.cubic) })
-    );
+    const timing = withTiming(to, {
+      duration,
+      easing: duration < 500 ? Easing.out(Easing.quad) : Easing.inOut(Easing.cubic)
+    });
+    progress.value = delay > 0 ? withDelay(delay, timing) : timing;
   }, [to, delay, duration, progress]);
 
   const n = frames.length;
@@ -261,13 +262,32 @@ interface TuftProps {
   y: number;
   scale: number;
   phase: number;
+  duration?: number;
 }
 
-export function Tuft({ src, w, h, dw, flip, from, to, wind, cam, x, y, scale, phase }: TuftProps) {
+export function Tuft({
+  src,
+  w,
+  h,
+  dw,
+  flip,
+  from,
+  to,
+  wind,
+  cam,
+  x,
+  y,
+  scale,
+  phase,
+  duration = 3200
+}: TuftProps) {
   const g = useSharedValue(from);
   useEffect(() => {
-    g.value = withTiming(to, { duration: 3200, easing: Easing.inOut(Easing.cubic) });
-  }, [to, g]);
+    g.value = withTiming(to, {
+      duration,
+      easing: duration < 500 ? Easing.out(Easing.quad) : Easing.inOut(Easing.cubic)
+    });
+  }, [to, duration, g]);
 
   const dwPx = dw * cam.s * scale;
   const dhPx = (dwPx * h) / w;
@@ -308,7 +328,8 @@ export function SoilBed({
   cam,
   x,
   y,
-  scale
+  scale,
+  duration = 3200
 }: {
   src: any;
   w: number;
@@ -319,11 +340,15 @@ export function SoilBed({
   x: number;
   y: number;
   scale: number;
+  duration?: number;
 }) {
   const p = useSharedValue(from);
   useEffect(() => {
-    p.value = withTiming(to, { duration: 3200, easing: Easing.inOut(Easing.cubic) });
-  }, [to, p]);
+    p.value = withTiming(to, {
+      duration,
+      easing: duration < 500 ? Easing.out(Easing.quad) : Easing.inOut(Easing.cubic)
+    });
+  }, [to, duration, p]);
   const dw = 190 * cam.s * scale;
   const dh = (dw * h) / w;
   const style = useAnimatedStyle(() => ({

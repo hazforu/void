@@ -168,6 +168,12 @@ function RootLayoutNav() {
           headerShown: false,
         }}
       />
+      <Stack.Screen
+        name="settings/developer"
+        options={{
+          headerShown: false,
+        }}
+      />
     </Stack>
   );
 }

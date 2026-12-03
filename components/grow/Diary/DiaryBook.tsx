@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
   StyleSheet,
   View,
@@ -9,11 +9,9 @@ import {
   Easing,
   Platform,
   Dimensions,
-  PanResponder,
   AccessibilityInfo
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path as SvgPath, Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import {
   ChevronLeft,
@@ -24,14 +22,13 @@ import {
   ShieldCheck,
   Flower2,
   Maximize2,
-  Minimize2,
-  Sparkles
+  Minimize2
 } from 'lucide-react-native';
-import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 import { useGardenStore } from '@/constants/GardenStore';
 import { useSettings } from '@/constants/SettingsStore';
-import { GardenDiaryMoment, DiaryDay } from '@/services/garden/deriveGarden';
+import { DiaryDay } from '@/services/garden/deriveGarden';
+import { useFocusedHardwareBack } from '@/utils/useHardwareBack';
 import { BookSpread, BookSpreadHandle } from './BookSpread';
 
 type SpreadPageType = 'contents' | 'day' | 'intro' | 'empty' | 'future';
@@ -44,7 +41,6 @@ interface SpreadPageData {
 }
 
 interface DiaryBookProps {
-  moments: GardenDiaryMoment[];
   onBack: () => void;
 }
 
@@ -68,7 +64,6 @@ const PLANT_ASSETS: Record<string, any> = {
 
 const BOOK_ASSETS = {
   coverClosed: require('@/assets/grow/diary/cover_closed.webp'),
-  coverHalfOpen: require('@/assets/grow/diary/cover_half_open.webp'),
   spreadOpen: require('@/assets/grow/diary/spread_open.webp'),
   pageRight: require('@/assets/grow/diary/page_right.webp'),
   pageLeft: require('@/assets/grow/diary/page_left.webp')
@@ -79,13 +74,12 @@ function getPlantAsset(stageId?: string) {
   return PLANT_ASSETS[stageId] || FALLBACK_PLANT;
 }
 
-export function DiaryBook({ moments, onBack }: DiaryBookProps) {
+export function DiaryBook({ onBack }: DiaryBookProps) {
   const insets = useSafeAreaInsets();
   const { derived } = useGardenStore();
   const rawDiaryDays = derived.diaryDays || [];
 
   const [isOpen, setIsOpen] = useState(false);
-  const [isOpening, setIsOpening] = useState(false);
   const [osReduceMotion, setOsReduceMotion] = useState(false);
   const { reducedMotion: appReduceMotion } = useSettings();
   const reduceMotion = osReduceMotion || appReduceMotion;
@@ -195,8 +189,13 @@ export function DiaryBook({ moments, onBack }: DiaryBookProps) {
     }
     triggerHaptic();
     setIsOpen(false);
-    setTimeout(onBack, reduceMotion ? 0 : 450);
+    setTimeout(onBack, reduceMotion ? 0 : 320);
   };
+
+  useFocusedHardwareBack(() => {
+    handleCloseBook();
+    return true;
+  });
 
   const flipToSpread = useCallback((newSpread: number, speed: number = 650) => {
     bookRef.current?.flipTo(newSpread, reduceMotion ? 0 : speed);
@@ -343,11 +342,8 @@ export function DiaryBook({ moments, onBack }: DiaryBookProps) {
 
   const renderSpreadPageContent = (
     type: 'contents' | 'day' | 'intro' | 'empty' | 'future',
-    rawDayIndex: number | null,
-    side: 'left' | 'right'
+    rawDayIndex: number | null
   ) => {
-    const isLeftSide = side === 'left';
-
     if (type === 'intro') {
       return (
         <View style={styles.spreadPageContent}>
@@ -492,7 +488,6 @@ export function DiaryBook({ moments, onBack }: DiaryBookProps) {
 
   const renderSinglePageFullView = (pageIdx: number) => {
     let day: DiaryDay | null = null;
-    let isIntro = false;
     let isContents = false;
 
     if (isZeroDays) {
@@ -651,8 +646,8 @@ export function DiaryBook({ moments, onBack }: DiaryBookProps) {
   const renderPage = (idx: number, side: 'left' | 'right') => {
     const d = getSpreadPageData(idx);
     return side === 'left'
-      ? renderSpreadPageContent(d.leftType, d.leftIndex, 'left')
-      : renderSpreadPageContent(d.rightType, d.rightIndex, 'right');
+      ? renderSpreadPageContent(d.leftType, d.leftIndex)
+      : renderSpreadPageContent(d.rightType, d.rightIndex);
   };
 
   const onPagePress = (side: 'left' | 'right') => {
@@ -835,54 +830,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingBottom: 20
   },
-  closedCoverContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#F5C77E',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.24,
-    elevation: 12
-  },
-  closedTouchWrap: {
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  closedCoverImage: {
-    width: 250,
-    height: 355
-  },
-  closedCoverHalfImage: {
-    position: 'absolute',
-    width: 320,
-    height: 208
-  },
   closedPagesSubtitle: {
     ...font('serif', '500'),
     fontSize: 13.5,
     color: '#C9A86A',
     letterSpacing: 0.5,
     marginTop: 18
-  },
-  spreadStageContainer: {
-    width: '100%',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  spreadBookOuterWrapper: {
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  spreadBookCanvas: {
-    borderRadius: 4,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 16 },
-    shadowOpacity: 0.45,
-    shadowRadius: 20,
-    elevation: 14
-  },
-  spreadPageTouchRegion: {
-    position: 'absolute',
-    overflow: 'hidden'
   },
   spreadPageContent: {
     flex: 1,
@@ -1033,38 +986,6 @@ const styles = StyleSheet.create({
     ...font('serif', '400'),
     fontSize: 8.5,
     color: '#7D6247'
-  },
-  underPageCastShadow: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(20, 12, 6, 0.45)',
-    borderRadius: 3
-  },
-  turningPageCanvas: {
-    position: 'absolute',
-    borderRadius: 3,
-    shadowColor: '#000000',
-    shadowOffset: { width: 4, height: 8 },
-    shadowOpacity: 0.4,
-    shadowRadius: 10,
-    elevation: 8,
-    overflow: 'hidden'
-  },
-  turningPageBackFace: {
-    transform: [{ scaleX: -1 }]
-  },
-  turningPageGradientShadow: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(35, 22, 12, 0.35)'
-  },
-  ribbonWrapper: {
-    position: 'absolute',
-    top: -2,
-    zIndex: 60,
-    shadowColor: '#000000',
-    shadowOffset: { width: 1, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 4,
-    elevation: 5
   },
   spreadBottomControls: {
     flexDirection: 'row',

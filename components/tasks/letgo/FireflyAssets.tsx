@@ -1,4 +1,3 @@
-import React from 'react';
 import Svg, {
   Circle,
   Ellipse,
@@ -142,23 +141,6 @@ export function FireflyBodySvg({
         strokeWidth={2}
         strokeLinecap="round"
       />
-    </Svg>
-  );
-}
-
-export function FireflySvg({
-  size = 32,
-  idPrefix = 'ff'
-}: {
-  size?: number;
-  idPrefix?: string;
-}) {
-  const height = Math.round((200 / 240) * size);
-
-  return (
-    <Svg width={size} height={height} viewBox="0 0 240 200">
-      <FireflyWingsSvg size={size} idPrefix={`${idPrefix}_w`} />
-      <FireflyBodySvg size={size} idPrefix={`${idPrefix}_b`} />
     </Svg>
   );
 }

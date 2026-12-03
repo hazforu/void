@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import {
   StyleSheet,
   View,
@@ -13,12 +13,15 @@ import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 import { SoftHeartSvg } from '@/components/TasksIllustrations';
 import { PullableBottomSheet } from '@/components/PullableBottomSheet';
+import { MotivationAnchorBanner } from './MotivationAnchor';
 
 interface SlipReflectionModalProps {
   visible: boolean;
   cleanStreakDays: number;
   totalCleanDays: number;
   bestStreak: number;
+  motivationPhoto?: string;
+  whyIStarted?: string;
   onClose: () => void;
   onSubmit: (trigger: string, note?: string) => void;
 }
@@ -39,6 +42,8 @@ export function SlipReflectionModal({
   cleanStreakDays,
   totalCleanDays,
   bestStreak,
+  motivationPhoto,
+  whyIStarted,
   onClose,
   onSubmit
 }: SlipReflectionModalProps) {
@@ -95,6 +100,12 @@ export function SlipReflectionModal({
             <Text style={styles.mainHeading}>
               It's okay. Let's understand what happened.
             </Text>
+
+            <MotivationAnchorBanner
+              photo={motivationPhoto}
+              whyIStarted={whyIStarted}
+              eyebrow="REMEMBER YOUR WHY"
+            />
 
             <Text style={styles.sectionLabel}>What triggered this?</Text>
             <View style={styles.chipsWrap}>

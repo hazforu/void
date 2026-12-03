@@ -93,29 +93,6 @@ export function resetActivityLog() {
   } catch {}
 }
 
-export function appendActivity(entry: {
-  id?: string;
-  dateKey: string;
-  type: ActivityType;
-  timestamp?: number;
-  label?: string;
-}) {
-  const log = loadActivityLog();
-  const entryId = entry.id || `act_${entry.type}_${entry.dateKey}_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-  if (log.some((item) => item.id === entryId)) {
-    return;
-  }
-  const newEntry: ActivityLogEntry = {
-    id: entryId,
-    dateKey: entry.dateKey,
-    type: entry.type,
-    timestamp: entry.timestamp || Date.now(),
-    label: entry.label
-  };
-  cachedLog = [...log, newEntry];
-  persistActivityLog();
-}
-
 export function syncActivityLog(): ActivityLogEntry[] {
   const log = loadActivityLog();
   const existingIds = new Set(log.map((item) => item.id));
@@ -219,11 +196,4 @@ export function syncActivityLog(): ActivityLogEntry[] {
   }
 
   return cachedLog || [];
-}
-
-export function clearActivityLogForReset() {
-  cachedLog = [];
-  try {
-    storage.removeItem(STORAGE_KEY_ACTIVITY_LOG);
-  } catch {}
 }

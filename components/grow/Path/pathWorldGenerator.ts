@@ -1,12 +1,12 @@
 import { PixelRatio } from 'react-native';
 
-export const FUTURE_PEEK_RATIO = 0.15;
+export const FUTURE_PEEK_RATIO = 0.26;
 
 export interface MarkerPoint {
   dayNumber: number;
   x: number;
   y: number;
-  markerType: 'stoneA' | 'stoneB' | 'milestone';
+  markerType: 'locked' | 'current' | 'done';
   isCurrent: boolean;
   isCompleted: boolean;
   isMilestone: boolean;
@@ -14,12 +14,13 @@ export interface MarkerPoint {
 
 export interface ChunkSlice {
   id: string;
-  chunkKey: 'path1' | 'path2' | 'path3' | 'path1Base' | 'path2Base' | 'path3Base';
+  chunkKey: 'path1' | 'path2' | 'path3';
   top: number;
   height: number;
   fullHeight: number;
   width: number;
-  isPartial: boolean;
+  imageOffsetTop: number;
+  isClipped: boolean;
   isFlipped: boolean;
 }
 
@@ -33,45 +34,35 @@ export interface GeneratedWorld {
   trailPathString: string;
 }
 
-const CHUNK_KEYS_OVERLAP: ChunkSlice['chunkKey'][] = [
-  'path1',
-  'path2',
-  'path3'
-];
-
-const CHUNK_KEYS_BASE: ChunkSlice['chunkKey'][] = [
-  'path1Base',
-  'path2Base',
-  'path3Base'
-];
+const CHUNK_KEYS: ChunkSlice['chunkKey'][] = ['path1', 'path2', 'path3'];
 
 const CHUNK_POINTS: [number, number][][] = [
   [
-    [0.544, 0.82],
-    [0.552, 0.72],
-    [0.609, 0.61],
-    [0.553, 0.49],
-    [0.6, 0.37],
-    [0.543, 0.25],
-    [0.609, 0.12]
-  ],
-  [
-    [0.609, 0.89],
-    [0.547, 0.76],
-    [0.505, 0.63],
-    [0.449, 0.5],
-    [0.448, 0.37],
-    [0.498, 0.24],
-    [0.502, 0.11]
+    [0.500, 0.89],
+    [0.611, 0.76],
+    [0.450, 0.63],
+    [0.471, 0.50],
+    [0.656, 0.37],
+    [0.554, 0.24],
+    [0.464, 0.11]
   ],
   [
     [0.506, 0.89],
-    [0.56, 0.76],
-    [0.564, 0.63],
-    [0.667, 0.5],
-    [0.555, 0.37],
-    [0.484, 0.24],
-    [0.561, 0.11]
+    [0.574, 0.76],
+    [0.547, 0.63],
+    [0.488, 0.49],
+    [0.634, 0.37],
+    [0.544, 0.24],
+    [0.462, 0.11]
+  ],
+  [
+    [0.460, 0.89],
+    [0.621, 0.76],
+    [0.567, 0.63],
+    [0.446, 0.50],
+    [0.623, 0.37],
+    [0.587, 0.24],
+    [0.468, 0.11]
   ]
 ];
 
@@ -96,7 +87,7 @@ function catmullRomToBezier(pts: { x: number; y: number }[]): string {
 }
 
 export function generatePathWorld(
-  daysCount: number,
+  activeDayNumbers: Set<number>,
   latestDayNumber: number,
   canvasWidth: number,
   screenHeight: number,
@@ -105,46 +96,40 @@ export function generatePathWorld(
   const currentDay = Math.max(1, latestDayNumber);
   const rawTileHeight = canvasWidth * (1672 / 941);
   const chunkHeight = Math.round(PixelRatio.roundToNearestPixel(rawTileHeight));
-  const overlap = Math.round(PixelRatio.roundToNearestPixel(28));
+  const overlap = Math.round(PixelRatio.roundToNearestPixel(canvasWidth * (56 / 941)));
   const effectiveHeight = chunkHeight - overlap;
   const futureZoneHeight = Math.round(PixelRatio.roundToNearestPixel(futurePeekRatio * screenHeight));
-  const bottomPadding = Math.round(PixelRatio.roundToNearestPixel(24));
 
   const currentChunkIdx = Math.floor((currentDay - 1) / 7);
   const currentPointIdx = (currentDay - 1) % 7;
   const currentNormPt = CHUNK_POINTS[currentChunkIdx % CHUNK_POINTS.length][currentPointIdx];
 
-  const currentDistFromBottom = currentChunkIdx * effectiveHeight + Math.round(chunkHeight * (1.0 - currentNormPt[1])) + bottomPadding;
+  const currentDistFromBottom =
+    (currentChunkIdx + 1) * effectiveHeight - Math.round(chunkHeight * currentNormPt[1]);
   const heightNeeded = currentDistFromBottom + futureZoneHeight;
   const totalHeight = Math.round(Math.max(screenHeight, heightNeeded));
-
-  const currentDayY = totalHeight - currentDistFromBottom;
-  const overlayHeight = Math.max(0, currentDayY - 20);
 
   const chunks: ChunkSlice[] = [];
   let c = 0;
   while (true) {
-    const tileBottom = totalHeight - c * effectiveHeight;
+    const tileBottom = totalHeight + overlap - c * effectiveHeight;
     if (tileBottom <= 0) break;
     const tileTop = tileBottom - chunkHeight;
-    const isPartial = tileTop < 0;
     const containerTop = Math.max(0, tileTop);
-    const containerHeight = isPartial ? tileBottom : chunkHeight;
-    const isBase = c === 0;
-
-    const chunkKey = isBase
-      ? CHUNK_KEYS_BASE[c % CHUNK_KEYS_BASE.length]
-      : CHUNK_KEYS_OVERLAP[c % CHUNK_KEYS_OVERLAP.length];
+    const containerBottom = Math.min(totalHeight, tileBottom);
+    const containerHeight = Math.max(0, containerBottom - containerTop);
+    const imageOffsetTop = tileTop - containerTop;
 
     chunks.push({
       id: `chunk_${c}`,
-      chunkKey,
+      chunkKey: CHUNK_KEYS[c % CHUNK_KEYS.length],
       top: containerTop,
       height: containerHeight,
       fullHeight: chunkHeight,
       width: canvasWidth,
-      isPartial,
-      isFlipped: c % 2 === 1
+      imageOffsetTop,
+      isClipped: tileTop < 0 || tileBottom > totalHeight,
+      isFlipped: false
     });
 
     c++;
@@ -157,26 +142,22 @@ export function generatePathWorld(
     const day = i + 1;
     const chunkIdx = Math.floor((day - 1) / 7);
     const pointIdx = (day - 1) % 7;
-    const chunkBottom = totalHeight - chunkIdx * effectiveHeight;
-    const chunkTop = chunkBottom - chunkHeight;
-    const isFlipped = chunkIdx % 2 === 1;
+    const chunkTop = totalHeight - (chunkIdx + 1) * effectiveHeight;
 
     const basePt = CHUNK_POINTS[chunkIdx % CHUNK_POINTS.length][pointIdx];
-    const normX = isFlipped ? 1.0 - basePt[0] : basePt[0];
-    const normY = basePt[1];
-
-    const x = Math.round(canvasWidth * normX);
-    const y = Math.round(chunkTop + chunkHeight * normY);
+    const x = Math.round(canvasWidth * basePt[0]);
+    const y = Math.round(chunkTop + chunkHeight * basePt[1]);
 
     const isCurrent = day === currentDay;
     const isCompleted = day < currentDay;
-    const isMilestone = day % 7 === 0 || day % 7 === 2;
+    const isMilestone = day % 7 === 0 || day === 2;
+    const hasActivity = activeDayNumbers.has(day);
 
-    let markerType: MarkerPoint['markerType'] = 'stoneA';
-    if (isMilestone || isCurrent) {
-      markerType = 'milestone';
-    } else {
-      markerType = day % 2 === 0 ? 'stoneB' : 'stoneA';
+    let markerType: MarkerPoint['markerType'] = 'locked';
+    if (isCurrent) {
+      markerType = 'current';
+    } else if (hasActivity || isMilestone) {
+      markerType = 'done';
     }
 
     markers.push({
@@ -192,6 +173,8 @@ export function generatePathWorld(
     trailPoints.push({ x, y });
   }
 
+  const currentDayY = markers[markers.length - 1]?.y ?? totalHeight - currentDistFromBottom;
+  const overlayHeight = Math.max(0, currentDayY - 20);
   const trailPathString = catmullRomToBezier(trailPoints);
 
   return {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View, Text, Pressable, Modal, TextInput } from 'react-native';
 import {
   FolderPlus,

@@ -1,4 +1,3 @@
-import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
@@ -32,7 +31,7 @@ const TAG_SPRITE = {
 
 export default function TopicScreen() {
   const insets = useSafeAreaInsets();
-  const { sc, fs, contentWidth } = useScale();
+  const { sc, fs } = useScale();
   const { id } = useLocalSearchParams<{ id: string }>();
   const topic = getTopic(id);
 

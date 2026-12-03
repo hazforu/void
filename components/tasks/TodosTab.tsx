@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import {
   StyleSheet,
   ScrollView,
@@ -40,10 +40,6 @@ export interface TodosTabProps {
   toggleSubtask: (taskId: string, subtaskId: string) => void;
   updateTask: (id: string, updates: Partial<TaskItem>) => void;
   deleteTask: (id: string) => void;
-  searchQuery: string;
-  setSearchQuery: (q: string) => void;
-  showSearchModal: boolean;
-  setShowSearchModal: (visible: boolean) => void;
 }
 
 export function TodosTab({
@@ -51,11 +47,7 @@ export function TodosTab({
   toggleTask,
   toggleSubtask,
   updateTask,
-  deleteTask,
-  searchQuery,
-  setSearchQuery,
-  showSearchModal,
-  setShowSearchModal
+  deleteTask
 }: TodosTabProps) {
   const insets = useSafeAreaInsets();
   const { sc, fs } = useScale();
@@ -92,20 +84,17 @@ export function TodosTab({
   }, [tasks, todayDateStr]);
 
   const filteredTasks = useMemo(() => {
-    let list = tasks;
     if (activeFilter === 'today') {
-      list = tasks.filter(isTodayItem);
-    } else if (activeFilter === 'upcoming') {
-      list = tasks.filter((t) => !isTaskDueToday(t.dueDate, todayDateStr) && !isTaskOverdue(t.dueDate, t.completed, todayDateStr) && !t.completed);
-    } else if (activeFilter === 'done') {
-      list = tasks.filter((t) => t.completed);
+      return tasks.filter(isTodayItem);
     }
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      list = list.filter((t) => t.title.toLowerCase().includes(q) || t.list.toLowerCase().includes(q));
+    if (activeFilter === 'upcoming') {
+      return tasks.filter((t) => !isTaskDueToday(t.dueDate, todayDateStr) && !isTaskOverdue(t.dueDate, t.completed, todayDateStr) && !t.completed);
     }
-    return list;
-  }, [tasks, activeFilter, searchQuery, todayDateStr]);
+    if (activeFilter === 'done') {
+      return tasks.filter((t) => t.completed);
+    }
+    return tasks;
+  }, [tasks, activeFilter, todayDateStr]);
 
   const groupedUpcoming = useMemo(() => {
     if (activeFilter !== 'upcoming') return [];
@@ -552,29 +541,6 @@ export function TodosTab({
           </>
         )}
       </PullableBottomSheet>
-
-      <PullableBottomSheet
-        visible={showSearchModal}
-        onClose={() => setShowSearchModal(false)}
-        avoidKeyboard
-      >
-        <Text style={[styles.sheetHeading, { fontSize: fs(18) }]}>Search Tasks</Text>
-        <TextInput
-          style={[styles.sheetTitleInput, { fontSize: fs(15) }]}
-          placeholder="Search by title or list..."
-          placeholderTextColor={Palette.obsidianTextSubtle}
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          autoFocus
-        />
-
-        <Pressable
-          style={styles.primarySaveButton}
-          onPress={() => setShowSearchModal(false)}
-        >
-          <Text style={[styles.primarySaveButtonText, { fontSize: fs(14) }]}>Done</Text>
-        </Pressable>
-      </PullableBottomSheet>
     </View>
   );
 }
@@ -857,29 +823,6 @@ const styles = StyleSheet.create({
   sheetActionText: {
     ...font('sans', '500'),
     color: Palette.obsidianText
-  },
-  sheetTitleInput: {
-    backgroundColor: Palette.obsidianSurface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Palette.obsidianBorder,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    ...font('sans', '400'),
-    color: Palette.obsidianText,
-    marginTop: 8
-  },
-  primarySaveButton: {
-    backgroundColor: Palette.ctaBg,
-    borderRadius: 14,
-    paddingVertical: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 18
-  },
-  primarySaveButtonText: {
-    ...font('sans', '600'),
-    color: Palette.ctaText
   },
   fixedTodoIllustrationWrapper: {
     position: 'absolute',

@@ -1,4 +1,4 @@
-import React from 'react';
+import { Fragment } from 'react';
 import { StyleSheet, View, Text, Pressable } from 'react-native';
 import { ChevronRight, Sprout, BookOpen } from 'lucide-react-native';
 import Svg, { Line } from 'react-native-svg';
@@ -11,28 +11,28 @@ interface DiaryPillProps {
 }
 
 export function DiaryPill({ onPress, pagesCount }: DiaryPillProps) {
+  const countLabel =
+    pagesCount === 0
+      ? 'No pages yet'
+      : `${pagesCount} ${pagesCount === 1 ? 'page' : 'pages'}`;
+
   return (
     <Pressable
-      style={styles.pillContainer}
+      style={styles.pillCard}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel="Open Garden Diary"
     >
-      <View style={styles.sproutGlowWrap}>
-        <View style={styles.sproutAmbientGlow} />
-        <BookOpen size={22} color={Palette.warmApricot} strokeWidth={2} />
+      <View style={styles.pillRow}>
+        <View style={styles.pillHeaderLeft}>
+          <BookOpen size={14} color={Palette.warmApricot} strokeWidth={2.1} />
+          <Text style={styles.pillTitleText}>Garden Diary</Text>
+        </View>
+        <View style={styles.pillHeaderRight}>
+          <Text style={styles.pillMetaText}>{countLabel}</Text>
+          <ChevronRight size={16} color="#9E928A" strokeWidth={1.8} />
+        </View>
       </View>
-
-      <View style={styles.textColumn}>
-        <Text style={styles.titleText}>Garden Diary</Text>
-        <Text style={styles.subtitleText}>
-          {pagesCount === 0
-            ? 'Your first page is waiting'
-            : `${pagesCount} ${pagesCount === 1 ? 'page written' : 'pages written'}`}
-        </Text>
-      </View>
-
-      <ChevronRight size={18} color="#9E928A" strokeWidth={1.8} />
     </Pressable>
   );
 }
@@ -61,18 +61,18 @@ export function PathPill({ onPress, latestDayNumber = 1 }: PathPillProps) {
 
   return (
     <Pressable
-      style={[styles.pillContainer, styles.pathPillContainer]}
+      style={[styles.pillCard, styles.pathPillCard]}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel="Open Your Path journey"
     >
       <View style={styles.pathHeaderRow}>
-        <View style={styles.pathHeaderLeft}>
+        <View style={styles.pillHeaderLeft}>
           <Sprout size={14} color={Palette.warmApricot} strokeWidth={2.1} />
-          <Text style={styles.pathTitleText}>Your Path</Text>
+          <Text style={styles.pillTitleText}>Your Path</Text>
         </View>
-        <View style={styles.pathHeaderRight}>
-          <Text style={styles.pathDayText}>Day {latest}</Text>
+        <View style={styles.pillHeaderRight}>
+          <Text style={styles.pillMetaText}>Day {latest}</Text>
           <ChevronRight size={16} color="#9E928A" strokeWidth={1.8} />
         </View>
       </View>
@@ -106,7 +106,7 @@ export function PathPill({ onPress, latestDayNumber = 1 }: PathPillProps) {
         {remainingDays.map((dayNum, idx) => {
           const isLast = dayNum === latest;
           return (
-            <React.Fragment key={dayNum}>
+            <Fragment key={dayNum}>
               {!showDashedGap && idx === 0 ? (
                 <View style={styles.solidConnectorLine} />
               ) : idx > 0 ? (
@@ -121,7 +121,7 @@ export function PathPill({ onPress, latestDayNumber = 1 }: PathPillProps) {
                   </Text>
                 </View>
               </View>
-            </React.Fragment>
+            </Fragment>
           );
         })}
       </View>
@@ -134,56 +134,24 @@ export function PathPill({ onPress, latestDayNumber = 1 }: PathPillProps) {
 }
 
 const styles = StyleSheet.create({
-  pillContainer: {
+  pillCard: {
     alignSelf: 'stretch',
     marginHorizontal: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
     backgroundColor: 'rgba(24, 19, 16, 0.92)',
-    borderRadius: 22,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: 'rgba(212, 163, 115, 0.22)',
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    marginTop: 12
-  },
-  sproutGlowWrap: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 14,
-    position: 'relative'
-  },
-  sproutAmbientGlow: {
-    position: 'absolute',
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(246, 201, 142, 0.15)'
-  },
-  textColumn: {
-    flex: 1
-  },
-  titleText: {
-    ...font('serif', '500'),
-    fontSize: 19,
-    color: '#FAF5EE',
-    letterSpacing: -0.2
-  },
-  subtitleText: {
-    ...font('sans', '400'),
-    fontSize: 14,
-    color: '#9E928A',
-    marginTop: 3
-  },
-  pathPillContainer: {
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    paddingVertical: 11,
     paddingHorizontal: 16,
-    borderRadius: 20,
+    paddingVertical: 17,
     marginTop: 10
+  },
+  pathPillCard: {
+    paddingVertical: 11
+  },
+  pillRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between'
   },
   pathHeaderRow: {
     flexDirection: 'row',
@@ -191,23 +159,23 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 8
   },
-  pathHeaderLeft: {
+  pillHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7
+    gap: 8
   },
-  pathHeaderRight: {
+  pillHeaderRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4
+    gap: 5
   },
-  pathTitleText: {
+  pillTitleText: {
     ...font('serif', '500'),
     fontSize: 16.5,
     color: '#FAF5EE',
     letterSpacing: -0.2
   },
-  pathDayText: {
+  pillMetaText: {
     ...font('mono', '400'),
     fontSize: 11,
     color: '#9E928A'

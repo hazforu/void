@@ -29,12 +29,6 @@ export const moodConfig: Record<MoodType, MoodConfigItem> = {
   Angry: { name: 'Angry', color: Palette.moodAngry },
 };
 
-export interface MoodRecord {
-  dateKey: string;
-  mood: MoodType;
-  updatedAt: string;
-}
-
 const STORAGE_KEY_MOODS = '@void_daily_moods_v1';
 
 let memoryMoods: Record<string, MoodType> = {};
@@ -95,14 +89,6 @@ function notify() {
 
 import { formatDateKey, getTodayDateKey } from '@/utils/date';
 export { formatDateKey, getTodayDateKey };
-
-export function getMoodForDate(dateKey: string): MoodType | null {
-  return memoryMoods[dateKey] || null;
-}
-
-export function getTodayMood(): MoodType | null {
-  return getMoodForDate(getTodayDateKey());
-}
 
 export function setDailyMood(mood: MoodType, dateKey: string = getTodayDateKey()): void {
   memoryMoods[dateKey] = mood;

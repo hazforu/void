@@ -282,21 +282,30 @@ async function buildBackupZipBytes(
   });
 
   const filenames = new Set<string>(await listJournalPhotoFiles());
+  const addPhotoValue = (val?: unknown) => {
+    if (typeof val === 'string') {
+      const name = extractJournalPhotoFilename(val);
+      if (isSafePhotoFilename(name)) filenames.add(name);
+    }
+  };
   const addPhotos = (items?: { photos?: (number | string)[] }[]) => {
     if (!Array.isArray(items)) return;
     for (const item of items) {
       if (!item || !Array.isArray(item.photos)) continue;
       for (const p of item.photos) {
-        if (typeof p === 'string') {
-          const name = extractJournalPhotoFilename(p);
-          if (isSafePhotoFilename(name)) filenames.add(name);
-        }
+        addPhotoValue(p);
       }
     }
   };
   addPhotos(payload.journalStore.journalEntries);
   addPhotos(payload.journalStore.dreamEntries);
   addPhotos(payload.foldersStore.notes);
+  addPhotoValue((payload.tasksStore?.reset as { motivationPhoto?: string } | undefined)?.motivationPhoto);
+  if (Array.isArray(payload.tasksStore?.archivedGoals)) {
+    for (const goal of payload.tasksStore.archivedGoals) {
+      addPhotoValue((goal as { motivationPhoto?: string } | undefined)?.motivationPhoto);
+    }
+  }
 
   const names = Array.from(filenames);
   const report = phase(onProgress, 0, 0.5, 'Collecting photos');

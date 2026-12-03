@@ -80,6 +80,7 @@ export interface ResetJourney {
   totalDays: number;
   startDate: string;
   whyIStarted: string;
+  motivationPhoto?: string;
   slips: SlipRecord[];
   completedDays: string[];
   earnedMilestones: number[];
@@ -807,7 +808,12 @@ export function recordUrgeResisted() {
   flushTasksPersistence();
 }
 
-export function setupResetJourney(behavior: string, targetDays: number, whyIStarted: string) {
+export function setupResetJourney(
+  behavior: string,
+  targetDays: number,
+  whyIStarted: string,
+  motivationPhoto?: string
+) {
   const todayStr = formatLocalDate(new Date());
   const newGoal: ResetJourney = {
     id: `r_${Date.now()}`,
@@ -818,6 +824,7 @@ export function setupResetJourney(behavior: string, targetDays: number, whyIStar
     totalDays: 1,
     startDate: todayStr,
     whyIStarted: whyIStarted.trim(),
+    motivationPhoto: motivationPhoto || undefined,
     slips: [],
     completedDays: [todayStr],
     earnedMilestones: [],

@@ -1,11 +1,9 @@
-import React from 'react';
 import {
   StyleSheet,
   View,
   Text,
   Pressable,
-  Modal,
-  Dimensions
+  Modal
 } from 'react-native';
 import { X, ArrowRight, Droplets, Flower2, BookOpen, Sparkles } from 'lucide-react-native';
 import { Palette } from '@/constants/Colors';
@@ -15,8 +13,6 @@ interface HowGardenGrowsSheetProps {
   visible: boolean;
   onClose: () => void;
 }
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export function HowGardenGrowsSheet({ visible, onClose }: HowGardenGrowsSheetProps) {
   const rows = [
@@ -162,10 +158,6 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(212, 163, 115, 0.25)',
     marginRight: 14,
     overflow: 'hidden'
-  },
-  rowImage: {
-    width: '85%',
-    height: '85%'
   },
   rowTextCol: {
     flex: 1
