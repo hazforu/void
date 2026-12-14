@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { AppState } from 'react-native';
-import { FontFamily } from './Theme';
-import { EditorBlock, FormatRange } from '@/components/richText';
+import { RichEntryFields } from './JournalStore';
 import { storage } from '@/services/storage/storageAdapter';
 import { formatRelativeDayTag, formatRelativeTimeLabel } from '@/utils/date';
 
@@ -13,26 +12,16 @@ export interface FolderItem {
   isWritingType?: boolean;
 }
 
-export interface NoteItem {
+export interface NoteItem extends RichEntryFields {
   id: string;
   folder?: string;
   title: string;
   preview: string;
   dateTag: string;
   categoryColor: string;
-  pinned?: boolean;
   createdAt?: string;
   updatedAt?: string;
   isWritingType?: boolean;
-  photos?: (number | string)[];
-  fontFamily?: FontFamily;
-  fontSize?: number;
-  dumpSnippets?: string[];
-  highlightSnippets?: string[];
-  boldSnippets?: string[];
-  italicSnippets?: string[];
-  formats?: FormatRange[];
-  blocks?: EditorBlock[];
 }
 
 export interface DumpItem {

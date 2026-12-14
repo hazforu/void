@@ -39,9 +39,10 @@ import {
   Caveat_600SemiBold,
   Caveat_700Bold,
 } from '@expo-google-fonts/caveat';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import 'react-native-reanimated';
 
@@ -51,6 +52,9 @@ import { useColorScheme } from '@/components/useColorScheme';
 import { MAX_APP_WIDTH } from '@/constants/Responsive';
 import { AppLockProvider } from '@/components/security/AppLockProvider';
 import { OnboardingModal } from '@/components/onboarding/OnboardingModal';
+import { SplashIntro } from '@/components/splash/SplashIntro';
+import { getSettings } from '@/constants/SettingsStore';
+import { initAnalytics, trackPath } from '@/services/analytics/analytics';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -61,6 +65,7 @@ export const unstable_settings = {
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  const [introDone, setIntroDone] = useState(() => !getSettings().hasCompletedOnboarding);
   const [loaded, error] = useFonts({
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
     Fraunces_400Regular,
@@ -96,6 +101,10 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
+    initAnalytics();
+  }, []);
+
+  useEffect(() => {
     if (error) {
       if (__DEV__) {
         console.warn('Font loading error:', error);
@@ -116,17 +125,23 @@ export default function RootLayout() {
 
   return (
     <View style={styles.outerContainer}>
+      <StatusBar style="light" />
       <View style={styles.canvasContainer}>
         <AppLockProvider>
           <RootLayoutNav />
-          <OnboardingModal />
+          {introDone && <OnboardingModal />}
         </AppLockProvider>
+        {!introDone && <SplashIntro onDone={() => setIntroDone(true)} />}
       </View>
     </View>
   );
 }
 
 function RootLayoutNav() {
+  const pathname = usePathname();
+  useEffect(() => {
+    trackPath(pathname);
+  }, [pathname]);
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme];
 

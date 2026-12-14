@@ -4,17 +4,16 @@ import { FontFamily } from './Theme';
 import { EditorBlock, FormatRange, getCleanPreviewLines } from '@/components/richText';
 import { storage } from '@/services/storage/storageAdapter';
 import { MoodType } from './MoodStore';
+import { trackCreated } from '@/services/analytics/analytics';
+import {
+  MONTH_NAMES,
+  WEEKDAY_NAMES,
+  WEEKDAY_NAMES_FULL,
+  formatRelativeDayTag,
+  formatTime12h
+} from '@/utils/date';
 
-export interface JournalEntry {
-  id: string;
-  title: string;
-  preview: string;
-  time?: string;
-  dateTag?: string;
-  createdAt: string;
-  updatedAt?: string;
-  mood?: MoodType;
-  moodColor?: string;
+export interface RichEntryFields {
   pinned?: boolean;
   photos?: (number | string)[];
   fontFamily?: FontFamily;
@@ -27,7 +26,36 @@ export interface JournalEntry {
   blocks?: EditorBlock[];
 }
 
-export interface DreamEntry {
+export function pickEditorFields(
+  data: { title: string; body: string } & RichEntryFields,
+  fallbackPinned?: boolean
+) {
+  return {
+    title: data.title,
+    preview: data.body,
+    pinned: data.pinned ?? fallbackPinned,
+    fontFamily: data.fontFamily,
+    fontSize: data.fontSize,
+    photos: data.photos,
+    dumpSnippets: data.dumpSnippets,
+    formats: data.formats,
+    blocks: data.blocks
+  };
+}
+
+export interface JournalEntry extends RichEntryFields {
+  id: string;
+  title: string;
+  preview: string;
+  time?: string;
+  dateTag?: string;
+  createdAt: string;
+  updatedAt?: string;
+  mood?: MoodType;
+  moodColor?: string;
+}
+
+export interface DreamEntry extends RichEntryFields {
   id: string;
   title: string;
   preview: string;
@@ -37,16 +65,6 @@ export interface DreamEntry {
   theme: 'lucid' | 'happy' | 'nightmare' | 'recurring' | 'memories' | 'surreal';
   mood?: MoodType;
   moodColor?: string;
-  pinned?: boolean;
-  photos?: (number | string)[];
-  fontFamily?: FontFamily;
-  fontSize?: number;
-  dumpSnippets?: string[];
-  highlightSnippets?: string[];
-  boldSnippets?: string[];
-  italicSnippets?: string[];
-  formats?: FormatRange[];
-  blocks?: EditorBlock[];
 }
 
 const STORAGE_KEY_JOURNAL = '@void_journal_entries_v1';
@@ -156,13 +174,17 @@ export function subscribeJournal(listener: () => void) {
 }
 
 export function setGlobalJournalEntries(updater: (prev: JournalEntry[]) => JournalEntry[]) {
+  const before = globalJournalEntries.length;
   globalJournalEntries = updater(globalJournalEntries);
+  if (globalJournalEntries.length > before) trackCreated('journal');
   notifyJournal();
   flushJournalPersistence();
 }
 
 export function setGlobalDreamEntries(updater: (prev: DreamEntry[]) => DreamEntry[]) {
+  const before = globalDreamEntries.length;
   globalDreamEntries = updater(globalDreamEntries);
+  if (globalDreamEntries.length > before) trackCreated('dream');
   notifyJournal();
   flushJournalPersistence();
 }
@@ -211,26 +233,19 @@ export function formatEntryTime(isoString?: string): string {
   if (!isoString) return '';
   const d = new Date(isoString);
   if (isNaN(d.getTime())) return '';
-  const now = new Date();
-  const diffMs = now.getTime() - d.getTime();
+  const diffMs = Date.now() - d.getTime();
   if (diffMs >= 0 && diffMs < 120000) {
     return 'Just now';
   }
-  let hours = d.getHours();
-  const minutes = String(d.getMinutes()).padStart(2, '0');
-  const ampm = hours >= 12 ? 'PM' : 'AM';
-  hours = hours % 12;
-  const hourStr = String(hours ? hours : 12);
-  return `${hourStr}:${minutes} ${ampm}`;
+  return formatTime12h(d);
 }
 
-export function getTimeOfDayTitle(isoString?: string): string {
+function getTimeOfDayTitle(isoString?: string): string {
   const raw = isoString ? new Date(isoString) : new Date();
   const d = isNaN(raw.getTime()) ? new Date() : raw;
-  const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const h = d.getHours();
   const part = h < 5 ? 'late night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 21 ? 'evening' : 'night';
-  return `${weekdays[d.getDay()]} ${part}`;
+  return `${WEEKDAY_NAMES_FULL[d.getDay()]} ${part}`;
 }
 
 export function deriveEntryDisplay(
@@ -279,33 +294,14 @@ export function formatFullDateTime(isoString?: string): string {
   if (!isoString) return 'Not available';
   const d = new Date(isoString);
   if (isNaN(d.getTime())) return 'Not available';
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  let hours = d.getHours();
-  const minutes = String(d.getMinutes()).padStart(2, '0');
-  const ampm = hours >= 12 ? 'PM' : 'AM';
-  hours = hours % 12;
-  const hourStr = String(hours ? hours : 12);
-  return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}, ${hourStr}:${minutes} ${ampm}`;
+  return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}, ${formatTime12h(d)}`;
 }
 
-export function formatEntryDateGroup(isoString?: string): string {
-  if (!isoString) return 'Older';
-  const d = new Date(isoString);
-  if (isNaN(d.getTime())) return 'Older';
-  const now = new Date();
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-  if (d.toDateString() === now.toDateString()) return 'Today';
-
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
-
-  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  if (d.getFullYear() === now.getFullYear()) {
-    return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]}`;
-  }
-  return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+function formatEntryDateGroup(isoString?: string): string {
+  const base = formatRelativeDayTag(isoString, 'Older');
+  if (base === 'Today' || base === 'Yesterday' || base === 'Older') return base;
+  const d = new Date(isoString!);
+  return d.getFullYear() === new Date().getFullYear() ? `${WEEKDAY_NAMES[d.getDay()]}, ${base}` : base;
 }
 
 export function groupEntriesByDate<T extends { createdAt?: string }>(

@@ -13,7 +13,12 @@ import { ChevronLeft, Plus } from 'lucide-react-native';
 import { Palette } from '@/constants/Colors';
 import { Spacing, font } from '@/constants/Theme';
 import { useFolders, FolderItem, NoteItem } from '@/constants/FoldersStore';
-import { deriveEntryDisplay, getCardSubtitle, getCardAccentEdgeStyle } from '@/constants/JournalStore';
+import {
+  deriveEntryDisplay,
+  getCardSubtitle,
+  getCardAccentEdgeStyle,
+  pickEditorFields
+} from '@/constants/JournalStore';
 import { formatRelativeDayTag } from '@/utils/date';
 import { useFocusedHardwareBack } from '@/utils/useHardwareBack';
 import {
@@ -77,37 +82,21 @@ export default function FoldersScreen() {
     const isWriting = Boolean(matchedFolder?.isWritingType);
     if (data.id) {
       updateNote(data.id, {
-        title: data.title,
-        preview: data.body,
+        ...pickEditorFields(data),
         folder: targetFolderName,
         isWritingType: isWriting,
         categoryColor: data.moodColor || '',
-        updatedAt: new Date().toISOString(),
-        pinned: data.pinned,
-        fontFamily: data.fontFamily,
-        fontSize: data.fontSize,
-        photos: data.photos,
-        dumpSnippets: data.dumpSnippets,
-        formats: data.formats,
-        blocks: data.blocks
+        updatedAt: new Date().toISOString()
       });
     } else {
       const nowIso = new Date().toISOString();
       addNote({
         folder: targetFolderName,
-        title: data.title,
-        preview: data.body,
+        ...pickEditorFields(data),
         dateTag: formatRelativeDayTag(nowIso),
         createdAt: nowIso,
         categoryColor: data.moodColor || '',
-        isWritingType: isWriting,
-        pinned: data.pinned,
-        fontFamily: data.fontFamily,
-        fontSize: data.fontSize,
-        photos: data.photos,
-        dumpSnippets: data.dumpSnippets,
-        formats: data.formats,
-        blocks: data.blocks
+        isWritingType: isWriting
       });
     }
     if (!options?.keepOpen) {

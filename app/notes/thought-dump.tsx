@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, ChevronLeft, Sparkles, Trash2 } from 'lucide-react-native';
+import { Check, ChevronLeft, Feather, Trash2 } from 'lucide-react-native';
 
 import { Palette } from '@/constants/Colors';
 import { font, Spacing, Radius } from '@/constants/Theme';
@@ -71,7 +71,7 @@ export default function ThoughtDumpScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.taglineBox}>
-          <Sparkles size={14} color={Palette.warmApricot} />
+          <Feather size={14} color={Palette.warmApricot} />
           <Text style={styles.tagline}>
             No title. No judgment. Just your thoughts.
           </Text>

@@ -45,7 +45,14 @@ import { Spacing, Radius, font } from '@/constants/Theme';
 import { useScale } from '@/constants/Responsive';
 import { useTasksStore, TaskItem, HabitItem } from '@/constants/TasksStore';
 import { useMoodStore, formatDateKey, MoodType, moodConfig } from '@/constants/MoodStore';
-import { isTaskDueToday } from '@/utils/date';
+import {
+  MONTH_NAMES,
+  MONTH_NAMES_FULL,
+  WEEKDAY_NAMES,
+  WEEKDAY_NAMES_FULL,
+  formatTime12h,
+  isTaskDueToday
+} from '@/utils/date';
 import { useGardenStore } from '@/constants/GardenStore';
 import { ThePauseModal } from '@/components/tasks/letgo/ThePauseModal';
 import { useSettings } from '@/constants/SettingsStore';
@@ -415,9 +422,7 @@ function getGreetingHeader(): string {
 }
 
 function formatHeroDateTag(d: Date = new Date()): string {
-  const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-  const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-  return `${days[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}`;
+  return `${WEEKDAY_NAMES[d.getDay()].toUpperCase()}, ${MONTH_NAMES[d.getMonth()].toUpperCase()} ${d.getDate()}`;
 }
 
 function isDayTime(d: Date = new Date()): boolean {
@@ -426,12 +431,7 @@ function isDayTime(d: Date = new Date()): boolean {
 }
 
 function formatHeroClock(d: Date = new Date()): string {
-  let hours = d.getHours();
-  const minutes = String(d.getMinutes()).padStart(2, '0');
-  const ampm = hours >= 12 ? 'PM' : 'AM';
-  hours = hours % 12;
-  const hourStr = String(hours ? hours : 12).padStart(2, '0');
-  return `${hourStr}:${minutes} ${ampm}`;
+  return formatTime12h(d, true);
 }
 
 const HERO_REFLECTIONS: string[] = [
@@ -670,7 +670,7 @@ function buildDayBloom(
   const isToday = dateKey === todayKey;
   const mood = allMoods[dateKey] || undefined;
   const weekdays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-  const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const dayNames = WEEKDAY_NAMES_FULL;
 
   const scheduledTasks = allTasks
     .filter((t) => matchesScheduledDate(t.dueDate, dateKey, todayKey, tomorrowKey))
@@ -832,11 +832,7 @@ export default function HomeScreen() {
     return cells;
   }, [calendarViewDate, allTasks, allHabits, allMoods, todayKey, tomorrowKey]);
 
-  const monthNames = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December'
-  ];
-  const calendarMonthTitle = `${monthNames[calendarViewDate.getMonth()]} ${calendarViewDate.getFullYear()}`;
+  const calendarMonthTitle = `${MONTH_NAMES_FULL[calendarViewDate.getMonth()]} ${calendarViewDate.getFullYear()}`;
 
   const handlePrevMonth = () => {
     setCalendarViewDate((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
@@ -1137,7 +1133,7 @@ export default function HomeScreen() {
 
         <View style={styles.selectedDayDetailRow}>
           <Text style={[styles.selectedDayDateTitle, { fontSize: fs(14) }]}>
-            {currentSelectedRecord.dayName}, {monthNames[currentSelectedRecord.monthIndex]} {currentSelectedRecord.day}
+            {currentSelectedRecord.dayName}, {MONTH_NAMES_FULL[currentSelectedRecord.monthIndex]} {currentSelectedRecord.day}
           </Text>
           <View style={styles.selectedDayMetaBadges}>
             {currentSelectedRecord.mood && (

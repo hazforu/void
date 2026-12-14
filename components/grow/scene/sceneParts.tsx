@@ -49,7 +49,7 @@ export interface Cam {
   oy: number;
 }
 
-const clamp01 = (v: number) => {
+export const clamp01 = (v: number) => {
   'worklet';
   return v < 0 ? 0 : v > 1 ? 1 : v;
 };
@@ -59,7 +59,7 @@ const smooth = (t: number) => {
 };
 
 export function perspective(y: number) {
-  const t = Math.max(0, Math.min(1, (y - 700) / 360));
+  const t = clamp01((y - 700) / 360);
   return 0.8 + 0.4 * t;
 }
 

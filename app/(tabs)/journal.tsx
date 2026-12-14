@@ -34,7 +34,6 @@ import {
   Info,
   Trash2
 } from 'lucide-react-native';
-import Svg, { Path, Circle } from 'react-native-svg';
 import { useFocusedHardwareBack } from '@/utils/useHardwareBack';
 
 import { Palette } from '@/constants/Colors';
@@ -49,7 +48,8 @@ import {
   getCardAccentEdgeStyle,
   formatFullDateTime,
   formatEntryTime,
-  groupEntriesByDate
+  groupEntriesByDate,
+  pickEditorFields
 } from '@/constants/JournalStore';
 import { useFolders } from '@/constants/FoldersStore';
 import {
@@ -59,7 +59,7 @@ import {
   CreateFolderModal,
   renderNoteFolderIcon
 } from '@/components/FolderCard';
-import { JournalEditor, JournalEditorSaveData } from '@/components/journal/JournalEditor';
+import { JournalEditor, JournalEditorSaveData, ThoughtDumpIcon } from '@/components/journal/JournalEditor';
 import { ThoughtDumpModal } from '@/components/journal/ThoughtDumpModal';
 import { AnimatedPagerView, PagerTabBar, usePagerNav } from '@/components/navigation/PagerTabs';
 import { EditorBlock } from '@/components/richText';
@@ -86,22 +86,6 @@ interface NoteItem {
   dumpSnippets?: string[];
   formats?: any[];
   blocks?: EditorBlock[];
-}
-
-function ThoughtDumpIcon({ size = 20, color = '#A89E96' }: { size?: number; color?: string }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M17.5 17a4.5 4.5 0 0 0 .5-8.97 6 6 0 0 0-11.83 1.5A4.5 4.5 0 0 0 7 17h10.5z"
-        stroke={color}
-        strokeWidth={1.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <Circle cx="8" cy="20.5" r="1.1" fill={color} />
-      <Circle cx="5.5" cy="21.5" r="0.8" fill={color} />
-    </Svg>
-  );
 }
 
 const HERO = {
@@ -234,40 +218,16 @@ export default function JournalScreen() {
         setJournalEntries((prev) =>
           prev.map((e) =>
             e.id === data.id
-              ? {
-                ...e,
-                title: data.title,
-                preview: data.body,
-                updatedAt: nowIso,
-                moodColor: data.moodColor,
-                pinned: data.pinned ?? e.pinned,
-                fontFamily: data.fontFamily,
-                fontSize: data.fontSize,
-                photos: data.photos,
-                dumpSnippets: data.dumpSnippets,
-                formats: data.formats,
-                blocks: data.blocks
-              }
+              ? { ...e, ...pickEditorFields(data, e.pinned), updatedAt: nowIso, moodColor: data.moodColor }
               : e
           )
         );
         if (!keepOpen) showToast('Entry updated');
       } else {
-        const newEntry: JournalEntry = {
-          id: `entry_${Date.now()}`,
-          title: data.title,
-          preview: data.body,
-          createdAt: nowIso,
-          moodColor: data.moodColor,
-          pinned: data.pinned,
-          fontFamily: data.fontFamily,
-          fontSize: data.fontSize,
-          photos: data.photos,
-          dumpSnippets: data.dumpSnippets,
-          formats: data.formats,
-          blocks: data.blocks
-        };
-        setJournalEntries((prev) => [newEntry, ...prev]);
+        setJournalEntries((prev) => [
+          { id: `entry_${Date.now()}`, ...pickEditorFields(data), createdAt: nowIso, moodColor: data.moodColor },
+          ...prev
+        ]);
         showToast('Entry saved');
       }
     } else if (editorType === 'dream') {
@@ -276,41 +236,27 @@ export default function JournalScreen() {
           prev.map((d) =>
             d.id === data.id
               ? {
-                ...d,
-                title: data.title,
-                preview: data.body,
-                updatedAt: nowIso,
-                theme: data.dreamTheme || d.theme,
-                moodColor: data.moodColor,
-                pinned: data.pinned ?? d.pinned,
-                fontFamily: data.fontFamily,
-                fontSize: data.fontSize,
-                photos: data.photos,
-                dumpSnippets: data.dumpSnippets,
-                formats: data.formats,
-                blocks: data.blocks
-              }
+                  ...d,
+                  ...pickEditorFields(data, d.pinned),
+                  updatedAt: nowIso,
+                  theme: data.dreamTheme || d.theme,
+                  moodColor: data.moodColor
+                }
               : d
           )
         );
         if (!keepOpen) showToast('Dream updated');
       } else {
-        const newDream: DreamEntry = {
-          id: `dream_${Date.now()}`,
-          title: data.title,
-          preview: data.body,
-          createdAt: nowIso,
-          theme: data.dreamTheme || 'lucid',
-          moodColor: data.moodColor,
-          pinned: data.pinned,
-          fontFamily: data.fontFamily,
-          fontSize: data.fontSize,
-          photos: data.photos,
-          dumpSnippets: data.dumpSnippets,
-          formats: data.formats,
-          blocks: data.blocks
-        };
-        setDreamEntries((prev) => [newDream, ...prev]);
+        setDreamEntries((prev) => [
+          {
+            id: `dream_${Date.now()}`,
+            ...pickEditorFields(data),
+            createdAt: nowIso,
+            theme: data.dreamTheme || 'lucid',
+            moodColor: data.moodColor
+          },
+          ...prev
+        ]);
         showToast('Dream saved');
       }
     } else {
@@ -323,45 +269,30 @@ export default function JournalScreen() {
           prev.map((n) =>
             n.id === data.id
               ? {
-                ...n,
-                title: data.title,
-                preview: data.body,
-                updatedAt: nowIso,
-                folder: data.folder,
-                isWritingType: isWriting,
-                categoryColor: data.moodColor || '',
-                pinned: data.pinned ?? n.pinned,
-                fontFamily: data.fontFamily,
-                fontSize: data.fontSize,
-                photos: data.photos,
-                dumpSnippets: data.dumpSnippets,
-                formats: data.formats,
-                blocks: data.blocks
-              }
+                  ...n,
+                  ...pickEditorFields(data, n.pinned),
+                  updatedAt: nowIso,
+                  folder: data.folder,
+                  isWritingType: isWriting,
+                  categoryColor: data.moodColor || ''
+                }
               : n
           )
         );
         if (!keepOpen) showToast('Note updated');
       } else {
-        const nowIso = new Date().toISOString();
-        const newNote: NoteItem = {
-          id: `note_${Date.now()}`,
-          folder: data.folder || folders[0]?.name || 'Ideas',
-          title: data.title,
-          preview: data.body,
-          dateTag: formatRelativeDayTag(nowIso),
-          createdAt: nowIso,
-          categoryColor: data.moodColor || '',
-          isWritingType: isWriting,
-          pinned: data.pinned,
-          fontFamily: data.fontFamily,
-          fontSize: data.fontSize,
-          photos: data.photos,
-          dumpSnippets: data.dumpSnippets,
-          formats: data.formats,
-          blocks: data.blocks
-        };
-        setNotes((prev) => [newNote, ...prev]);
+        setNotes((prev) => [
+          {
+            id: `note_${Date.now()}`,
+            folder: data.folder || folders[0]?.name || 'Ideas',
+            ...pickEditorFields(data),
+            dateTag: formatRelativeDayTag(nowIso),
+            createdAt: nowIso,
+            categoryColor: data.moodColor || '',
+            isWritingType: isWriting
+          },
+          ...prev
+        ]);
         showToast('Note saved');
       }
     }

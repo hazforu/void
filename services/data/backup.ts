@@ -31,7 +31,8 @@ import {
   exportGardenSettings,
   importGardenSettings,
   resetGardenStore,
-  resetGardenToBeginning
+  resetGardenToBeginning,
+  setGardenSyncSuspended
 } from '@/constants/GardenStore';
 import {
   exportActivityLog,
@@ -818,13 +819,18 @@ export function formatLastBackupLabel(lastBackupAt?: string): string {
 
 export async function eraseAllLocalData(): Promise<void> {
   await cancelAllScheduledNotifications();
-  resetStageUnlocks();
-  resetActivityLog();
-  resetJournalStore();
-  resetFoldersStore();
-  resetMoodStore();
-  resetTasksStore();
-  resetSettings();
-  resetGardenStore();
+  setGardenSyncSuspended(true);
+  try {
+    resetStageUnlocks();
+    resetActivityLog();
+    resetJournalStore();
+    resetFoldersStore();
+    resetMoodStore();
+    resetTasksStore();
+    resetSettings();
+  } finally {
+    setGardenSyncSuspended(false);
+    resetGardenStore();
+  }
   await clearAllJournalPhotos();
 }

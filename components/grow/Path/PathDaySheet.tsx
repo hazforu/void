@@ -1,8 +1,9 @@
-import { StyleSheet, View, Text, Pressable, Modal } from 'react-native';
-import { X, CheckCircle2, Sprout, BookOpen, ShieldCheck } from 'lucide-react-native';
+import { StyleSheet, View, Text } from 'react-native';
+import { CheckCircle2, Sprout, BookOpen, ShieldCheck } from 'lucide-react-native';
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 import { DayActivity } from '@/services/garden/activityAdapter';
+import { GrowSheetModal } from '@/components/grow/sheets/GrowSheetModal';
 
 interface PathDaySheetProps {
   day: DayActivity | null;
@@ -14,107 +15,62 @@ export function PathDaySheet({ day, visible, onClose }: PathDaySheetProps) {
   if (!day) return null;
 
   return (
-    <Modal
+    <GrowSheetModal
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
+      onClose={onClose}
+      closeLabel="Close day details"
+      headerMarginBottom={14}
+      headerLeft={
+        <View>
+          <Text style={styles.dayTitleText}>
+            Day {day.dayNumber} · {day.dayTitle}
+          </Text>
+          <Text style={styles.dateLabelText}>{day.dateLabel}</Text>
+        </View>
+      }
     >
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
-          <View style={styles.handleBar} />
-
-          <View style={styles.headerRow}>
-            <View>
-              <Text style={styles.dayTitleText}>
-                Day {day.dayNumber} · {day.dayTitle}
-              </Text>
-              <Text style={styles.dateLabelText}>{day.dateLabel}</Text>
-            </View>
-
-            <Pressable
-              onPress={onClose}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              style={styles.closeBtn}
-              accessibilityLabel="Close day details"
-            >
-              <X size={18} color="#A89E96" />
-            </Pressable>
+      <View style={styles.badgesRow}>
+        {day.habitsChecked > 0 && (
+          <View style={styles.badgeItem}>
+            <Sprout size={13} color={Palette.warmApricot} />
+            <Text style={styles.badgeText}>
+              {day.habitsChecked} {day.habitsChecked === 1 ? 'habit' : 'habits'}
+            </Text>
           </View>
+        )}
 
-          <View style={styles.badgesRow}>
-            {day.habitsChecked > 0 && (
-              <View style={styles.badgeItem}>
-                <Sprout size={13} color={Palette.warmApricot} />
-                <Text style={styles.badgeText}>
-                  {day.habitsChecked} {day.habitsChecked === 1 ? 'habit' : 'habits'}
-                </Text>
-              </View>
-            )}
-
-            {day.tasksDone > 0 && (
-              <View style={styles.badgeItem}>
-                <CheckCircle2 size={13} color={Palette.warmApricot} />
-                <Text style={styles.badgeText}>
-                  {day.tasksDone} {day.tasksDone === 1 ? 'task' : 'tasks'}
-                </Text>
-              </View>
-            )}
-
-            {day.journalWritten && (
-              <View style={styles.badgeItem}>
-                <BookOpen size={13} color={Palette.warmApricot} />
-                <Text style={styles.badgeText}>1 journal entry</Text>
-              </View>
-            )}
-
-            {day.urgesResisted > 0 && (
-              <View style={styles.badgeItem}>
-                <ShieldCheck size={13} color={Palette.warmApricot} />
-                <Text style={styles.badgeText}>Held firm</Text>
-              </View>
-            )}
+        {day.tasksDone > 0 && (
+          <View style={styles.badgeItem}>
+            <CheckCircle2 size={13} color={Palette.warmApricot} />
+            <Text style={styles.badgeText}>
+              {day.tasksDone} {day.tasksDone === 1 ? 'task' : 'tasks'}
+            </Text>
           </View>
+        )}
 
-          <View style={styles.quoteCard}>
-            <Text style={styles.quoteText}>"{day.reflectionQuote}"</Text>
+        {day.journalWritten && (
+          <View style={styles.badgeItem}>
+            <BookOpen size={13} color={Palette.warmApricot} />
+            <Text style={styles.badgeText}>1 journal entry</Text>
           </View>
-        </Pressable>
-      </Pressable>
-    </Modal>
+        )}
+
+        {day.urgesResisted > 0 && (
+          <View style={styles.badgeItem}>
+            <ShieldCheck size={13} color={Palette.warmApricot} />
+            <Text style={styles.badgeText}>Held firm</Text>
+          </View>
+        )}
+      </View>
+
+      <View style={styles.quoteCard}>
+        <Text style={styles.quoteText}>"{day.reflectionQuote}"</Text>
+      </View>
+    </GrowSheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(8, 6, 5, 0.75)',
-    justifyContent: 'flex-end'
-  },
-  sheetContainer: {
-    backgroundColor: '#16110E',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 163, 115, 0.3)',
-    paddingHorizontal: 22,
-    paddingTop: 12,
-    paddingBottom: 36
-  },
-  handleBar: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
-    alignSelf: 'center',
-    marginBottom: 16
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 14
-  },
   dayTitleText: {
     ...font('serif', '600'),
     fontSize: 20,
@@ -125,14 +81,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: Palette.obsidianTextMuted,
     marginTop: 2
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(40, 32, 26, 0.6)',
-    alignItems: 'center',
-    justifyContent: 'center'
   },
   badgesRow: {
     flexDirection: 'row',

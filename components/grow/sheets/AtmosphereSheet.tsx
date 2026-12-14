@@ -1,15 +1,10 @@
 import { type ComponentType } from 'react';
-import {
-  StyleSheet,
-  View,
-  Text,
-  Pressable,
-  Modal
-} from 'react-native';
-import { X, Sun, Sunrise, Moon, CloudRain } from 'lucide-react-native';
+import { StyleSheet, View, Text, Pressable } from 'react-native';
+import { Sun, Sunrise, Moon, CloudRain } from 'lucide-react-native';
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 import { AtmosphereType } from '@/constants/GardenStore';
+import { GrowSheetModal } from './GrowSheetModal';
 
 interface AtmosphereSheetProps {
   visible: boolean;
@@ -54,14 +49,6 @@ const ATMOSPHERE_CONFIG: Record<
   }
 };
 
-const ATMOSPHERES: { id: AtmosphereType; label: string; icon: React.ComponentType<any> }[] = [
-  { id: 'morning', label: 'Morning', icon: Sun },
-  { id: 'daylight', label: 'Daylight', icon: Sun },
-  { id: 'sunset', label: 'Sunset', icon: Sunrise },
-  { id: 'moonlit', label: 'Moonlit', icon: Moon },
-  { id: 'rainy', label: 'Rainy', icon: CloudRain }
-];
-
 export function AtmosphereSheet({
   visible,
   currentAtmosphere,
@@ -70,113 +57,60 @@ export function AtmosphereSheet({
 }: AtmosphereSheetProps) {
   const currentConfig = ATMOSPHERE_CONFIG[currentAtmosphere] || ATMOSPHERE_CONFIG.moonlit;
   const CurrentIcon = currentConfig.icon;
+  const entries = Object.entries(ATMOSPHERE_CONFIG) as [
+    AtmosphereType,
+    (typeof ATMOSPHERE_CONFIG)[AtmosphereType]
+  ][];
 
   return (
-    <Modal
+    <GrowSheetModal
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
+      onClose={onClose}
+      closeLabel="Close atmosphere sheet"
+      title="Atmosphere"
+      sheetStyle={styles.sheetAlign}
     >
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
-          <View style={styles.handleBar} />
+      <View style={[styles.previewCircleWrap, { borderColor: currentConfig.color }]}>
+        <View style={[styles.previewTintFill, { backgroundColor: currentConfig.bg }]} pointerEvents="none" />
+        <CurrentIcon size={54} color={currentConfig.color} strokeWidth={1.8} />
+      </View>
 
-          <View style={styles.headerRow}>
-            <Text style={styles.headerTitle}>Atmosphere</Text>
+      <View style={styles.pillsRow}>
+        {entries.map(([id, item]) => {
+          const isSelected = currentAtmosphere === id;
+          const IconComp = item.icon;
+
+          return (
             <Pressable
-              onPress={onClose}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              style={styles.closeBtn}
-              accessibilityLabel="Close atmosphere sheet"
+              key={id}
+              style={[styles.atmoPill, isSelected && styles.atmoPillSelected]}
+              onPress={() => onSelectAtmosphere(id)}
+              accessibilityRole="button"
+              accessibilityLabel={item.label}
             >
-              <X size={18} color="#A89E96" />
+              <IconComp
+                size={15}
+                color={isSelected ? Palette.warmApricot : '#9E928A'}
+                strokeWidth={isSelected ? 2.2 : 1.8}
+              />
+              <Text style={[styles.atmoPillText, isSelected && styles.atmoPillSelectedText]}>
+                {item.label}
+              </Text>
             </Pressable>
-          </View>
+          );
+        })}
+      </View>
 
-          <View style={[styles.previewCircleWrap, { borderColor: currentConfig.color }]}>
-            <View style={[styles.previewTintFill, { backgroundColor: currentConfig.bg }]} pointerEvents="none" />
-            <CurrentIcon size={54} color={currentConfig.color} strokeWidth={1.8} />
-          </View>
-
-          <View style={styles.pillsRow}>
-            {ATMOSPHERES.map((item) => {
-              const isSelected = currentAtmosphere === item.id;
-              const IconComp = item.icon;
-
-              return (
-                <Pressable
-                  key={item.id}
-                  style={[styles.atmoPill, isSelected && styles.atmoPillSelected]}
-                  onPress={() => onSelectAtmosphere(item.id)}
-                  accessibilityRole="button"
-                  accessibilityLabel={item.label}
-                >
-                  <IconComp
-                    size={15}
-                    color={isSelected ? Palette.warmApricot : '#9E928A'}
-                    strokeWidth={isSelected ? 2.2 : 1.8}
-                  />
-                  <Text style={[styles.atmoPillText, isSelected && styles.atmoPillSelectedText]}>
-                    {item.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          <Text style={styles.breatheSubtext}>
-            Let your garden breathe with you.
-          </Text>
-        </Pressable>
-      </Pressable>
-    </Modal>
+      <Text style={styles.breatheSubtext}>
+        Let your garden breathe with you.
+      </Text>
+    </GrowSheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(8, 6, 5, 0.78)',
-    justifyContent: 'flex-end'
-  },
-  sheetContainer: {
-    backgroundColor: '#16110E',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 163, 115, 0.3)',
-    paddingHorizontal: 22,
-    paddingTop: 12,
-    paddingBottom: 36,
+  sheetAlign: {
     alignItems: 'center'
-  },
-  handleBar: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
-    marginBottom: 16
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    width: '100%',
-    marginBottom: 18
-  },
-  headerTitle: {
-    ...font('serif', '600'),
-    fontSize: 20,
-    color: Palette.obsidianText
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(40, 32, 26, 0.6)',
-    alignItems: 'center',
-    justifyContent: 'center'
   },
   previewCircleWrap: {
     width: 160,

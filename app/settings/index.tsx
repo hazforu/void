@@ -11,18 +11,21 @@ import Animated, {
   withTiming
 } from 'react-native-reanimated';
 import {
+  Activity,
   Bell,
   ChevronLeft,
   ChevronRight,
   Clock,
+  Compass,
   Download,
   FolderOpen,
   Info,
   Lock,
+  MessageSquare,
   ShieldCheck,
-  Sparkles,
   Trash2,
-  Upload
+  Upload,
+  Waves
 } from 'lucide-react-native';
 
 import { Palette } from '@/constants/Colors';
@@ -31,6 +34,10 @@ import { useSettings, LockDelay } from '@/constants/SettingsStore';
 import { authenticate, getLockAvailability } from '@/services/security/biometrics';
 import { resyncAllReminders } from '@/constants/TasksStore';
 import { BackupPassphraseModal } from '@/components/settings/BackupPassphraseModal';
+import { VoidLogo } from '@/components/brand/VoidLogo';
+import { FeedbackModal } from '@/components/settings/FeedbackModal';
+import { openOnboardingTour } from '@/components/onboarding/OnboardingModal';
+import { onAnalyticsToggled } from '@/services/analytics/analytics';
 import {
   exportBackupData,
   pickAndroidBackupFolder,
@@ -149,6 +156,7 @@ export default function SettingsScreen() {
     lockDelaySec,
     reducedMotion,
     gentleRemindersEnabled,
+    analyticsEnabled,
     lastBackupAt,
     androidBackupFolderUri,
     update
@@ -158,6 +166,11 @@ export default function SettingsScreen() {
   const [passphraseModalVisible, setPassphraseModalVisible] = useState(false);
   const [passphraseMode, setPassphraseMode] = useState<'export' | 'import'>('export');
   const [exportDestination, setExportDestination] = useState<'share' | 'saf'>('share');
+  const [feedbackVisible, setFeedbackVisible] = useState(false);
+  const handleToggleAnalytics = (enabled: boolean) => {
+    update({ analyticsEnabled: enabled });
+    onAnalyticsToggled(enabled);
+  };
   const [pendingRestoreSource, setPendingRestoreSource] = useState<PickedBackupSource | null>(null);
   const [passphraseError, setPassphraseError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<SettingsDialogState | null>(null);
@@ -560,13 +573,60 @@ export default function SettingsScreen() {
 
           <View style={styles.settingRow}>
             <RowInfo
-              icon={<Sparkles size={15} color="#C7B9AB" strokeWidth={1.8} />}
+              icon={<Waves size={15} color="#C7B9AB" strokeWidth={1.8} />}
               title="Reduced Motion"
               sub="Soften transitions & garden effects"
             />
             <MinimalSwitch value={reducedMotion} onValueChange={(v) => update({ reducedMotion: v })} accessibilityLabel="Reduced Motion" />
           </View>
+
+          <View style={styles.divider} />
+
+          <Pressable
+            style={({ pressed }) => [styles.settingRow, pressed && styles.rowPressed]}
+            onPress={openOnboardingTour}
+            accessibilityRole="button"
+            accessibilityLabel="Replay welcome tour"
+          >
+            <RowInfo
+              icon={<Compass size={15} color="#C7B9AB" strokeWidth={1.8} />}
+              title="Welcome tour"
+              sub="Replay the introduction"
+            />
+            <ChevronRight size={16} color="#7A7068" />
+          </Pressable>
         </View>
+
+        <Text style={styles.groupEyebrow}>HELP VOID IMPROVE</Text>
+        <View style={styles.settingsGroup}>
+          <View style={styles.settingRow}>
+            <RowInfo
+              icon={<Activity size={15} color="#C7B9AB" strokeWidth={1.8} />}
+              title="Share anonymous usage"
+              sub="Never your writing, never your name"
+            />
+            <MinimalSwitch value={analyticsEnabled} onValueChange={handleToggleAnalytics} accessibilityLabel="Share anonymous usage" />
+          </View>
+
+          <View style={styles.divider} />
+
+          <Pressable
+            style={({ pressed }) => [styles.settingRow, pressed && styles.rowPressed]}
+            onPress={() => setFeedbackVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Send feedback"
+          >
+            <RowInfo
+              icon={<MessageSquare size={15} color="#C7B9AB" strokeWidth={1.8} />}
+              title="Send feedback"
+              sub="Ideas, bugs, anything on your mind"
+            />
+            <ChevronRight size={16} color="#7A7068" />
+          </Pressable>
+        </View>
+        <Text style={styles.analyticsFootnote}>
+          Harmless and anonymous. Void counts things like app opens, which screens are used and crashes, so it can get better. It never reads or sends anything you write.
+        </Text>
 
         <View style={styles.settingsGroup}>
           <Pressable
@@ -586,7 +646,7 @@ export default function SettingsScreen() {
         </View>
 
         <View style={styles.aboutFooter}>
-          <Text style={styles.aboutBrand}>VOID</Text>
+          <VoidLogo variant="wordmark" width={88} color="#968C83" />
           <Text style={styles.aboutTagline}>v1.0.0 · Your space to grow</Text>
         </View>
 
@@ -609,6 +669,8 @@ export default function SettingsScreen() {
           }}
           onExportUnencrypted={passphraseMode === 'export' ? () => runExport(undefined) : undefined}
         />
+
+        <FeedbackModal visible={feedbackVisible} onClose={() => setFeedbackVisible(false)} />
 
         <Modal visible={dataBusy && !passphraseModalVisible && progress !== null} transparent animationType="fade">
           <View style={styles.dialogBackdrop}>
@@ -772,8 +834,16 @@ const styles = StyleSheet.create({
   segmentedText: { ...font('sans', '500'), fontSize: 12, color: '#8E837A' },
   segmentedTextActive: { color: Palette.pillActiveText, fontWeight: '600' },
   aboutFooter: { alignItems: 'center', paddingTop: 8, paddingBottom: 20 },
-  aboutBrand: { ...font('serif', '600'), fontSize: 16, letterSpacing: 3, color: '#968C83' },
   aboutTagline: { ...font('sans', '400'), fontSize: 11.5, marginTop: 4, color: '#6E655E' },
+  analyticsFootnote: {
+    ...font('sans', '400'),
+    fontSize: 12,
+    lineHeight: 18,
+    color: '#7A7068',
+    paddingHorizontal: 6,
+    marginTop: -4,
+    marginBottom: 18,
+  },
   dialogBackdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.78)', justifyContent: 'center', padding: Spacing.lg },
   dialogCard: {
     backgroundColor: Palette.obsidianSurface,

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { storage } from '@/services/storage/storageAdapter';
+import { ANALYTICS_DEFAULT_ENABLED } from '@/constants/AnalyticsConfig';
 
 export type LockDelay = 0 | 60 | 300;
 
@@ -8,6 +9,7 @@ export interface AppSettings {
   lockDelaySec: LockDelay;
   reducedMotion: boolean;
   gentleRemindersEnabled: boolean;
+  analyticsEnabled: boolean;
   hasCompletedOnboarding: boolean;
   lastBackupAt?: string;
   lastBackupPromptDismissedAt?: string;
@@ -21,6 +23,7 @@ const DEFAULTS: AppSettings = {
   lockDelaySec: 0,
   reducedMotion: false,
   gentleRemindersEnabled: true,
+  analyticsEnabled: ANALYTICS_DEFAULT_ENABLED,
   hasCompletedOnboarding: false,
 };
 
@@ -46,6 +49,8 @@ function load(): AppSettings {
         lockDelaySec: p?.lockDelaySec === 60 || p?.lockDelaySec === 300 ? p.lockDelaySec : 0,
         reducedMotion: p?.reducedMotion === true,
         gentleRemindersEnabled: p?.gentleRemindersEnabled !== false,
+        analyticsEnabled:
+          typeof p?.analyticsEnabled === 'boolean' ? p.analyticsEnabled : ANALYTICS_DEFAULT_ENABLED,
         hasCompletedOnboarding:
           typeof p?.hasCompletedOnboarding === 'boolean'
             ? p.hasCompletedOnboarding

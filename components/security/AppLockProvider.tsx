@@ -1,10 +1,11 @@
-import React, {
+import {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useRef,
   useState,
+  type ReactNode,
 } from 'react';
 import {
   AppState,
@@ -21,6 +22,7 @@ import { Fingerprint, Lock } from 'lucide-react-native';
 
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
+import { VoidLogo } from '@/components/brand/VoidLogo';
 import { getSettings, updateSettings, useSettings } from '@/constants/SettingsStore';
 import {
   authenticate,
@@ -44,7 +46,7 @@ export const useAppLock = () => useContext(AppLockContext);
 
 const SUPPORTED = Platform.OS !== 'web';
 
-export function AppLockProvider({ children }: { children: React.ReactNode }) {
+export function AppLockProvider({ children }: { children: ReactNode }) {
   const { appLockEnabled } = useSettings();
 
   const [locked, setLocked] = useState<boolean>(() => SUPPORTED && getSettings().appLockEnabled);
@@ -159,6 +161,7 @@ export function AppLockProvider({ children }: { children: React.ReactNode }) {
             visible
             animationType="none"
             statusBarTranslucent
+            navigationBarTranslucent
             onRequestClose={() => {}}
           >
             <LockSurface locked={locked} label={label} message={message} onUnlock={unlock} />
@@ -187,7 +190,7 @@ function LockSurface({
         <View style={styles.iconRing}>
           <Lock size={22} color={Palette.warmApricot} strokeWidth={1.8} />
         </View>
-        <Text style={styles.brand}>VOID</Text>
+        <VoidLogo variant="symbol" width={64} style={styles.brandLogo} />
         <Text style={styles.tagline}>A little space to grow.</Text>
       </View>
 
@@ -230,11 +233,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 20,
   },
-  brand: {
-    ...font('serif', '700'),
-    fontSize: 26,
-    letterSpacing: 4,
-    color: Palette.obsidianText,
+  brandLogo: {
+    marginBottom: 4,
   },
   tagline: {
     ...font('sans', '400'),

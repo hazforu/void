@@ -57,7 +57,7 @@ export async function requestNotificationPermissions(): Promise<boolean> {
   }
 }
 
-export function parseTimeOfDay(timeStr: string): { hour: number; minute: number } | null {
+function parseTimeOfDay(timeStr: string): { hour: number; minute: number } | null {
   if (!timeStr || timeStr === 'None' || timeStr === 'No Time') return null;
   const match = timeStr.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
   if (!match) return null;
@@ -87,7 +87,7 @@ function getOffsetMinutes(reminderSetting: string): number | null {
   }
 }
 
-export function parseReminderDateTime(
+function parseReminderDateTime(
   dueDate: string,
   reminderSetting: string,
   taskTime?: string

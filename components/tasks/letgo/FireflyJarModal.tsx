@@ -13,7 +13,7 @@ import {
   Platform
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronLeft, Sparkles, X } from 'lucide-react-native';
+import { ChevronLeft, Sun, Sunrise, X } from 'lucide-react-native';
 
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
@@ -947,7 +947,7 @@ export function FireflyJarModal({
               </View>
             ) : (
               <View style={styles.hintCard}>
-                <Sparkles size={16} color={Palette.warmApricot} />
+                <Sun size={16} color={Palette.warmApricot} />
                 <Text style={styles.hintCardText}>
                   {unreleasedFireflies.length === 0
                     ? releasedFireflies.length > 0
@@ -970,7 +970,7 @@ export function FireflyJarModal({
               accessibilityLabel="Release fireflies to garden"
               accessibilityRole="button"
             >
-              <Sparkles
+              <Sunrise
                 size={18}
                 color={
                   unreleasedFireflies.length === 0 || isReleasing

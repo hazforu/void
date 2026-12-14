@@ -10,15 +10,16 @@ import { storage } from '@/services/storage/storageAdapter';
 
 export type AtmosphereType = 'morning' | 'daylight' | 'sunset' | 'moonlit' | 'rainy';
 
-export interface GardenStoreState {
+interface GardenStoreState {
   atmosphere: AtmosphereType;
   autoAtmosphere: boolean;
   derived: DerivedGardenState;
+  resetEpoch: number;
 }
 
 const STORAGE_KEY_SETTINGS = '@void_living_garden_settings_v1';
 
-export function getAutoAtmosphere(): AtmosphereType {
+function getAutoAtmosphere(): AtmosphereType {
   const now = new Date();
   const minutes = now.getHours() * 60 + now.getMinutes();
   if (minutes >= 360 && minutes < 720) return 'morning';
@@ -83,12 +84,19 @@ try {
 } catch {}
 
 let currentDerived = deriveGarden();
+let gardenResetEpoch = 0;
+let gardenSyncSuspended = false;
 
 let currentStoreState: GardenStoreState = {
   atmosphere: storedAutoAtmosphere ? getAutoAtmosphere() : storedAtmosphere,
   autoAtmosphere: storedAutoAtmosphere,
-  derived: currentDerived
+  derived: currentDerived,
+  resetEpoch: gardenResetEpoch
 };
+
+export function setGardenSyncSuspended(paused: boolean) {
+  gardenSyncSuspended = paused;
+}
 
 const storeListeners = new Set<(state: GardenStoreState) => void>();
 
@@ -103,6 +111,7 @@ function notifyStore() {
 }
 
 function recomputeDerived() {
+  if (gardenSyncSuspended) return;
   currentDerived = deriveGarden();
   currentStoreState = {
     ...currentStoreState,
@@ -119,7 +128,7 @@ subscribeJournal(() => {
   recomputeDerived();
 });
 
-export function setGardenAtmosphere(atmosphere: AtmosphereType) {
+function setGardenAtmosphere(atmosphere: AtmosphereType) {
   storedAtmosphere = atmosphere;
   storedAutoAtmosphere = false;
   currentStoreState = {
@@ -130,7 +139,7 @@ export function setGardenAtmosphere(atmosphere: AtmosphereType) {
   notifyStore();
 }
 
-export function setGardenAutoAtmosphere(enabled: boolean) {
+function setGardenAutoAtmosphere(enabled: boolean) {
   storedAutoAtmosphere = enabled;
   const atmo = enabled ? getAutoAtmosphere() : storedAtmosphere;
   currentStoreState = {
@@ -172,16 +181,19 @@ export function resetGardenStore() {
   }
   storedAtmosphere = 'moonlit';
   storedAutoAtmosphere = true;
+  gardenResetEpoch += 1;
   try {
     storage.removeItem(STORAGE_KEY_SETTINGS);
     storage.removeItem('@void_garden_unlocked_at_v1');
     storage.removeItem('@void_grow_scene_seen_v2');
     storage.removeItem('@void_grow_slots_v1');
   } catch {}
+  currentDerived = deriveGarden();
   currentStoreState = {
     atmosphere: getAutoAtmosphere(),
     autoAtmosphere: true,
-    derived: deriveGarden()
+    derived: currentDerived,
+    resetEpoch: gardenResetEpoch
   };
   storeListeners.forEach((fn) => fn(currentStoreState));
 }
@@ -206,7 +218,7 @@ export function useGardenStore() {
   };
 }
 
-export function subscribeGardenStore(listener: (state: GardenStoreState) => void) {
+function subscribeGardenStore(listener: (state: GardenStoreState) => void) {
   storeListeners.add(listener);
   return () => {
     storeListeners.delete(listener);

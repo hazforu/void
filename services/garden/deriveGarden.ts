@@ -122,7 +122,7 @@ export function deriveGarden(unlockData?: GardenUnlockData): DerivedGardenState 
   const summary = extractActivitySummary();
   const tasksState = getTasksState();
   const journalEntries = getJournalEntries();
-  const fallbackLaunch = getFirstLaunchDate();
+  const fallbackLaunch = journalEntries.length > 0 ? getFirstLaunchDate() : '';
 
   const data = unlockData || getGardenUnlockData();
   const unlockedAtMap = persistStageUnlocks(summary, data.unlockedAtMap);

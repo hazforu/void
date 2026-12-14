@@ -28,6 +28,27 @@ export const MONTH_NAMES_FULL = [
   'December'
 ];
 
+export const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+export const WEEKDAY_NAMES_FULL = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday'
+];
+
+export function formatTime12h(d: Date, padHour = false): string {
+  const rawHours = d.getHours();
+  const minutes = String(d.getMinutes()).padStart(2, '0');
+  const ampm = rawHours >= 12 ? 'PM' : 'AM';
+  const h12 = rawHours % 12 || 12;
+  const hourStr = padHour ? String(h12).padStart(2, '0') : String(h12);
+  return `${hourStr}:${minutes} ${ampm}`;
+}
+
 export function formatLocalDate(d: Date = new Date()): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -64,12 +85,7 @@ export function formatRelativeTimeLabel(createdAt?: string, fallback?: string): 
   if (diffMs >= 0 && diffMs < 60000) {
     return 'Just now';
   }
-  let hours = d.getHours();
-  const minutes = String(d.getMinutes()).padStart(2, '0');
-  const ampm = hours >= 12 ? 'PM' : 'AM';
-  hours = hours % 12;
-  const hourStr = String(hours ? hours : 12);
-  return `${hourStr}:${minutes} ${ampm}`;
+  return formatTime12h(d);
 }
 
 export function parseDateStringToDate(str: string): Date {
@@ -198,7 +214,7 @@ export function resolveDueDateToIso(dueSelection: string, exactDate?: string): s
   return dueSelection;
 }
 
-export interface CalendarDay {
+interface CalendarDay {
   year: number;
   month: number;
   day: number;
@@ -215,46 +231,26 @@ export function getCalendarMatrix(year: number, month: number): CalendarDay[] {
   const prevMonthDays = new Date(year, month, 0).getDate();
   const todayStr = formatLocalDate(new Date());
 
+  const pushDay = (y: number, m: number, day: number, isCurrentMonth: boolean) => {
+    const dateStr = formatLocalDate(new Date(y, m, day));
+    matrix.push({ year: y, month: m, day, dateStr, isCurrentMonth, isToday: dateStr === todayStr });
+  };
+
   for (let i = startingDayOfWeek - 1; i >= 0; i--) {
-    const d = prevMonthDays - i;
     const m = month === 0 ? 11 : month - 1;
     const y = month === 0 ? year - 1 : year;
-    const dateStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    matrix.push({
-      year: y,
-      month: m,
-      day: d,
-      dateStr,
-      isCurrentMonth: false,
-      isToday: dateStr === todayStr
-    });
+    pushDay(y, m, prevMonthDays - i, false);
   }
 
   for (let d = 1; d <= daysInMonth; d++) {
-    const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    matrix.push({
-      year,
-      month,
-      day: d,
-      dateStr,
-      isCurrentMonth: true,
-      isToday: dateStr === todayStr
-    });
+    pushDay(year, month, d, true);
   }
 
   const remaining = (7 - (matrix.length % 7)) % 7;
   for (let d = 1; d <= remaining; d++) {
     const m = month === 11 ? 0 : month + 1;
     const y = month === 11 ? year + 1 : year;
-    const dateStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    matrix.push({
-      year,
-      month,
-      day: d,
-      dateStr,
-      isCurrentMonth: false,
-      isToday: dateStr === todayStr
-    });
+    pushDay(y, m, d, false);
   }
 
   return matrix;

@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import { StyleSheet, View, Text, ScrollView, Pressable, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,6 +27,7 @@ export default function GardenScreen() {
   const calculatedHeroHeight = Math.max(340, Math.round(windowHeight - insets.top - insets.bottom - 380));
 
   const {
+    state,
     derived,
     atmosphere,
     setAtmosphere
@@ -56,6 +57,12 @@ export default function GardenScreen() {
 
   const [isReplaying, setIsReplaying] = useState(false);
   const [replayDay, setReplayDay] = useState(1);
+
+  useEffect(() => {
+    setIsReplaying(false);
+    setReplayDay(1);
+    setCurrentView('main');
+  }, [state.resetEpoch]);
   const sliderWidthRef = useRef(0);
   const trackPageXRef = useRef(0);
   const lastReplayRef = useRef(1);
@@ -178,6 +185,7 @@ export default function GardenScreen() {
           >
             <View style={[styles.heroCardWrapper, { minHeight: calculatedHeroHeight }]}>
               <GardenScene
+                key={state.resetEpoch}
                 atmosphere={atmosphere}
                 habitFlowers={effectiveHabitFlowers}
                 stageIndex={effectiveStageInfo.stageIndex}

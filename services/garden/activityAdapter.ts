@@ -1,4 +1,5 @@
 import { getTasksState, formatLocalDate } from '@/constants/TasksStore';
+import { MONTH_NAMES } from '@/utils/date';
 import { syncActivityLog, getActivityLog } from './activityLog';
 
 export interface DayActivity {
@@ -49,8 +50,6 @@ function resolveDayTitle(activity: {
   }
   return { title: 'Small Step', quote: 'Every little step becomes part of your story.' };
 }
-
-const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export function extractActivitySummary(): ActivitySummary {
   syncActivityLog();
@@ -117,7 +116,7 @@ export function extractActivitySummary(): ActivitySummary {
   const activeDays: DayActivity[] = sortedKeys.map((key, idx) => {
     const data = dateMap.get(key)!;
     const d = data.rawDate;
-    const mName = SHORT_MONTHS[d.getMonth()] || 'Nov';
+    const mName = MONTH_NAMES[d.getMonth()] || 'Nov';
     const dayNum = d.getDate();
     const dateLabel = `${mName} ${dayNum}`;
     const { title, quote } = resolveDayTitle(data);

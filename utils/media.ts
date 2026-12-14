@@ -3,7 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 
 const JOURNAL_PHOTOS_SUBDIR = 'journal_photos/';
 
-export function getJournalPhotosDir(): string | null {
+function getJournalPhotosDir(): string | null {
   if (!FileSystem.documentDirectory) return null;
   return `${FileSystem.documentDirectory}${JOURNAL_PHOTOS_SUBDIR}`;
 }

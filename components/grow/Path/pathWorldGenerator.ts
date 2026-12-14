@@ -1,6 +1,6 @@
 import { PixelRatio } from 'react-native';
 
-export const FUTURE_PEEK_RATIO = 0.26;
+const FUTURE_PEEK_RATIO = 0.26;
 
 export interface MarkerPoint {
   dayNumber: number;
@@ -12,7 +12,7 @@ export interface MarkerPoint {
   isMilestone: boolean;
 }
 
-export interface ChunkSlice {
+interface ChunkSlice {
   id: string;
   chunkKey: 'path1' | 'path2' | 'path3';
   top: number;
@@ -24,7 +24,7 @@ export interface ChunkSlice {
   isFlipped: boolean;
 }
 
-export interface GeneratedWorld {
+interface GeneratedWorld {
   totalHeight: number;
   canvasWidth: number;
   currentDayY: number;

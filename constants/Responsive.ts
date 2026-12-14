@@ -1,6 +1,6 @@
 import { useWindowDimensions } from 'react-native';
 
-export const DESIGN_WIDTH = 390;
+const DESIGN_WIDTH = 390;
 export const MAX_APP_WIDTH = 480;
 
 export function useScale() {

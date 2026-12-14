@@ -41,7 +41,7 @@ export function openGroup(id: string) {
   router.push({ pathname: '/topics', params: { group: id } } as any);
 }
 
-export function goBack() {
+function goBack() {
   if (router.canGoBack()) router.back();
   else router.replace('/discover' as any);
 }

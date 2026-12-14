@@ -99,7 +99,7 @@ export function syncActivityLog(): ActivityLogEntry[] {
   const newEntries: ActivityLogEntry[] = [];
   const tasksState = getTasksState();
   const journalEntries = getJournalEntries();
-  const fallbackLaunch = getFirstLaunchDate();
+  const fallbackLaunch = journalEntries.length > 0 ? getFirstLaunchDate() : '';
   const now = new Date();
 
   tasksState.tasks.forEach((t) => {

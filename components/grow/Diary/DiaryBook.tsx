@@ -29,6 +29,7 @@ import { useGardenStore } from '@/constants/GardenStore';
 import { useSettings } from '@/constants/SettingsStore';
 import { DiaryDay } from '@/services/garden/deriveGarden';
 import { useFocusedHardwareBack } from '@/utils/useHardwareBack';
+import { MONTH_NAMES_FULL } from '@/utils/date';
 import { BookSpread, BookSpreadHandle } from './BookSpread';
 
 type SpreadPageType = 'contents' | 'day' | 'intro' | 'empty' | 'future';
@@ -238,17 +239,13 @@ export function DiaryBook({ onBack }: DiaryBookProps) {
   };
 
   const monthsSummary = useMemo(() => {
-    const MONTH_LABELS = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
-    ];
     const map = new Map<string, { monthName: string; count: number; firstSpread: number }>();
     rawDiaryDays.forEach((d, idx) => {
       const parts = (d.dateKey || '').split('-');
       let mName = 'Month';
       if (parts.length >= 2) {
         const mIdx = parseInt(parts[1], 10) - 1;
-        mName = MONTH_LABELS[mIdx] || 'Month';
+        mName = MONTH_NAMES_FULL[mIdx] || 'Month';
       }
       const pageNum = hasContents ? idx + 1 : idx;
       const targetSpread = Math.floor(pageNum / 2);

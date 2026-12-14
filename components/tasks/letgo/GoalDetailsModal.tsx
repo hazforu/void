@@ -23,6 +23,7 @@ import {
   getMilestonesForTarget
 } from '@/constants/TasksStore';
 import { PullableBottomSheet } from '@/components/PullableBottomSheet';
+import { MONTH_NAMES_FULL, WEEKDAY_NAMES } from '@/utils/date';
 import { MotivationPhotoField } from './MotivationAnchor';
 
 interface GoalDetailsModalProps {
@@ -34,23 +35,6 @@ interface GoalDetailsModalProps {
 }
 
 type DetailsTab = 'history' | 'triggers' | 'edit';
-
-const FULL_MONTH_NAMES = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December'
-];
-
-const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function GoalDetailsModal({
   visible,
@@ -172,7 +156,7 @@ export function GoalDetailsModal({
               <ChevronLeft size={18} color={Palette.obsidianTextMuted} />
             </Pressable>
             <Text style={styles.calendarMonthTitle}>
-              {FULL_MONTH_NAMES[calendarMonth]} {calendarYear}
+              {MONTH_NAMES_FULL[calendarMonth]} {calendarYear}
             </Text>
             <Pressable
               onPress={nextMonth}
@@ -198,7 +182,7 @@ export function GoalDetailsModal({
 
             {Array.from({ length: daysInMonth }).map((_, i) => {
               const dayNum = i + 1;
-              const dateStr = `${calendarYear}-${String(calendarMonth + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+              const dateStr = formatLocalDate(new Date(calendarYear, calendarMonth, dayNum));
               const isClean = completedSet.has(dateStr);
               const isSlip = slipDateSet.has(dateStr);
               const isTodayDate = dateStr === todayStr;

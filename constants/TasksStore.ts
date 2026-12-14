@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { AppState } from 'react-native';
 import { storage } from '@/services/storage/storageAdapter';
+import { trackCompleted, trackCreated } from '@/services/analytics/analytics';
 import {
   scheduleTaskReminder,
   scheduleHabitReminder,
@@ -91,6 +92,7 @@ export interface ResetJourney {
 
 import {
   MONTH_NAMES,
+  WEEKDAY_NAMES,
   formatLocalDate,
   parseDateStringToDate,
   getDaysDifference,
@@ -128,12 +130,10 @@ export function getMilestonesForTarget(targetDays: number): number[] {
   return [m1, m2, m3, targetDays];
 }
 
-const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
 export function isHabitScheduledOn(h: HabitItem, dateStr: string): boolean {
   if (h.paused) return false;
   const d = parseDateStringToDate(dateStr);
-  const name = DAY_NAMES[d.getDay()];
+  const name = WEEKDAY_NAMES[d.getDay()];
   if (!h.frequency || h.frequency === 'Daily') return true;
   if (h.frequency === 'Weekdays') return name !== 'Sat' && name !== 'Sun';
   if (h.frequency === 'Weekends') return name === 'Sat' || name === 'Sun';
@@ -530,6 +530,7 @@ export function toggleTaskCompletion(id: string) {
     )
   };
   notify();
+  if (willComplete) trackCompleted('task');
 }
 
 export function toggleSubtaskCompletion(taskId: string, subtaskId: string) {
@@ -574,6 +575,7 @@ export function addNewTask(taskData: Omit<TaskItem, 'id' | 'createdAt'>): TaskIt
     }).catch(() => {});
   }
 
+  trackCreated('task');
   return newTask;
 }
 
@@ -623,6 +625,8 @@ export function removeTask(id: string) {
 export function toggleHabitCompletion(id: string, targetDateStr?: string) {
   const todayStr = formatLocalDate(new Date());
   const dateToToggle = targetDateStr || todayStr;
+  const habitBefore = currentState.habits.find((h) => h.id === id);
+  const completingHabit = !!habitBefore && !habitBefore.completedDates.includes(dateToToggle);
   currentState = {
     ...currentState,
     habits: currentState.habits.map((habit) => {
@@ -647,6 +651,7 @@ export function toggleHabitCompletion(id: string, targetDateStr?: string) {
     })
   };
   notify();
+  if (completingHabit) trackCompleted('habit');
 }
 
 export const MAX_ACTIVE_GARDEN_HABITS = 6;
@@ -722,6 +727,7 @@ export function addNewHabit(habitData: Omit<HabitItem, 'id' | 'streak' | 'totalD
     }).catch(() => {});
   }
 
+  trackCreated('habit');
   return newHabit;
 }
 
@@ -814,6 +820,7 @@ export function setupResetJourney(
   whyIStarted: string,
   motivationPhoto?: string
 ) {
+  trackCreated('let_go_goal');
   const todayStr = formatLocalDate(new Date());
   const newGoal: ResetJourney = {
     id: `r_${Date.now()}`,

@@ -23,6 +23,7 @@ import {
   Tuft,
   Water,
   WetTint,
+  clamp01,
   perspective,
   useClock,
   useWind
@@ -81,8 +82,6 @@ function waterLevel(tasks: number) {
   }
   return 1;
 }
-
-const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 const SEEN_KEY = '@void_grow_scene_seen_v2';
 const SLOT_KEY = '@void_grow_slots_v1';
@@ -166,6 +165,7 @@ export function GardenScene({
   const flowerSig = habitFlowers.map((h) => `${h.habitId}:${h.checkIns}`).join('|');
   useEffect(() => {
     if (instant) return;
+    if (days === 0 && tasks === 0 && habitFlowers.length === 0) return;
     const t = setTimeout(() => {
       const cur: Seen = {
         days: Math.max(1, days),
@@ -176,7 +176,7 @@ export function GardenScene({
       seenRef.current = cur;
     }, 2500);
     return () => clearTimeout(t);
-  }, [days, tasks, flowerSig, instant]);
+  }, [days, tasks, flowerSig, instant, habitFlowers]);
 
   const storedSlotsRef = useRef<Record<string, number> | null>(null);
   if (storedSlotsRef.current === null) {
@@ -211,7 +211,7 @@ export function GardenScene({
     return next;
   }, [habitFlowers]);
   useEffect(() => {
-    if (!instant) writeJSON(SLOT_KEY, slots);
+    if (!instant && Object.keys(slots).length > 0) writeJSON(SLOT_KEY, slots);
   }, [slots, instant]);
 
   const wind = useWind();

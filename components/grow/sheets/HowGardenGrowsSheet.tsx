@@ -1,13 +1,8 @@
-import {
-  StyleSheet,
-  View,
-  Text,
-  Pressable,
-  Modal
-} from 'react-native';
-import { X, ArrowRight, Droplets, Flower2, BookOpen, Sparkles } from 'lucide-react-native';
+import { StyleSheet, View, Text } from 'react-native';
+import { ArrowRight, Droplets, Flower2, BookOpen, Leaf } from 'lucide-react-native';
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
+import { GrowSheetModal } from './GrowSheetModal';
 
 interface HowGardenGrowsSheetProps {
   visible: boolean;
@@ -32,108 +27,58 @@ export function HowGardenGrowsSheet({ visible, onClose }: HowGardenGrowsSheetPro
       arrowLabel: 'blooms'
     },
     {
-      icon: <Sparkles size={26} color={Palette.warmApricot} strokeWidth={1.8} />,
+      icon: <Leaf size={26} color={Palette.warmApricot} strokeWidth={1.8} />,
       title: 'Let Go',
       arrowLabel: 'butterflies and bridge'
     }
   ];
 
   return (
-    <Modal
+    <GrowSheetModal
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
+      onClose={onClose}
+      closeLabel="Close explanation"
+      headerAlign="flex-start"
+      headerMarginBottom={20}
+      sheetStyle={styles.sheetPad}
+      headerLeft={<Text style={styles.headerTitle}>How your{'\n'}garden grows</Text>}
     >
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
-          <View style={styles.handleBar} />
+      <View style={styles.rowsList}>
+        {rows.map((row, idx) => (
+          <View key={idx} style={styles.rowItem}>
+            <View style={styles.iconFrame}>
+              {row.icon}
+            </View>
 
-          <View style={styles.headerRow}>
-            <Text style={styles.headerTitle}>How your{'\n'}garden grows</Text>
-            <Pressable
-              onPress={onClose}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              style={styles.closeBtn}
-              accessibilityLabel="Close explanation"
-            >
-              <X size={18} color="#A89E96" />
-            </Pressable>
-          </View>
-
-          <View style={styles.rowsList}>
-            {rows.map((row, idx) => (
-              <View key={idx} style={styles.rowItem}>
-                <View style={styles.iconFrame}>
-                  {row.icon}
-                </View>
-
-                <View style={styles.rowTextCol}>
-                  <Text style={styles.rowTitle}>{row.title}</Text>
-                  <View style={styles.arrowLabelWrap}>
-                    <ArrowRight size={13} color={Palette.warmApricot} strokeWidth={2} />
-                    <Text style={styles.rowArrowLabel}>{row.arrowLabel}</Text>
-                  </View>
-                </View>
+            <View style={styles.rowTextCol}>
+              <Text style={styles.rowTitle}>{row.title}</Text>
+              <View style={styles.arrowLabelWrap}>
+                <ArrowRight size={13} color={Palette.warmApricot} strokeWidth={2} />
+                <Text style={styles.rowArrowLabel}>{row.arrowLabel}</Text>
               </View>
-            ))}
+            </View>
           </View>
+        ))}
+      </View>
 
-          <View style={styles.divider} />
+      <View style={styles.divider} />
 
-          <Text style={styles.footerPoem}>
-            A calmer mind.{'\n'}A greener tomorrow.
-          </Text>
-        </Pressable>
-      </Pressable>
-    </Modal>
+      <Text style={styles.footerPoem}>
+        A calmer mind.{'\n'}A greener tomorrow.
+      </Text>
+    </GrowSheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(8, 6, 5, 0.78)',
-    justifyContent: 'flex-end'
-  },
-  sheetContainer: {
-    backgroundColor: '#16110E',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 163, 115, 0.3)',
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 36
-  },
-  handleBar: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
-    alignSelf: 'center',
-    marginBottom: 16
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: 20
+  sheetPad: {
+    paddingHorizontal: 24
   },
   headerTitle: {
     ...font('serif', '600'),
     fontSize: 22,
     color: Palette.obsidianText,
     lineHeight: 28
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(40, 32, 26, 0.6)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2
   },
   rowsList: {
     gap: 16

@@ -27,7 +27,7 @@ export const SPRITES = {
   pressedFlower: require('@/assets/discover/sprites/pressed-flower.webp')
 } as const;
 
-export const TOPICS_ART: Record<string, ImageSource> = {
+export const ARTICLES: Record<string, ImageSource> = {
   'acute-stress-reaction': require('@/assets/discover/topics/acute-stress-reaction.webp'),
   'adhd': require('@/assets/discover/topics/adhd.webp'),
   'adjustment-disorder': require('@/assets/discover/topics/adjustment-disorder.webp'),
@@ -70,5 +70,3 @@ export const TOPICS_ART: Record<string, ImageSource> = {
   'stress': require('@/assets/discover/topics/stress.webp'),
   'trichotillomania': require('@/assets/discover/topics/trichotillomania.webp')
 };
-
-export const ARTICLES = TOPICS_ART;
