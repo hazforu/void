@@ -36,6 +36,7 @@ import { resyncAllReminders } from '@/constants/TasksStore';
 import { BackupPassphraseModal } from '@/components/settings/BackupPassphraseModal';
 import { VoidLogo } from '@/components/brand/VoidLogo';
 import { FeedbackModal } from '@/components/settings/FeedbackModal';
+import { WebDownloadSettingsRow } from '@/components/web/WebDownloadButton';
 import { openOnboardingTour } from '@/components/onboarding/OnboardingModal';
 import { onAnalyticsToggled } from '@/services/analytics/analytics';
 import {
@@ -627,6 +628,8 @@ export default function SettingsScreen() {
         <Text style={styles.analyticsFootnote}>
           Harmless and anonymous. Void counts things like app opens, which screens are used and crashes, so it can get better. It never reads or sends anything you write.
         </Text>
+
+        <WebDownloadSettingsRow />
 
         <View style={styles.settingsGroup}>
           <Pressable

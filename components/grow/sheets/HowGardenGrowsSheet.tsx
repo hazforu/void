@@ -14,22 +14,22 @@ export function HowGardenGrowsSheet({ visible, onClose }: HowGardenGrowsSheetPro
     {
       icon: <Droplets size={26} color={Palette.warmApricot} strokeWidth={1.8} />,
       title: 'Tasks',
-      arrowLabel: 'water'
+      arrowLabel: 'fills the stream & pond'
     },
     {
       icon: <Flower2 size={26} color={Palette.warmApricot} strokeWidth={1.8} />,
       title: 'Habits',
-      arrowLabel: 'flowers'
+      arrowLabel: 'plants & grows flowers'
     },
     {
       icon: <BookOpen size={26} color={Palette.warmApricot} strokeWidth={1.8} />,
       title: 'Journal',
-      arrowLabel: 'blooms'
+      arrowLabel: 'grows your tree & diary'
     },
     {
       icon: <Leaf size={26} color={Palette.warmApricot} strokeWidth={1.8} />,
       title: 'Let Go',
-      arrowLabel: 'butterflies and bridge'
+      arrowLabel: 'butterflies & fireflies'
     }
   ];
 

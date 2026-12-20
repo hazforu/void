@@ -8,24 +8,23 @@ import {
   Animated,
   Easing,
   Platform,
-  Dimensions,
+  ScrollView,
+  useWindowDimensions,
   AccessibilityInfo
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
 import {
   ChevronLeft,
   ChevronRight,
-  Check,
-  Sprout,
   BookOpen,
-  ShieldCheck,
-  Flower2,
   Maximize2,
   Minimize2
 } from 'lucide-react-native';
 import { font } from '@/constants/Theme';
 import { useGardenStore } from '@/constants/GardenStore';
+import { moodConfig } from '@/constants/MoodStore';
 import { useSettings } from '@/constants/SettingsStore';
 import { DiaryDay } from '@/services/garden/deriveGarden';
 import { useFocusedHardwareBack } from '@/utils/useHardwareBack';
@@ -44,13 +43,6 @@ interface SpreadPageData {
 interface DiaryBookProps {
   onBack: () => void;
 }
-
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-
-const BOOK_WIDTH = Math.min(SCREEN_WIDTH - 20, 440);
-
-const SINGLE_PAGE_WIDTH = Math.min(SCREEN_WIDTH - 36, 360);
-const SINGLE_PAGE_HEIGHT = Math.min(SCREEN_HEIGHT * 0.65, 510);
 
 const FALLBACK_PLANT = require('@/assets/illustration/flower.webp');
 
@@ -76,6 +68,12 @@ function getPlantAsset(stageId?: string) {
 }
 
 export function DiaryBook({ onBack }: DiaryBookProps) {
+  const router = useRouter();
+  const { width: winWidth, height: winHeight } = useWindowDimensions();
+  const bookWidth = Math.min(winWidth - 20, 440);
+  const singlePageWidth = Math.min(winWidth - 36, 360);
+  const singlePageHeight = Math.min(winHeight * 0.65, 510);
+
   const insets = useSafeAreaInsets();
   const { derived } = useGardenStore();
   const rawDiaryDays = derived.diaryDays || [];
@@ -122,8 +120,8 @@ export function DiaryBook({ onBack }: DiaryBookProps) {
   }, []);
 
   useEffect(() => {
-    if (reduceMotion) {
-      idleFloatAnim.setValue(0);
+    if (reduceMotion || isOpen) {
+      idleFloatAnim.setValue(0.5);
       return;
     }
     const floatLoop = Animated.loop(
@@ -144,7 +142,7 @@ export function DiaryBook({ onBack }: DiaryBookProps) {
     );
     floatLoop.start();
     return () => floatLoop.stop();
-  }, [reduceMotion]);
+  }, [reduceMotion, isOpen]);
 
   useEffect(() => {
     if (reduceMotion) {
@@ -198,7 +196,7 @@ export function DiaryBook({ onBack }: DiaryBookProps) {
     return true;
   });
 
-  const flipToSpread = useCallback((newSpread: number, speed: number = 650) => {
+  const flipToSpread = useCallback((newSpread: number, speed: number = 420) => {
     bookRef.current?.flipTo(newSpread, reduceMotion ? 0 : speed);
   }, [reduceMotion]);
 
@@ -256,20 +254,12 @@ export function DiaryBook({ onBack }: DiaryBookProps) {
     return Array.from(map.values()).reverse();
   }, [rawDiaryDays, hasContents]);
 
-  const renderItemIcon = (type: string, isSmall: boolean = false) => {
-    const iconSize = isSmall ? 10 : 13;
-    switch (type) {
-      case 'task':
-        return <Check size={iconSize} color="#5C4229" strokeWidth={2.6} />;
-      case 'habit':
-        return <Sprout size={iconSize} color="#5C4229" strokeWidth={2.4} />;
-      case 'journal':
-        return <BookOpen size={iconSize} color="#5C4229" strokeWidth={2.2} />;
-      case 'urge':
-        return <ShieldCheck size={iconSize} color="#5C4229" strokeWidth={2.4} />;
-      default:
-        return <Flower2 size={iconSize} color="#5C4229" strokeWidth={2.2} />;
-    }
+  const getDaySummaryLine = (day: DiaryDay) => {
+    const parts: string[] = [];
+    if (day.mood) parts.push(moodConfig[day.mood].name);
+    if (day.statsSummary) parts.push(day.statsSummary);
+    if (parts.length === 0 && day.items.length > 0) parts.push(day.items[0].label);
+    return parts.join(' · ');
   };
 
   const getSpreadPageData = (spreadIdx: number): SpreadPageData => {
@@ -405,7 +395,7 @@ export function DiaryBook({ onBack }: DiaryBookProps) {
               <Pressable
                 key={m.monthName}
                 style={styles.spreadContentsRow}
-                onPress={() => flipToSpread(m.firstSpread, 140)}
+                onPress={() => flipToSpread(m.firstSpread, 380)}
                 hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
               >
                 <Text style={styles.spreadContentsMonth} numberOfLines={1}>
@@ -415,6 +405,9 @@ export function DiaryBook({ onBack }: DiaryBookProps) {
                 <Text style={styles.spreadContentsPageLink}>p. {m.firstSpread + 1}</Text>
               </Pressable>
             ))}
+            {monthsSummary.length > 5 && (
+              <Text style={styles.spreadMoreText}>+{monthsSummary.length - 5} more months</Text>
+            )}
           </View>
           <Text style={styles.spreadPageNumber}>Contents</Text>
         </View>
@@ -436,12 +429,21 @@ export function DiaryBook({ onBack }: DiaryBookProps) {
       outputRange: [0.3, 0.75]
     });
 
+    const moodInfo = day.mood ? moodConfig[day.mood] : null;
+    const excerptText = day.journalExcerpt || day.journalTitle || day.reflectionQuote;
+    const summaryLine = getDaySummaryLine(day);
+
     return (
       <View style={styles.spreadPageContent}>
         <View style={styles.spreadTopRow}>
-          <Text style={styles.spreadDateText} numberOfLines={1}>
-            {day.dateLabel}
-          </Text>
+          <View style={styles.spreadDateGroup}>
+            {moodInfo && (
+              <View style={[styles.spreadMoodDot, { backgroundColor: moodInfo.color }]} />
+            )}
+            <Text style={styles.spreadDateText} numberOfLines={1}>
+              {day.dateLabel}
+            </Text>
+          </View>
           <Maximize2 size={10} color="#7D6247" />
         </View>
 
@@ -457,24 +459,24 @@ export function DiaryBook({ onBack }: DiaryBookProps) {
           <Image source={plantSource} style={styles.spreadPlantImage} resizeMode="contain" />
         </View>
 
-        <View style={styles.spreadItemsBox}>
-          {day.items.slice(0, 3).map((item, idx) => (
-            <View key={idx} style={styles.spreadItemRow}>
-              <View style={styles.spreadItemIconWrap}>{renderItemIcon(item.type, true)}</View>
-              <Text style={styles.spreadItemLabel} numberOfLines={1}>
-                {item.label}
-              </Text>
-            </View>
-          ))}
-        </View>
+        <Text
+          style={day.journalExcerpt ? styles.spreadExcerptQuote : styles.spreadReflectionQuote}
+          numberOfLines={3}
+        >
+          {day.journalExcerpt ? `“${excerptText}”` : excerptText}
+        </Text>
 
-        {day.unlockedToday && (
+        {day.unlockedToday ? (
           <View style={styles.spreadMilestoneBadge}>
             <Text style={styles.spreadMilestoneText} numberOfLines={1}>
               {day.unlockedToday}
             </Text>
           </View>
-        )}
+        ) : summaryLine ? (
+          <Text style={styles.spreadSummaryLine} numberOfLines={1}>
+            {summaryLine}
+          </Text>
+        ) : null}
 
         <Text style={styles.spreadPageNumber}>
           Day {day.dayNumber}
@@ -514,14 +516,18 @@ export function DiaryBook({ onBack }: DiaryBookProps) {
             </Pressable>
           </View>
 
-          <View style={styles.singlePageContentsList}>
+          <ScrollView
+            style={styles.singlePageContentsScroll}
+            contentContainerStyle={styles.singlePageContentsList}
+            showsVerticalScrollIndicator={false}
+          >
             {monthsSummary.map((m) => (
               <Pressable
                 key={m.monthName}
                 style={styles.singlePageContentsRow}
                 onPress={() => {
                   handleCloseZoom();
-                  flipToSpread(m.firstSpread, 100);
+                  flipToSpread(m.firstSpread, 380);
                 }}
               >
                 <Text style={styles.singlePageContentsMonth}>{m.monthName}</Text>
@@ -532,7 +538,7 @@ export function DiaryBook({ onBack }: DiaryBookProps) {
                 <Text style={styles.singlePageContentsPageLink}>p. {m.firstSpread + 1}</Text>
               </Pressable>
             ))}
-          </View>
+          </ScrollView>
 
           <Text style={styles.singlePageBottomHint}>Tap button above to return to book</Text>
         </View>
@@ -579,12 +585,23 @@ export function DiaryBook({ onBack }: DiaryBookProps) {
       outputRange: [0.3, 0.75]
     });
 
+    const moodInfo = day.mood ? moodConfig[day.mood] : null;
+    const summaryLine = getDaySummaryLine(day);
+
     return (
       <View style={styles.singlePageInner}>
         <View style={styles.singlePageHeader}>
           <View>
             <Text style={styles.singlePageDate}>{day.dateLabel}</Text>
-            <Text style={styles.singlePageDayNum}>Day {day.dayNumber}</Text>
+            <View style={styles.singlePageMetaRow}>
+              <Text style={styles.singlePageDayNum}>Day {day.dayNumber}</Text>
+              {moodInfo && (
+                <View style={styles.singlePageMoodPill}>
+                  <View style={[styles.singlePageMoodDot, { backgroundColor: moodInfo.color }]} />
+                  <Text style={styles.singlePageMoodText}>{moodInfo.name}</Text>
+                </View>
+              )}
+            </View>
           </View>
 
           <Pressable
@@ -609,16 +626,46 @@ export function DiaryBook({ onBack }: DiaryBookProps) {
           <Image source={plantSource} style={styles.singlePagePlantImage} resizeMode="contain" />
         </View>
 
-        <View style={styles.singlePageItemsBox}>
-          {day.items.slice(0, 5).map((item, idx) => (
-            <View key={idx} style={styles.singlePageItemRow}>
-              <View style={styles.singlePageItemIconWrap}>{renderItemIcon(item.type, false)}</View>
-              <Text style={styles.singlePageItemLabel} numberOfLines={1}>
-                {item.label}
-              </Text>
+        <ScrollView
+          style={styles.singlePageItemsScroll}
+          contentContainerStyle={styles.singlePageMemoryBody}
+          showsVerticalScrollIndicator={false}
+        >
+          {day.journalTitle || day.journalExcerpt ? (
+            <View style={styles.singlePageMemoryCard}>
+              {day.journalTitle && (
+                <Text style={styles.singlePageJournalTitle} numberOfLines={2}>
+                  {day.journalTitle}
+                </Text>
+              )}
+              {day.journalExcerpt && (
+                <Text style={styles.singlePageJournalExcerpt}>
+                  “{day.journalExcerpt}”
+                </Text>
+              )}
+              <Pressable
+                style={styles.singlePageJournalLink}
+                onPress={() => {
+                  handleCloseZoom();
+                  router.navigate('/journal');
+                }}
+              >
+                <BookOpen size={13} color="#5C4229" strokeWidth={2} />
+                <Text style={styles.singlePageJournalLinkText}>
+                  {day.journalCount > 1 ? `Open journal (${day.journalCount} notes)` : 'Open in Journal'}
+                </Text>
+              </Pressable>
             </View>
-          ))}
-        </View>
+          ) : (
+            <Text style={styles.singlePageReflectionText}>
+              {day.reflectionQuote}
+            </Text>
+          )}
+
+          {summaryLine ? (
+            <Text style={styles.singlePageSummaryText}>{summaryLine}</Text>
+          ) : null}
+        </ScrollView>
 
         {day.unlockedToday && (
           <View style={styles.singlePageMilestoneBox}>
@@ -629,7 +676,7 @@ export function DiaryBook({ onBack }: DiaryBookProps) {
         )}
 
         <Text style={styles.singlePageBottomHint}>
-          Tap icon above to return to two-page spread
+          Tap outside or icon above to return
         </Text>
       </View>
     );
@@ -649,8 +696,10 @@ export function DiaryBook({ onBack }: DiaryBookProps) {
 
   const onPagePress = (side: 'left' | 'right') => {
     const d = getSpreadPageData(spreadIndex);
+    const pageType = side === 'left' ? d.leftType : d.rightType;
+    if (pageType === 'intro' || pageType === 'future') return;
     setZoomSide(side);
-    if (side === 'left' && d.leftType === 'contents') {
+    if (pageType === 'contents') {
       handleOpenZoom(0);
       return;
     }
@@ -681,7 +730,7 @@ export function DiaryBook({ onBack }: DiaryBookProps) {
         <Animated.View style={{ transform: [{ translateY: idleFloatY }] }}>
           <BookSpread
             ref={bookRef}
-            width={BOOK_WIDTH}
+            width={bookWidth}
             spreadIndex={spreadIndex}
             totalSpreads={totalSpreads}
             opened={isOpen}
@@ -713,6 +762,7 @@ export function DiaryBook({ onBack }: DiaryBookProps) {
               style={[styles.turnArrowBtn, spreadIndex === 0 && styles.turnArrowBtnDisabled]}
               onPress={handlePrevSpread}
               disabled={spreadIndex === 0}
+              hitSlop={10}
               accessibilityLabel="Previous spread"
             >
               <ChevronLeft size={16} color={spreadIndex === 0 ? '#4A3B2C' : '#FAF5EE'} />
@@ -720,7 +770,7 @@ export function DiaryBook({ onBack }: DiaryBookProps) {
 
             <View style={styles.spreadCounterBadge}>
               <Text style={styles.spreadCounterText}>
-                Spread {spreadIndex + 1} / {totalSpreads}
+                {spreadIndex + 1} / {totalSpreads}
               </Text>
             </View>
 
@@ -731,6 +781,7 @@ export function DiaryBook({ onBack }: DiaryBookProps) {
               ]}
               onPress={handleNextSpread}
               disabled={spreadIndex === totalSpreads - 1}
+              hitSlop={10}
               accessibilityLabel="Next spread"
             >
               <ChevronRight
@@ -770,7 +821,12 @@ export function DiaryBook({ onBack }: DiaryBookProps) {
               }
             ]}
           >
-            <View style={[styles.singlePageCard, { width: SINGLE_PAGE_WIDTH, height: SINGLE_PAGE_HEIGHT }]}>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={handleCloseZoom}
+              accessibilityLabel="Close zoomed page"
+            />
+            <View style={[styles.singlePageCard, { width: singlePageWidth, height: singlePageHeight }]}>
               <Image
                 source={zoomSide === 'left' ? BOOK_ASSETS.pageLeft : BOOK_ASSETS.pageRight}
                 style={StyleSheet.absoluteFill}
@@ -842,7 +898,20 @@ const styles = StyleSheet.create({
   spreadTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between'
+    justifyContent: 'space-between',
+    gap: 4
+  },
+  spreadDateGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    flexShrink: 1
+  },
+  spreadMoodDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    flexShrink: 0
   },
   spreadDateText: {
     ...font('serif', '600'),
@@ -867,32 +936,44 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     backgroundColor: '#E8B66D'
   },
-  spreadItemsBox: {
-    gap: 3,
-    marginVertical: 1
-  },
-  spreadItemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5
-  },
-  spreadItemIconWrap: {
-    width: 14,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  spreadItemLabel: {
-    ...font('sans', '500'),
-    fontSize: 11,
+  spreadExcerptQuote: {
+    ...font('serif', '400'),
+    fontSize: 10.5,
+    lineHeight: 14,
     color: '#3B2A1A',
-    flex: 1
+    fontStyle: 'italic',
+    textAlign: 'center',
+    paddingHorizontal: 2
+  },
+  spreadReflectionQuote: {
+    ...font('serif', '400'),
+    fontSize: 10,
+    lineHeight: 13.5,
+    color: '#6E553C',
+    fontStyle: 'italic',
+    textAlign: 'center',
+    paddingHorizontal: 2
+  },
+  spreadSummaryLine: {
+    ...font('sans', '500'),
+    fontSize: 9.5,
+    color: '#6E553C',
+    textAlign: 'center',
+    marginTop: 2
+  },
+  spreadMoreText: {
+    ...font('serif', '400'),
+    fontSize: 10,
+    fontStyle: 'italic',
+    color: '#7D6247',
+    marginTop: 1
   },
   spreadMilestoneBadge: {
-    backgroundColor: 'rgba(201, 168, 106, 0.22)',
-    paddingHorizontal: 5,
+    backgroundColor: 'rgba(201, 168, 106, 0.24)',
+    paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
-    alignSelf: 'flex-start',
+    alignSelf: 'center',
     marginTop: 1
   },
   spreadMilestoneText: {
@@ -1076,8 +1157,32 @@ const styles = StyleSheet.create({
   singlePageDayNum: {
     ...font('sans', '500'),
     fontSize: 12,
-    color: '#7D6247',
-    marginTop: 2
+    color: '#7D6247'
+  },
+  singlePageMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 3
+  },
+  singlePageMoodPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    backgroundColor: 'rgba(59, 42, 26, 0.08)'
+  },
+  singlePageMoodDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5
+  },
+  singlePageMoodText: {
+    ...font('sans', '500'),
+    fontSize: 11,
+    color: '#4A341E'
   },
   singlePageHeading: {
     ...font('serif', '600'),
@@ -1111,28 +1216,62 @@ const styles = StyleSheet.create({
     borderRadius: 50,
     backgroundColor: '#E8B66D'
   },
-  singlePageItemsBox: {
-    gap: 8,
+  singlePageItemsScroll: {
+    flex: 1,
     marginVertical: 4
   },
-  singlePageItemRow: {
+  singlePageMemoryBody: {
+    gap: 12,
+    paddingVertical: 6,
+    alignItems: 'center'
+  },
+  singlePageMemoryCard: {
+    width: '100%',
+    borderRadius: 10,
+    padding: 12,
+    backgroundColor: 'rgba(59, 42, 26, 0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(125, 98, 71, 0.22)',
+    gap: 6
+  },
+  singlePageJournalTitle: {
+    ...font('serif', '600'),
+    fontSize: 14,
+    color: '#3B2A1A'
+  },
+  singlePageJournalExcerpt: {
+    ...font('serif', '400'),
+    fontSize: 13,
+    lineHeight: 19,
+    color: '#4A341E',
+    fontStyle: 'italic'
+  },
+  singlePageJournalLink: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10
+    gap: 6,
+    marginTop: 4,
+    alignSelf: 'flex-start'
   },
-  singlePageItemIconWrap: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: 'rgba(201, 168, 106, 0.15)',
-    alignItems: 'center',
-    justifyContent: 'center'
+  singlePageJournalLinkText: {
+    ...font('sans', '600'),
+    fontSize: 12,
+    color: '#5C4229'
   },
-  singlePageItemLabel: {
+  singlePageReflectionText: {
+    ...font('serif', '400'),
+    fontSize: 14,
+    lineHeight: 20,
+    color: '#5C4229',
+    fontStyle: 'italic',
+    textAlign: 'center',
+    paddingHorizontal: 10
+  },
+  singlePageSummaryText: {
     ...font('sans', '500'),
-    fontSize: 13,
-    color: '#3B2A1A',
-    flex: 1
+    fontSize: 12,
+    color: '#7D6247',
+    textAlign: 'center'
   },
   singlePageMilestoneBox: {
     backgroundColor: 'rgba(201, 168, 106, 0.25)',
@@ -1163,9 +1302,13 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 4
   },
+  singlePageContentsScroll: {
+    flex: 1,
+    marginVertical: 8
+  },
   singlePageContentsList: {
     gap: 10,
-    marginVertical: 12
+    paddingVertical: 4
   },
   singlePageContentsRow: {
     flexDirection: 'row',

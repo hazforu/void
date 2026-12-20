@@ -42,7 +42,7 @@ import { SPRITES } from '@/constants/DiscoverArt';
 
 import { Palette } from '@/constants/Colors';
 import { Spacing, Radius, font } from '@/constants/Theme';
-import { useScale } from '@/constants/Responsive';
+import { MAX_APP_WIDTH, useScale } from '@/constants/Responsive';
 import { useTasksStore, TaskItem, HabitItem } from '@/constants/TasksStore';
 import { useMoodStore, formatDateKey, MoodType, moodConfig } from '@/constants/MoodStore';
 import {
@@ -829,10 +829,41 @@ export default function HomeScreen() {
       cells.push(buildDayBloom(cur, allTasks, allHabits, allMoods, todayKey, tomorrowKey));
     }
 
+    while (cells.length < 42) {
+      cells.push(null);
+    }
+
     return cells;
   }, [calendarViewDate, allTasks, allHabits, allMoods, todayKey, tomorrowKey]);
 
+  const { monthMoodCounts, monthBloomTotal } = useMemo(() => {
+    const counts: Partial<Record<MoodType, number>> = {};
+    let total = 0;
+    for (const cell of monthCells) {
+      if (cell?.mood) {
+        counts[cell.mood] = (counts[cell.mood] ?? 0) + 1;
+        total += 1;
+      }
+    }
+    return { monthMoodCounts: counts, monthBloomTotal: total };
+  }, [monthCells]);
+
   const calendarMonthTitle = `${MONTH_NAMES_FULL[calendarViewDate.getMonth()]} ${calendarViewDate.getFullYear()}`;
+  const [todayYear, todayMonth] = todayKey.split('-').map(Number);
+  const isViewingCurrentMonth =
+    calendarViewDate.getFullYear() === todayYear && calendarViewDate.getMonth() === todayMonth - 1;
+  const todayBloomRecord = weekBlooms.find((w) => w.isToday) ?? null;
+
+  const handleOpenCalendar = () => {
+    setCalendarViewDate(new Date(todayYear, todayMonth - 1, 1));
+    setModalSelectedRecord(todayBloomRecord);
+    setCalendarVisible(true);
+  };
+
+  const handleJumpToToday = () => {
+    setCalendarViewDate(new Date(todayYear, todayMonth - 1, 1));
+    setModalSelectedRecord(todayBloomRecord);
+  };
 
   const handlePrevMonth = () => {
     setCalendarViewDate((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
@@ -1058,7 +1089,7 @@ export default function HomeScreen() {
         </View>
         <Pressable
           style={styles.viewMonthTabletButton}
-          onPress={() => setCalendarVisible(true)}
+          onPress={handleOpenCalendar}
           accessibilityLabel="View month"
         >
           <CalendarIcon size={13} color="#C8B89E" />
@@ -1289,52 +1320,69 @@ export default function HomeScreen() {
 
       <Modal
         visible={calendarVisible}
-        animationType="slide"
+        animationType="fade"
         transparent={true}
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => {
           setCalendarVisible(false);
           setModalSelectedRecord(null);
         }}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalSheet}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => {
+              setCalendarVisible(false);
+              setModalSelectedRecord(null);
+            }}
+          />
+          <View style={[styles.modalSheet, { paddingBottom: Math.max(insets.bottom, 18) + 12 }]}>
+            <View style={styles.modalHandleBar} />
             <View style={styles.modalHeader}>
-              <View style={styles.modalMonthNavRow}>
-                <View>
-                  <Text style={styles.modalMonthTitle}>
-                    {calendarMonthTitle}
-                  </Text>
-                  <Text style={styles.modalMonthDesc}>
-                    Every flower reflects your authentic emotional path
-                  </Text>
-                </View>
-                <View style={styles.monthNavButtons}>
-                  <Pressable
-                    onPress={handlePrevMonth}
-                    style={styles.monthNavButton}
-                    accessibilityLabel="Previous month"
-                  >
-                    <ChevronLeft size={18} color="#FAF5EE" />
-                  </Pressable>
-                  <Pressable
-                    onPress={handleNextMonth}
-                    style={styles.monthNavButton}
-                    accessibilityLabel="Next month"
-                  >
-                    <ChevronRight size={18} color="#FAF5EE" />
-                  </Pressable>
-                </View>
+              <View style={styles.modalTitleCol}>
+                <Text style={styles.modalMonthTitle} numberOfLines={1} adjustsFontSizeToFit>
+                  {calendarMonthTitle}
+                </Text>
+                <Text style={styles.modalMonthDesc} numberOfLines={1}>
+                  Your mood blooms and daily rhythm
+                </Text>
               </View>
-              <Pressable
-                onPress={() => {
-                  setCalendarVisible(false);
-                  setModalSelectedRecord(null);
-                }}
-                style={styles.closeCircle}
-                accessibilityLabel="Close"
-              >
-                <X size={18} color="#FAF5EE" />
-              </Pressable>
+              <View style={styles.monthNavButtons}>
+                {!isViewingCurrentMonth && (
+                  <Pressable
+                    onPress={handleJumpToToday}
+                    style={styles.todayJumpPill}
+                    accessibilityLabel="Jump to today"
+                  >
+                    <Text style={styles.todayJumpPillText}>Today</Text>
+                  </Pressable>
+                )}
+                <Pressable
+                  onPress={handlePrevMonth}
+                  style={styles.monthNavButton}
+                  accessibilityLabel="Previous month"
+                >
+                  <ChevronLeft size={16} color="#E6DDD3" />
+                </Pressable>
+                <Pressable
+                  onPress={handleNextMonth}
+                  style={styles.monthNavButton}
+                  accessibilityLabel="Next month"
+                >
+                  <ChevronRight size={16} color="#E6DDD3" />
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setCalendarVisible(false);
+                    setModalSelectedRecord(null);
+                  }}
+                  style={[styles.closeCircle, { marginLeft: 4 }]}
+                  accessibilityLabel="Close"
+                >
+                  <X size={16} color="#A89E96" />
+                </Pressable>
+              </View>
             </View>
 
             <View style={styles.monthHeaderRow}>
@@ -1350,23 +1398,43 @@ export default function HomeScreen() {
                 if (!md) {
                   return <View key={`blank_${idx}`} style={styles.calendarCell} />;
                 }
-                const flowerColor = md.mood ? moodConfig[md.mood].color : Palette.flowerNeutral;
                 const isSelected = modalSelectedRecord?.dateKey === md.dateKey;
+                const isFuture = !md.isPast && !md.isToday;
+                const flowerColor = md.mood
+                  ? moodConfig[md.mood].color
+                  : isSelected || md.isToday
+                    ? '#4D423A'
+                    : Palette.flowerNeutral;
 
                 return (
                   <Pressable
                     key={md.dateKey}
                     style={[
                       styles.calendarCell,
+                      md.isToday && !isSelected && styles.calendarCellToday,
                       isSelected && styles.calendarCellSelected
                     ]}
                     onPress={() => setModalSelectedRecord(md)}
                   >
                     <View style={styles.cellBloom}>
-                      <FigmaFlower color={flowerColor} size={22} />
+                      {isFuture && !md.mood ? (
+                        <View style={styles.futureDayDot} />
+                      ) : (
+                        <FigmaFlower
+                          color={flowerColor}
+                          size={md.mood ? 24 : 20}
+                        />
+                      )}
                     </View>
                     <View style={styles.cellFooter}>
-                      <Text style={styles.cellDateText}>
+                      <Text
+                        style={[
+                          styles.cellDateText,
+                          !md.mood && !md.isToday && !isSelected && styles.cellDateTextMuted,
+                          isFuture && !md.mood && !isSelected && styles.cellDateTextFuture,
+                          md.isToday && styles.cellDateTextToday
+                        ]}
+                      >
                         {md.day}
                       </Text>
                       {md.hasScheduled ? (
@@ -1378,87 +1446,135 @@ export default function HomeScreen() {
               })}
             </View>
 
-            {modalSelectedRecord && (
-              <View style={styles.daySummaryBox}>
-                <View style={styles.summaryTop}>
-                  <View style={styles.summaryTitleRow}>
-                    <FigmaFlower
-                      color={modalSelectedRecord.mood ? moodConfig[modalSelectedRecord.mood].color : Palette.flowerNeutral}
-                      size={28}
-                    />
-                    <View style={{ marginLeft: 10 }}>
-                      <Text style={styles.summaryDateHeading}>
-                        {calendarMonthTitle.split(' ')[0]} {modalSelectedRecord.day}, {calendarMonthTitle.split(' ')[1]}
-                      </Text>
-                      <Text style={styles.summaryEmotionName}>
-                        {modalSelectedRecord.mood
-                          ? `${moodConfig[modalSelectedRecord.mood].name} Bloom`
-                          : 'A quiet, unrecorded day'}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.summaryTopRight}>
-                    {modalSelectedRecord.isPast && modalSelectedRecord.historyTotal > 0 && (
-                      <Text style={styles.selectedDayHistoryText}>
-                        {modalSelectedRecord.historyDone} of {modalSelectedRecord.historyTotal} done
-                      </Text>
-                    )}
-                    <Pressable onPress={() => setModalSelectedRecord(null)} hitSlop={8}>
-                      <X size={16} color="#A89E96" />
-                    </Pressable>
-                  </View>
-                </View>
-
-                {modalSelectedRecord.scheduledItems.length === 0 ? (
-                  <View style={styles.summaryMetaRow}>
-                    <View style={styles.metaPill}>
-                      <View style={[styles.scheduleDot, styles.scheduleDotEmpty]} />
-                      <Text style={[styles.metaPillText, styles.selectedDayTaskMuted]}>
-                        Nothing scheduled
-                      </Text>
-                    </View>
-                  </View>
-                ) : (
-                  <ScrollView
-                    style={styles.summaryEventsList}
-                    nestedScrollEnabled
-                    showsVerticalScrollIndicator={false}
-                  >
-                    {modalSelectedRecord.scheduledItems.map((ev) => (
-                      <Pressable
-                        key={ev.id}
-                        style={styles.summaryEventRow}
-                        onPress={() => {
-                          setCalendarVisible(false);
-                          setModalSelectedRecord(null);
-                          router.push('/tasks');
-                        }}
+            <View style={styles.moodLegendSection}>
+              <Text style={styles.moodLegendTotal}>
+                {monthBloomTotal === 0
+                  ? 'No blooms yet'
+                  : `${monthBloomTotal} ${monthBloomTotal === 1 ? 'bloom' : 'blooms'}`}
+              </Text>
+              <View style={styles.moodLegendGrid}>
+                {(Object.keys(moodConfig) as MoodType[]).map((mood) => {
+                  const count = monthMoodCounts[mood] ?? 0;
+                  return (
+                    <View
+                      key={mood}
+                      style={[styles.moodLegendItem, count === 0 && styles.moodLegendItemEmpty]}
+                    >
+                      <View
+                        style={[
+                          styles.moodLegendDot,
+                          { backgroundColor: moodConfig[mood].color }
+                        ]}
+                      />
+                      <Text
+                        style={[
+                          styles.moodLegendLabel,
+                          count > 0 && styles.moodLegendLabelActive
+                        ]}
+                        numberOfLines={1}
                       >
-                        <View
-                          style={[
-                            styles.scheduleDot,
-                            ev.completed && styles.scheduleDotEmpty
-                          ]}
-                        />
-                        <Text
-                          style={[
-                            styles.metaPillText,
-                            { flex: 1 },
-                            ev.completed && styles.taskLabelDone
-                          ]}
-                          numberOfLines={1}
-                        >
-                          {ev.title}
-                        </Text>
-                        {ev.time ? (
-                          <Text style={styles.summaryEventTime}>{ev.time}</Text>
-                        ) : null}
-                      </Pressable>
-                    ))}
-                  </ScrollView>
-                )}
+                        {moodConfig[mood].name}
+                        {count > 0 && (
+                          <Text style={styles.moodLegendCount}> ({count})</Text>
+                        )}
+                      </Text>
+                    </View>
+                  );
+                })}
               </View>
-            )}
+            </View>
+
+            <View style={styles.daySummaryBox}>
+              {modalSelectedRecord ? (
+                <>
+                  <View style={styles.summaryTop}>
+                    <View style={styles.summaryTitleRow}>
+                      <FigmaFlower
+                        color={modalSelectedRecord.mood ? moodConfig[modalSelectedRecord.mood].color : '#4D423A'}
+                        size={28}
+                      />
+                      <View style={{ marginLeft: 10 }}>
+                        <Text style={styles.summaryDateHeading}>
+                          {calendarMonthTitle.split(' ')[0]} {modalSelectedRecord.day}, {calendarMonthTitle.split(' ')[1]}
+                        </Text>
+                        <Text style={styles.summaryEmotionName}>
+                          {modalSelectedRecord.mood
+                            ? `${moodConfig[modalSelectedRecord.mood].name} Bloom`
+                            : !modalSelectedRecord.isPast && !modalSelectedRecord.isToday
+                              ? 'Ahead of you'
+                              : 'A quiet, unrecorded day'}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={styles.summaryTopRight}>
+                      {modalSelectedRecord.isPast && modalSelectedRecord.historyTotal > 0 && (
+                        <Text style={styles.selectedDayHistoryText}>
+                          {modalSelectedRecord.historyDone} of {modalSelectedRecord.historyTotal} done
+                        </Text>
+                      )}
+                      <Pressable onPress={() => setModalSelectedRecord(null)} hitSlop={8}>
+                        <X size={16} color="#A89E96" />
+                      </Pressable>
+                    </View>
+                  </View>
+
+                  {modalSelectedRecord.scheduledItems.length === 0 ? (
+                    <View style={styles.summaryMetaRow}>
+                      <View style={styles.metaPill}>
+                        <View style={[styles.scheduleDot, styles.scheduleDotEmpty]} />
+                        <Text style={[styles.metaPillText, styles.selectedDayTaskMuted]}>
+                          Nothing scheduled
+                        </Text>
+                      </View>
+                    </View>
+                  ) : (
+                    <ScrollView
+                      style={styles.summaryEventsList}
+                      nestedScrollEnabled
+                      showsVerticalScrollIndicator={false}
+                    >
+                      {modalSelectedRecord.scheduledItems.map((ev) => (
+                        <Pressable
+                          key={ev.id}
+                          style={styles.summaryEventRow}
+                          onPress={() => {
+                            setCalendarVisible(false);
+                            setModalSelectedRecord(null);
+                            router.push('/tasks');
+                          }}
+                        >
+                          <View
+                            style={[
+                              styles.scheduleDot,
+                              ev.completed && styles.scheduleDotEmpty
+                            ]}
+                          />
+                          <Text
+                            style={[
+                              styles.metaPillText,
+                              { flex: 1 },
+                              ev.completed && styles.taskLabelDone
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {ev.title}
+                          </Text>
+                          {ev.time ? (
+                            <Text style={styles.summaryEventTime}>{ev.time}</Text>
+                          ) : null}
+                        </Pressable>
+                      ))}
+                    </ScrollView>
+                  )}
+                </>
+              ) : (
+                <View style={styles.summaryEmptyState}>
+                  <Text style={styles.summaryEmptyText}>
+                    Select a day to view mood and plans
+                  </Text>
+                </View>
+              )}
+            </View>
           </View>
         </View>
       </Modal>
@@ -1852,31 +1968,49 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.82)',
+    backgroundColor: 'rgba(8, 6, 5, 0.78)',
     justifyContent: 'flex-end',
+    alignItems: 'center',
   },
   modalSheet: {
-    height: '88%',
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
-    borderTopWidth: 1,
-    borderColor: Palette.obsidianBorder,
-    backgroundColor: '#120F16',
-    padding: Spacing.base,
+    width: '100%',
+    maxWidth: MAX_APP_WIDTH,
+    maxHeight: '88%',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    borderColor: 'rgba(212, 163, 115, 0.24)',
+    backgroundColor: '#16110E',
+    paddingHorizontal: 18,
+    paddingTop: 12,
+  },
+  modalHandleBar: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    alignSelf: 'center',
+    marginBottom: 14,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: Spacing.md,
-    paddingBottom: Spacing.sm,
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 14,
+    paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: Palette.obsidianBorderSubtle,
   },
+  modalTitleCol: {
+    flex: 1,
+  },
   modalMonthTitle: {
-    ...font('serif', '700'),
-    fontSize: 20,
+    ...font('serif', '600'),
+    fontSize: 21,
     color: Palette.obsidianText,
+    letterSpacing: -0.2,
   },
   modalMonthDesc: {
     ...font('sans', '400'),
@@ -1890,41 +2024,54 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Palette.obsidianSurfaceElevated,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.07)',
   },
   monthHeaderRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: Spacing.sm,
+    marginBottom: 6,
   },
   monthHeaderDay: {
-    flex: 1,
+    width: '14.2857%',
     textAlign: 'center',
-    ...font('sans', '700'),
+    ...font('sans', '600'),
     fontSize: 11,
-    color: Palette.obsidianTextMuted,
+    letterSpacing: 0.5,
+    color: Palette.obsidianTextSubtle,
   },
   monthGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    rowGap: 4,
   },
   calendarCell: {
-    width: '14.28%',
-    height: 54,
+    width: '14.2857%',
+    height: 50,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: Radius.sm,
+    borderRadius: 12,
     paddingVertical: 2,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  calendarCellToday: {
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
   },
   calendarCellSelected: {
-    borderColor: Palette.warmApricot,
-    borderWidth: 1.5,
-    backgroundColor: Palette.obsidianSurfaceElevated,
+    borderColor: 'rgba(212, 163, 115, 0.55)',
+    backgroundColor: 'rgba(212, 163, 115, 0.06)',
   },
   cellBloom: {
     height: 26,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  futureDayDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
   },
   cellFooter: {
     flexDirection: 'row',
@@ -1933,9 +2080,19 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   cellDateText: {
-    ...font('sans', '500'),
+    ...font('sans', '600'),
     fontSize: 11,
     color: Palette.obsidianText,
+  },
+  cellDateTextMuted: {
+    ...font('sans', '400'),
+    color: Palette.obsidianTextSubtle,
+  },
+  cellDateTextFuture: {
+    opacity: 0.55,
+  },
+  cellDateTextToday: {
+    color: Palette.warmApricot,
   },
   cellTaskDot: {
     width: 3.5,
@@ -1943,13 +2100,74 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: Palette.leafGreen,
   },
+  moodLegendSection: {
+    marginTop: 10,
+    paddingTop: 10,
+    paddingBottom: 2,
+    borderTopWidth: 1,
+    borderTopColor: Palette.obsidianBorderSubtle,
+  },
+  moodLegendTotal: {
+    ...font('sans', '500'),
+    fontSize: 11.5,
+    color: Palette.obsidianTextMuted,
+    marginBottom: 8,
+  },
+  moodLegendGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 6,
+  },
+  moodLegendItem: {
+    width: '25%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingRight: 2,
+  },
+  moodLegendItemEmpty: {
+    opacity: 0.52,
+  },
+  moodLegendDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    flexShrink: 0,
+  },
+  moodLegendLabel: {
+    ...font('sans', '400'),
+    fontSize: 10.5,
+    color: Palette.obsidianTextMuted,
+    flexShrink: 1,
+  },
+  moodLegendLabelActive: {
+    ...font('sans', '500'),
+    color: Palette.obsidianText,
+  },
+  moodLegendCount: {
+    ...font('mono', '400'),
+    fontSize: 10,
+    color: Palette.obsidianTextMuted,
+  },
   daySummaryBox: {
-    marginTop: Spacing.md,
-    padding: Spacing.base,
+    height: 118,
+    marginTop: 12,
+    paddingHorizontal: Spacing.base,
+    paddingVertical: 14,
     borderRadius: Radius.lg,
     borderWidth: 1,
     borderColor: Palette.obsidianBorder,
     backgroundColor: Palette.obsidianSurface,
+  },
+  summaryEmptyState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  summaryEmptyText: {
+    ...font('sans', '400'),
+    fontSize: 12.5,
+    color: Palette.obsidianTextSubtle,
   },
   summaryTop: {
     flexDirection: 'row',
@@ -1963,8 +2181,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   summaryEventsList: {
-    maxHeight: 112,
-    marginTop: Spacing.xs,
+    flex: 1,
+    marginTop: 2,
   },
   summaryEventRow: {
     flexDirection: 'row',
@@ -2087,17 +2305,27 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     color: '#C8B89E',
   },
-  modalMonthNavRow: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingRight: 12,
-  },
   monthNavButtons: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flexShrink: 0,
+  },
+  todayJumpPill: {
+    height: 32,
+    paddingHorizontal: 10,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(212, 163, 115, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.28)',
+    marginRight: 2,
+  },
+  todayJumpPillText: {
+    ...font('sans', '500'),
+    fontSize: 11.5,
+    color: Palette.warmApricot,
   },
   monthNavButton: {
     width: 32,
@@ -2105,9 +2333,9 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Palette.obsidianSurfaceElevated,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
     borderWidth: 1,
-    borderColor: Palette.obsidianBorder,
+    borderColor: 'rgba(255, 255, 255, 0.07)',
   },
   focusStreakBadge: {
     flexDirection: 'row',

@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0C0A09" />
+  <title>Download VOID</title>
+  <link rel="icon" type="image/png" href="./icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+    rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0C0A09;
+      --surface: #1B1511;
+      --subtle: #14100D;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #FAF5EE;
+      --muted: #A89E96;
+      --dim: #8C8279;
+      --cream: #EAD9C4;
+      --accent: #D4A373;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--bg) radial-gradient(640px 360px at 50% -40px, rgba(212, 163, 115, 0.11), transparent 72%) no-repeat;
+      color: var(--text);
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    main {
+      max-width: 660px;
+      margin: 0 auto;
+      padding: 28px 20px 60px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 40px;
+    }
+
+    .back {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .back:hover {
+      color: var(--cream);
+      border-color: rgba(255, 255, 255, 0.18);
+    }
+
+    .hero {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+
+    .logo {
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 18px;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1px solid rgba(234, 217, 196, 0.14);
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.5);
+    }
+
+    .logo img {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-family: "Fraunces", Georgia, serif;
+      font-weight: 500;
+      font-size: clamp(32px, 6vw, 42px);
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 0 auto;
+      max-width: 430px;
+      font-size: 15px;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    .pill {
+      font-size: 12px;
+      color: var(--cream);
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .label-row {
+      display: flex;
+      justify-content: space-between;
+      margin: 0 2px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--dim);
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+    }
+
+    .card.latest {
+      border-color: rgba(212, 163, 115, 0.36);
+      background: linear-gradient(180deg, rgba(212, 163, 115, 0.08), var(--surface) 48%);
+    }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    h2 {
+      margin: 0;
+      font-family: "Fraunces", Georgia, serif;
+      font-weight: 500;
+      font-size: 22px;
+    }
+
+    .badge {
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 3px 9px;
+      border-radius: 999px;
+      color: #EBCFAE;
+      background: rgba(212, 163, 115, 0.14);
+      border: 1px solid rgba(212, 163, 115, 0.35);
+    }
+
+    .badge.pre {
+      color: #CBD7C5;
+      background: rgba(143, 162, 135, 0.14);
+      border-color: rgba(143, 162, 135, 0.32);
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      margin-top: 6px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--dim);
+    }
+
+    .notes {
+      margin: 14px 0 16px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      white-space: pre-wrap;
+      font-size: 14px;
+      line-height: 1.58;
+      color: #D9CFC6;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #0C0A09;
+    }
+
+    .state {
+      text-align: center;
+      padding: 34px 20px;
+    }
+
+    .state p {
+      margin: 8px auto 18px;
+      max-width: 400px;
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+
+    .state .actions {
+      justify-content: center;
+    }
+
+    .note {
+      margin-top: 24px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: var(--subtle);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--dim);
+    }
+
+    .note strong {
+      color: var(--cream);
+    }
+
+    footer {
+      margin-top: 32px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--dim);
+    }
+
+    @media (max-width: 480px) {
+      .btn-primary {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <header class="topbar">
+      <a class="back" href="/">← VOID</a>
+    </header>
+
+    <section class="hero">
+      <div class="logo"><img src="./icon.png" alt="VOID" width="72" height="72" /></div>
+      <h1>Download VOID</h1>
+      <p class="subtitle">A quiet, offline-first space for your thoughts, habits, and personal growth. Every release
+        appears here automatically.</p>
+      <div class="pills">
+        <span class="pill">Android APK</span>
+        <span class="pill">On-device only</span>
+        <span class="pill">No account required</span>
+      </div>
+    </section>
+
+    <div class="label-row">
+      <span>Releases</span>
+      <span id="count"></span>
+    </div>
+
+    <section id="root" class="list" aria-live="polite">
+      <div class="card state">
+        <p>Loading releases…</p>
+      </div>
+    </section>
+
+    <aside class="note">
+      <strong>Installing on Android:</strong> Download the APK, open it from your notifications or Files app, and allow
+      installation from your browser if prompted. Updating keeps your local entries intact.
+    </aside>
+
+    <footer>VOID · A little space to grow</footer>
+  </main>
+
+  <script>
+    (function () {
+      const REPO = 'hazforu/void';
+      const API_URL = 'https://api.github.com/repos/' + REPO + '/releases?per_page=30';
+      const root = document.getElementById('root');
+      const count = document.getElementById('count');
+
+      const safeUrl = (u) => {
+        try { return new URL(u).protocol === 'https:'; } catch { return false; }
+      };
+
+      const fmtSize = (b) => {
+        if (!b || b <= 0) return '';
+        if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
+        return (b / (1024 * 1024)).toFixed(1) + ' MB';
+      };
+
+      const fmtDate = (iso) => {
+        const d = new Date(iso);
+        return isNaN(d) ? '' : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+      };
+
+      const el = (tag, cls, text) => {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text != null) n.textContent = text;
+        return n;
+      };
+
+      const link = (href, cls, text) => {
+        const a = el('a', cls, text);
+        a.href = href;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        return a;
+      };
+
+      function showState(title, msg, retry) {
+        root.textContent = '';
+        count.textContent = '';
+        const card = el('div', 'card state');
+        card.append(el('h2', '', title), el('p', '', msg));
+        if (retry) {
+          const actions = el('div', 'actions');
+          const btn = el('button', 'btn btn-primary', 'Try again');
+          btn.type = 'button';
+          btn.addEventListener('click', load);
+          actions.appendChild(btn);
+          card.appendChild(actions);
+        }
+        root.appendChild(card);
+      }
+
+      function renderCard(r, isLatest) {
+        const card = el('article', 'card' + (isLatest ? ' latest' : ''));
+        const titleRow = el('div', 'title-row');
+        const title = r.name || r.tag_name || 'Release';
+        titleRow.appendChild(el('h2', '', title));
+        if (isLatest) titleRow.appendChild(el('span', 'badge', 'Latest'));
+        else if (r.prerelease) titleRow.appendChild(el('span', 'badge pre', 'Pre-release'));
+
+        const assets = (r.assets || []).filter((a) => a && safeUrl(a.browser_download_url));
+        const primary = assets.find((a) => /\.apk$/i.test(a.name)) || assets[0];
+
+        const meta = el('div', 'meta');
+        const date = fmtDate(r.published_at || r.created_at);
+        if (date) meta.appendChild(el('span', '', date));
+        if (r.tag_name && r.tag_name !== title) meta.appendChild(el('span', '', r.tag_name));
+        if (primary && fmtSize(primary.size)) meta.appendChild(el('span', '', fmtSize(primary.size)));
+
+        const notes = el('div', 'notes', (r.body || '').trim() || 'No release notes provided.');
+
+        card.append(titleRow, meta, notes);
+        if (primary) {
+          const actions = el('div', 'actions');
+          actions.appendChild(link(primary.browser_download_url, 'btn btn-primary', /\.apk$/i.test(primary.name) ? 'Download APK' : 'Download'));
+          card.appendChild(actions);
+        }
+        return card;
+      }
+
+      function load() {
+        fetch(API_URL, { headers: { Accept: 'application/vnd.github+json' } })
+          .then((res) => {
+            if (!res.ok) throw res.status;
+            return res.json();
+          })
+          .then((data) => {
+            const list = (Array.isArray(data) ? data : [])
+              .filter((r) => r && !r.draft)
+              .sort((a, b) => new Date(b.published_at || b.created_at) - new Date(a.published_at || a.created_at));
+            if (!list.length) {
+              return showState('No releases yet', 'The first Android build will appear here as soon as it is published.', false);
+            }
+            const latestIdx = Math.max(0, list.findIndex((r) => !r.prerelease));
+            root.textContent = '';
+            count.textContent = list.length === 1 ? '1 version' : list.length + ' versions';
+            list.forEach((r, i) => root.appendChild(renderCard(r, i === latestIdx)));
+          })
+          .catch((status) => {
+            if (status === 404) {
+              return showState('Releases aren’t available yet', 'Check back soon — Android builds will appear here once the first release is published.', true);
+            }
+            if (status === 403 || status === 429) {
+              return showState('Rate limit reached', 'Too many requests right now. Please try again in a moment.', true);
+            }
+            showState('Could not load releases', 'Check your connection and try again.', true);
+          });
+      }
+
+      load();
+    })();
+  </script>
+</body>
+
+</html>

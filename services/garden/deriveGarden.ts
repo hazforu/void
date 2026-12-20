@@ -6,6 +6,8 @@ import {
 import { extractActivitySummary, ActivitySummary, DayActivity } from './activityAdapter';
 import { getTasksState, formatLocalDate } from '@/constants/TasksStore';
 import { getJournalEntries, getFirstLaunchDate } from '@/constants/JournalStore';
+import { getAllRecordedMoods, MoodType } from '@/constants/MoodStore';
+import { getCleanPreviewLines } from '@/components/richText';
 
 export interface GardenHabitFlower {
   habitId: string;
@@ -29,6 +31,12 @@ export interface DiaryDay {
   isStageStart: boolean;
   items: DiaryDayItem[];
   unlockedToday: string | null;
+  mood: MoodType | null;
+  journalTitle: string | null;
+  journalExcerpt: string | null;
+  journalCount: number;
+  statsSummary: string | null;
+  reflectionQuote: string;
 }
 
 export interface DerivedGardenState {
@@ -163,7 +171,9 @@ export function deriveGarden(unlockData?: GardenUnlockData): DerivedGardenState 
     }
   }
 
-  const diaryDays: DiaryDay[] = summary.activeDays.map((day, idx) => {
+  const recordedMoods = getAllRecordedMoods();
+
+  const diaryDays: DiaryDay[] = summary.activeDays.reduce<DiaryDay[]>((acc, day, idx) => {
     const plantStage = getTreeStageForDays(day.dayNumber);
     const prevPlantStage = idx > 0 ? getTreeStageForDays(summary.activeDays[idx - 1].dayNumber) : null;
     const isStageStart = idx === 0 || (prevPlantStage !== null && plantStage.currentStage.id !== prevPlantStage.currentStage.id);
@@ -236,16 +246,46 @@ export function deriveGarden(unlockData?: GardenUnlockData): DerivedGardenState 
       });
     }
 
-    return {
+    if (items.length === 0 && !isStageStart && !unlockedToday) {
+      return acc;
+    }
+
+    if (items.length === 0 && day.itemLabels?.includes('Clean day')) {
+      items.push({ type: 'urge', label: 'Clean day' });
+    }
+
+    const mood = recordedMoods[day.dateKey] || journalsOnDay[0]?.mood || null;
+    const primaryJournal = journalsOnDay[0] || null;
+    const cleanLines = primaryJournal?.preview ? getCleanPreviewLines(primaryJournal.preview) : [];
+    const journalExcerpt = cleanLines.length > 0 ? cleanLines.slice(0, 3).join(' ') : null;
+    const journalTitle = primaryJournal?.title?.trim() || null;
+
+    const statParts: string[] = [];
+    const taskCount = tasksOnDay.length > 0 ? tasksOnDay.length : day.tasksDone;
+    const habitCount = habitsOnDay.length > 0 ? habitsOnDay.length : day.habitsChecked;
+    const urgeCount = urgesOnDay.length > 0 ? urgesOnDay.length : day.urgesResisted;
+    if (taskCount > 0) statParts.push(`${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}`);
+    if (habitCount > 0) statParts.push(`${habitCount} ${habitCount === 1 ? 'habit' : 'habits'}`);
+    if (urgeCount > 0) statParts.push(`${urgeCount} ${urgeCount === 1 ? 'urge' : 'urges'}`);
+    const statsSummary = statParts.length > 0 ? statParts.join(' · ') : null;
+
+    acc.push({
       dateKey: day.dateKey,
       dateLabel: day.dateLabel,
       dayNumber: day.dayNumber,
       plantStage,
       isStageStart,
       items,
-      unlockedToday
-    };
-  });
+      unlockedToday,
+      mood,
+      journalTitle,
+      journalExcerpt,
+      journalCount: journalsOnDay.length,
+      statsSummary,
+      reflectionQuote: day.reflectionQuote
+    });
+    return acc;
+  }, []);
 
   return {
     daysGrown,

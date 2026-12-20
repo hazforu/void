@@ -223,10 +223,10 @@ const TREE_STEPS = [
 ];
 
 const GARDEN_RHYTHMS = [
-  { Icon: Leaf, label: 'Let go of\nbad habits' },
-  { Icon: Sparkles, label: 'Improve your\ngood habits' },
-  { Icon: Sun, label: 'Better yourself\nevery day' },
-  { Icon: Sprout, label: 'Watch yourself\ngrow each day' },
+  { Icon: Leaf, label: 'Let go of bad habits' },
+  { Icon: Sparkles, label: 'Improve your good habits' },
+  { Icon: Sun, label: 'Better yourself every day' },
+  { Icon: Sprout, label: 'Watch yourself grow daily' },
 ];
 
 export function GrowSlide() {
@@ -530,28 +530,29 @@ const styles = StyleSheet.create({
     opacity: 0.9,
     flexShrink: 1,
   },
-  rhythmRows: { gap: 18 },
-  rhythmRow: { flexDirection: 'row', gap: 16 },
+  rhythmRows: { gap: 16 },
+  rhythmRow: { flexDirection: 'row', columnGap: 14 },
   rhythmCell: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
+    gap: 10,
   },
   rhythmIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: 'rgba(212, 163, 115, 0.08)',
     borderWidth: 1,
     borderColor: 'rgba(212, 163, 115, 0.18)',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   rhythmText: {
     ...font('sans', '400'),
-    fontSize: 13.5,
-    lineHeight: 19,
+    fontSize: 13,
+    lineHeight: 18,
     color: Palette.obsidianText,
     opacity: 0.9,
     flex: 1,

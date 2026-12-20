@@ -53,6 +53,7 @@ import { MAX_APP_WIDTH } from '@/constants/Responsive';
 import { AppLockProvider } from '@/components/security/AppLockProvider';
 import { OnboardingModal } from '@/components/onboarding/OnboardingModal';
 import { SplashIntro } from '@/components/splash/SplashIntro';
+import { WebDownloadButton } from '@/components/web/WebDownloadButton';
 import { getSettings } from '@/constants/SettingsStore';
 import { initAnalytics, trackPath } from '@/services/analytics/analytics';
 
@@ -133,6 +134,7 @@ export default function RootLayout() {
         </AppLockProvider>
         {!introDone && <SplashIntro onDone={() => setIntroDone(true)} />}
       </View>
+      <WebDownloadButton />
     </View>
   );
 }

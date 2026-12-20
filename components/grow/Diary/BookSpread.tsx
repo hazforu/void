@@ -1,28 +1,26 @@
 import React, {
-    forwardRef,
-    useCallback,
-    useEffect,
-    useImperativeHandle,
-    useMemo,
-    useRef,
-    useState
+  forwardRef,
+  useCallback,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState
 } from 'react';
 import { Image, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
-    Easing,
-    interpolate,
-    useAnimatedStyle,
-    useDerivedValue,
-    useSharedValue,
-    withTiming,
-    type SharedValue
+  Easing,
+  cancelAnimation,
+  interpolate,
+  useAnimatedStyle,
+  useDerivedValue,
+  useSharedValue,
+  withTiming,
+  type SharedValue
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import Svg, { Defs, LinearGradient, Rect, Stop, Path as SvgPath } from 'react-native-svg';
-
-
-
-
+import Svg, { Defs, LinearGradient, Path as SvgPath, Rect, Stop } from 'react-native-svg';
 
 const IMG_W = 801;
 const IMG_H = 512;
@@ -32,555 +30,558 @@ const PAGE_TOP_RATIO = 8 / IMG_H;
 const LEFT_X_RATIO = 69 / IMG_W;
 const RIGHT_X_RATIO = 406 / IMG_W;
 const COVER_ASPECT = 642 / 913;
-
-const STRIPS = 9;
-const PERSPECTIVE = 1800;
-const MAX_BEND = 5;
+const PERSPECTIVE = 1600;
 
 export type Side = 'left' | 'right';
 
 interface Props {
-    width: number;
-    spreadIndex: number;
-    totalSpreads: number;
-    opened: boolean;
-    coverSource: any;
-    spreadSource: any;
-    pageLeftSource: any;
-    pageRightSource: any;
-
-    renderPage: (spreadIdx: number, side: Side, pageW: number, pageH: number) => React.ReactNode;
-    onSpreadChange: (n: number) => void;
-    onPagePress?: (side: Side) => void;
-    onCoverPress?: () => void;
-    onFlipStart?: () => void;
-    onFlipEnd?: () => void;
+  width: number;
+  spreadIndex: number;
+  totalSpreads: number;
+  opened: boolean;
+  coverSource: any;
+  spreadSource: any;
+  pageLeftSource: any;
+  pageRightSource: any;
+  renderPage: (spreadIdx: number, side: Side, pageW: number, pageH: number) => React.ReactNode;
+  onSpreadChange: (n: number) => void;
+  onPagePress?: (side: Side) => void;
+  onCoverPress?: () => void;
+  onFlipStart?: () => void;
+  onFlipEnd?: () => void;
 }
 
 export interface BookSpreadHandle {
-    flipTo: (target: number, duration?: number) => void;
+  flipTo: (target: number, duration?: number) => void;
 }
-
-
-
-
-function toRad(d: number) {
-    'worklet';
-    return (d * Math.PI) / 180;
-}
-
-function leafAngle(p: number, i: number) {
-    'worklet';
-    const bend = Math.sin(2 * Math.PI * p) * MAX_BEND;
-    const t = p * 180 + i * bend;
-    return Math.min(180, Math.max(0, t));
-}
-
 
 function EdgeShade({
-    w,
-    h,
-    from,
-    strength
+  w,
+  h,
+  from,
+  strength
 }: {
-    w: number;
-    h: number;
-    from: 'left' | 'right';
-    strength: number;
+  w: number;
+  h: number;
+  from: 'left' | 'right';
+  strength: number;
 }) {
-    const id = `g_${from}_${Math.round(strength * 100)}`;
-    return (
-        <Svg width={w} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
-            <Defs>
-                <LinearGradient id={id} x1={from === 'left' ? '0' : '1'} y1="0" x2={from === 'left' ? '1' : '0'} y2="0">
-                    <Stop offset="0" stopColor="#1a0f06" stopOpacity={strength} />
-                    <Stop offset="0.35" stopColor="#1a0f06" stopOpacity={strength * 0.35} />
-                    <Stop offset="1" stopColor="#1a0f06" stopOpacity={0} />
-                </LinearGradient>
-            </Defs>
-            <Rect x="0" y="0" width={w} height={h} fill={`url(#${id})`} />
-        </Svg>
-    );
+  const uid = useId().replace(/:/g, '');
+  const id = `es_${uid}_${from}`;
+  return (
+    <Svg width={w} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Defs>
+        <LinearGradient
+          id={id}
+          x1={from === 'left' ? '0' : '1'}
+          y1="0"
+          x2={from === 'left' ? '1' : '0'}
+          y2="0"
+        >
+          <Stop offset="0" stopColor="#1a0f06" stopOpacity={strength} />
+          <Stop offset="0.38" stopColor="#1a0f06" stopOpacity={strength * 0.34} />
+          <Stop offset="1" stopColor="#1a0f06" stopOpacity={0} />
+        </LinearGradient>
+      </Defs>
+      <Rect x="0" y="0" width={w} height={h} fill={`url(#${id})`} />
+    </Svg>
+  );
 }
-
 
 function Face({
-    side,
-    w,
-    h,
-    paper,
-    children
+  side,
+  w,
+  h,
+  paper,
+  children
 }: {
-    side: Side;
-    w: number;
-    h: number;
-    paper: any;
-    children?: React.ReactNode;
+  side: Side;
+  w: number;
+  h: number;
+  paper: any;
+  children?: React.ReactNode;
 }) {
-    const gutterPad = w * 0.12;
-    const outerPad = w * 0.1;
-    return (
-        <View style={{ width: w, height: h, overflow: 'hidden' }}>
-            <Image source={paper} style={{ width: w, height: h }} resizeMode="stretch" />
-            <View
-                style={{
-                    position: 'absolute',
-                    top: h * 0.06,
-                    bottom: h * 0.1,
-                    left: side === 'left' ? outerPad : gutterPad,
-                    right: side === 'left' ? gutterPad : outerPad
-                }}
-            >
-                {children}
-            </View>
-            { }
-            <View
-                pointerEvents="none"
-                style={{
-                    position: 'absolute',
-                    top: 0,
-                    width: w * 0.4,
-                    height: h,
-                    ...(side === 'left' ? { right: 0 } : { left: 0 })
-                }}
-            >
-                <EdgeShade w={w * 0.4} h={h} from={side === 'left' ? 'right' : 'left'} strength={0.22} />
-            </View>
-        </View>
-    );
+  const gutterPad = w * 0.11;
+  const outerPad = w * 0.085;
+  return (
+    <View style={{ width: w, height: h, overflow: 'hidden' }}>
+      <Image source={paper} style={{ width: w, height: h }} resizeMode="stretch" />
+      <View
+        style={{
+          position: 'absolute',
+          top: h * 0.06,
+          bottom: h * 0.09,
+          left: side === 'left' ? outerPad : gutterPad,
+          right: side === 'left' ? gutterPad : outerPad
+        }}
+      >
+        {children}
+      </View>
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          top: 0,
+          width: w * 0.38,
+          height: h,
+          ...(side === 'left' ? { right: 0 } : { left: 0 })
+        }}
+      >
+        <EdgeShade w={w * 0.38} h={h} from={side === 'left' ? 'right' : 'left'} strength={0.22} />
+      </View>
+    </View>
+  );
 }
 
-
-
-
-function LeafStrip({
-    i,
-    dir,
-    progress,
-    leafW,
-    leafH,
-    front,
-    back
+function SingleLeaf({
+  dir,
+  progress,
+  leafW,
+  leafH,
+  front,
+  back
 }: {
-    i: number;
-    dir: 'next' | 'prev';
-    progress: SharedValue<number>;
-    leafW: number;
-    leafH: number;
-    front: React.ReactNode;
-    back: React.ReactNode;
+  dir: 'next' | 'prev';
+  progress: SharedValue<number>;
+  leafW: number;
+  leafH: number;
+  front: React.ReactNode;
+  back: React.ReactNode;
 }) {
-    const w = leafW / STRIPS;
-    const s = dir === 'next' ? 1 : -1;
-    const naturalLeft = dir === 'next' ? i * w : leafW - (i + 1) * w;
+  const s = dir === 'next' ? 1 : -1;
 
-    const stripStyle = useAnimatedStyle(() => {
-        'worklet';
-        const p = progress.value;
-        let sum = 0;
-        for (let j = 0; j < i; j++) sum += w * Math.cos(toRad(leafAngle(p, j)));
-        const theta = leafAngle(p, i);
-        return {
-            transform: [
-                { perspective: PERSPECTIVE },
-                { translateX: s * (sum - i * w) },
-                { translateX: -s * (w / 2) },
-                { rotateY: `${-s * theta}deg` },
-                { translateX: s * (w / 2) }
-            ]
-        };
-    });
+  const leafStyle = useAnimatedStyle(() => {
+    'worklet';
+    const theta = Math.min(180, Math.max(0, progress.value * 180));
+    return {
+      transform: [
+        { perspective: PERSPECTIVE },
+        { translateX: -s * (leafW / 2) },
+        { rotateY: `${-s * theta}deg` },
+        { translateX: s * (leafW / 2) }
+      ]
+    };
+  });
 
-    const frontStyle = useAnimatedStyle(() => {
-        'worklet';
-        return { opacity: leafAngle(progress.value, i) < 90 ? 1 : 0 };
-    });
-    const backStyle = useAnimatedStyle(() => {
-        'worklet';
-        return { opacity: leafAngle(progress.value, i) < 90 ? 0 : 1 };
-    });
-    const shadeStyle = useAnimatedStyle(() => {
-        'worklet';
-        const th = toRad(leafAngle(progress.value, i));
-        return { opacity: 0.5 * Math.abs(Math.sin(th)) * (0.6 + 0.4 * (i / STRIPS)) };
-    });
+  const frontStyle = useAnimatedStyle(() => {
+    'worklet';
+    return { opacity: progress.value < 0.5 ? 1 : 0 };
+  });
 
-    return (
-        <Animated.View
-            pointerEvents="none"
-            style={[
-                {
-                    position: 'absolute',
-                    left: naturalLeft,
-                    top: 0,
-                    width: w + 1,
-                    height: leafH,
-                    overflow: 'hidden'
-                },
-                stripStyle
-            ]}
-        >
-            <Animated.View style={[StyleSheet.absoluteFill, frontStyle]}>
-                <View style={{ position: 'absolute', left: -naturalLeft, width: leafW, height: leafH }}>{front}</View>
-            </Animated.View>
-            <Animated.View style={[StyleSheet.absoluteFill, backStyle]}>
-                { }
-                <View
-                    style={{
-                        position: 'absolute',
-                        left: -naturalLeft,
-                        width: leafW,
-                        height: leafH,
-                        transform: [{ scaleX: -1 }]
-                    }}
-                >
-                    {back}
-                </View>
-            </Animated.View>
-            <Animated.View
-                pointerEvents="none"
-                style={[StyleSheet.absoluteFill, { backgroundColor: '#1a0f06' }, shadeStyle]}
-            />
-        </Animated.View>
-    );
-}
+  const backStyle = useAnimatedStyle(() => {
+    'worklet';
+    return { opacity: progress.value < 0.5 ? 0 : 1 };
+  });
 
-function Leaf(props: {
-    dir: 'next' | 'prev';
-    progress: SharedValue<number>;
-    leafW: number;
-    leafH: number;
-    front: React.ReactNode;
-    back: React.ReactNode;
-}) {
-    const strips = useMemo(() => Array.from({ length: STRIPS }, (_, i) => i), []);
-    return (
-        <View style={{ width: props.leafW, height: props.leafH }} pointerEvents="none">
-            {strips.map((i) => (
-                <LeafStrip key={i} i={i} {...props} />
-            ))}
+  const shadeStyle = useAnimatedStyle(() => {
+    'worklet';
+    const th = Math.min(180, Math.max(0, progress.value * 180)) * (Math.PI / 180);
+    return { opacity: 0.42 * Math.abs(Math.sin(th)) };
+  });
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[{ width: leafW, height: leafH }, leafStyle]}
+    >
+      <Animated.View style={[StyleSheet.absoluteFill, frontStyle]}>
+        {front}
+      </Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, backStyle]}>
+        <View style={{ width: leafW, height: leafH, transform: [{ scaleX: -1 }] }}>
+          {back}
         </View>
-    );
+      </Animated.View>
+      <Animated.View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, styles.leafShade, shadeStyle]}
+      />
+    </Animated.View>
+  );
 }
-
-
-
 
 export const BookSpread = forwardRef<BookSpreadHandle, Props>(function BookSpread(
-    {
-        width,
-        spreadIndex,
-        totalSpreads,
-        opened,
-        coverSource,
-        spreadSource,
-        pageLeftSource,
-        pageRightSource,
-        renderPage,
-        onSpreadChange,
-        onPagePress,
-        onCoverPress,
-        onFlipStart,
-        onFlipEnd
-    },
-    ref
+  {
+    width,
+    spreadIndex,
+    totalSpreads,
+    opened,
+    coverSource,
+    spreadSource,
+    pageLeftSource,
+    pageRightSource,
+    renderPage,
+    onSpreadChange,
+    onPagePress,
+    onCoverPress,
+    onFlipStart,
+    onFlipEnd
+  },
+  ref
 ) {
-    const W = width;
-    const H = Math.round(W * (IMG_H / IMG_W));
-    const pw = Math.round(W * PAGE_W_RATIO);
-    const ph = Math.round(H * PAGE_H_RATIO);
-    const pTop = Math.round(H * PAGE_TOP_RATIO);
-    const leftX = Math.round(W * LEFT_X_RATIO);
-    const rightX = Math.round(W * RIGHT_X_RATIO);
-    const gutterX = Math.round(W * (401 / IMG_W));
+  const ribbonUid = useId().replace(/:/g, '');
+  const ribbonGradId = `rbn_${ribbonUid}`;
 
-    const coverW = Math.round(H * COVER_ASPECT);
+  const W = width;
+  const H = Math.round(W * (IMG_H / IMG_W));
+  const pw = Math.round(W * PAGE_W_RATIO);
+  const ph = Math.round(H * PAGE_H_RATIO);
+  const pTop = Math.round(H * PAGE_TOP_RATIO);
+  const leftX = Math.round(W * LEFT_X_RATIO);
+  const rightX = Math.round(W * RIGHT_X_RATIO);
+  const gutterX = Math.round(W * (401 / IMG_W));
+  const coverW = Math.round(H * COVER_ASPECT);
 
+  const progress = useSharedValue(0);
+  const [turning, setTurning] = useState<null | {
+    from: number;
+    dir: 'next' | 'prev';
+    target: number;
+  }>(null);
+  const turningRef = useRef(turning);
+  turningRef.current = turning;
+  const spreadRef = useRef(spreadIndex);
+  spreadRef.current = spreadIndex;
+  const queuedRef = useRef<null | { target: number; duration: number }>(null);
+  const pendingResetRef = useRef(false);
+  const dragging = useRef(false);
 
-    const progress = useSharedValue(0);
-    const [turning, setTurning] = useState<null | { dir: 'next' | 'prev'; target: number }>(null);
-    const turningRef = useRef(turning);
-    turningRef.current = turning;
-    const spreadRef = useRef(spreadIndex);
-    spreadRef.current = spreadIndex;
-    const dragging = useRef(false);
+  const handleFlipFinished = useCallback(
+    (target: number) => {
+      dragging.current = false;
+      pendingResetRef.current = true;
+      spreadRef.current = target;
+      onSpreadChange(target);
+      onFlipEnd?.();
+    },
+    [onSpreadChange, onFlipEnd]
+  );
 
-    const commit = useCallback(
-        (target: number) => {
-            onSpreadChange(target);
-            setTurning(null);
-            progress.value = 0;
-            dragging.current = false;
-            onFlipEnd?.();
-        },
-        [onSpreadChange, onFlipEnd, progress]
-    );
-
-    const cancel = useCallback(() => {
+  const startFlip = useCallback(
+    (from: number, target: number, duration: number) => {
+      const clamped = Math.max(0, Math.min(totalSpreads - 1, target));
+      if (clamped === from) {
+        turningRef.current = null;
         setTurning(null);
         progress.value = 0;
-        dragging.current = false;
-    }, [progress]);
-
-    const flipTo = useCallback(
-        (target: number, duration = 650) => {
-            if (turningRef.current) return;
-            if (target === spreadRef.current || target < 0 || target >= totalSpreads) return;
-            onFlipStart?.();
-            setTurning({ dir: target > spreadRef.current ? 'next' : 'prev', target });
-            progress.value = 0;
-            progress.value = withTiming(
-                1,
-                { duration, easing: Easing.inOut(Easing.cubic) },
-                (finished) => {
-                    'worklet';
-                    if (finished) scheduleOnRN(commit, target);
-                }
-            );
-        },
-        [totalSpreads, commit, onFlipStart, progress]
-    );
-
-    useImperativeHandle(ref, () => ({ flipTo }), [flipTo]);
-
-
-    const pan = useMemo(
-        () =>
-            PanResponder.create({
-                onMoveShouldSetPanResponderCapture: (_, g) =>
-                    opened && !turningRef.current && Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.4,
-                onPanResponderGrant: (_, g) => {
-                    const cur = spreadRef.current;
-                    const dir = g.dx < 0 ? 'next' : 'prev';
-                    const target = dir === 'next' ? cur + 1 : cur - 1;
-                    if (target < 0 || target >= totalSpreads) return;
-                    dragging.current = true;
-                    onFlipStart?.();
-                    setTurning({ dir, target });
-                    progress.value = 0;
-                },
-                onPanResponderMove: (_, g) => {
-                    if (!dragging.current) return;
-                    const t = turningRef.current;
-                    const goingNext = t ? t.dir === 'next' : g.dx < 0;
-                    const d = goingNext ? -g.dx : g.dx;
-                    progress.value = Math.min(1, Math.max(0, d / (W * 0.55)));
-                },
-                onPanResponderRelease: (_, g) => {
-                    if (!dragging.current) return;
-                    const t = turningRef.current;
-                    if (!t) return;
-                    const speed = t.dir === 'next' ? -g.vx : g.vx;
-                    const go = progress.value > 0.33 || speed > 0.6;
-                    if (go) {
-                        progress.value = withTiming(
-                            1,
-                            { duration: 320, easing: Easing.out(Easing.cubic) },
-                            (fin) => {
-                                'worklet';
-                                if (fin) scheduleOnRN(commit, t.target);
-                            }
-                        );
-                    } else {
-                        progress.value = withTiming(0, { duration: 240 }, (fin) => {
-                            'worklet';
-                            if (fin) scheduleOnRN(cancel);
-                        });
-                    }
-                },
-                onPanResponderTerminate: () => {
-                    if (dragging.current) cancel();
-                }
-            }),
-        [W, totalSpreads, commit, cancel, onFlipStart, progress]
-    );
-
-
-    const openP = useSharedValue(opened ? 1 : 0);
-    const [coverVisible, setCoverVisible] = useState(!opened);
-    const hideCover = useCallback(() => setCoverVisible(false), []);
-    useEffect(() => {
-        if (opened) {
-            openP.value = withTiming(
-                1,
-                { duration: 900, easing: Easing.inOut(Easing.cubic) },
-                (fin) => {
-                    'worklet';
-                    if (fin) scheduleOnRN(hideCover);
-                }
-            );
-        } else {
-            setCoverVisible(true);
-            openP.value = withTiming(0, { duration: 600, easing: Easing.inOut(Easing.cubic) });
+        return;
+      }
+      if (duration <= 0) {
+        pendingResetRef.current = true;
+        onSpreadChange(clamped);
+        onFlipEnd?.();
+        return;
+      }
+      const nextState = {
+        from,
+        dir: clamped > from ? 'next' : 'prev',
+        target: clamped
+      } as const;
+      turningRef.current = nextState;
+      setTurning(nextState);
+      progress.value = 0;
+      onFlipStart?.();
+      progress.value = withTiming(
+        1,
+        { duration, easing: Easing.inOut(Easing.cubic) },
+        (finished) => {
+          'worklet';
+          if (finished) scheduleOnRN(handleFlipFinished, clamped);
         }
-    }, [opened, openP, hideCover]);
+      );
+    },
+    [totalSpreads, onSpreadChange, onFlipStart, onFlipEnd, progress, handleFlipFinished]
+  );
 
+  useEffect(() => {
+    if (pendingResetRef.current) {
+      pendingResetRef.current = false;
+      progress.value = 0;
+      turningRef.current = null;
+      setTurning(null);
+      const queued = queuedRef.current;
+      queuedRef.current = null;
+      if (queued && queued.target !== spreadRef.current) {
+        startFlip(spreadRef.current, queued.target, queued.duration);
+      }
+    }
+  }, [spreadIndex, progress, startFlip]);
 
-    const coverLeafP = useDerivedValue(() => openP.value * 0.5);
+  const cancel = useCallback(() => {
+    cancelAnimation(progress);
+    progress.value = 0;
+    turningRef.current = null;
+    setTurning(null);
+    dragging.current = false;
+  }, [progress]);
 
-    const stageStyle = useAnimatedStyle(() => ({
+  const flipTo = useCallback(
+    (target: number, duration = 420) => {
+      const clamped = Math.max(0, Math.min(totalSpreads - 1, target));
+      if (turningRef.current) {
+        queuedRef.current = { target: clamped, duration: Math.min(duration, 280) };
+        return;
+      }
+      if (clamped === spreadRef.current) return;
+      startFlip(spreadRef.current, clamped, duration);
+    },
+    [totalSpreads, startFlip]
+  );
 
-        transform: [{ translateX: -(gutterX + coverW / 2 - W / 2) * (1 - openP.value) }]
-    }));
-    const spreadLayerStyle = useAnimatedStyle(() => ({
-        opacity: interpolate(openP.value, [0, 0.3, 0.85], [0, 0, 1])
-    }));
-    const spreadShadowStyle = useAnimatedStyle(() => ({
-        opacity: interpolate(openP.value, [0, 1], [0.0, 1])
-    }));
+  useImperativeHandle(ref, () => ({ flipTo }), [flipTo]);
 
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponderCapture: (_, g) =>
+          opened &&
+          !turningRef.current &&
+          Math.abs(g.dx) > 8 &&
+          Math.abs(g.dx) > Math.abs(g.dy) * 1.25,
+        onPanResponderGrant: (_, g) => {
+          const cur = spreadRef.current;
+          const dir = g.dx < 0 ? 'next' : 'prev';
+          const target = dir === 'next' ? cur + 1 : cur - 1;
+          if (target < 0 || target >= totalSpreads) {
+            dragging.current = false;
+            return;
+          }
+          dragging.current = true;
+          onFlipStart?.();
+          const nextState = { from: cur, dir, target } as const;
+          turningRef.current = nextState;
+          setTurning(nextState);
+          progress.value = 0;
+        },
+        onPanResponderMove: (_, g) => {
+          if (!dragging.current) return;
+          const t = turningRef.current;
+          if (!t) return;
+          const d = t.dir === 'next' ? -g.dx : g.dx;
+          progress.value = Math.min(1, Math.max(0, d / (W * 0.48)));
+        },
+        onPanResponderRelease: (_, g) => {
+          if (!dragging.current) return;
+          const t = turningRef.current;
+          if (!t) {
+            dragging.current = false;
+            return;
+          }
+          const speed = t.dir === 'next' ? -g.vx : g.vx;
+          const go = progress.value > 0.25 || speed > 0.35;
+          if (go) {
+            const remaining = Math.max(120, Math.round((1 - progress.value) * 280));
+            progress.value = withTiming(
+              1,
+              { duration: remaining, easing: Easing.out(Easing.cubic) },
+              (fin) => {
+                'worklet';
+                if (fin) scheduleOnRN(handleFlipFinished, t.target);
+              }
+            );
+          } else {
+            progress.value = withTiming(
+              0,
+              { duration: 200, easing: Easing.out(Easing.cubic) },
+              (fin) => {
+                'worklet';
+                if (fin) scheduleOnRN(cancel);
+              }
+            );
+          }
+        },
+        onPanResponderTerminate: () => {
+          if (dragging.current) cancel();
+        }
+      }),
+    [W, opened, totalSpreads, handleFlipFinished, cancel, onFlipStart, progress]
+  );
 
-    const castStyle = useAnimatedStyle(() => ({
-        opacity: Math.sin(Math.PI * progress.value) * 0.9
-    }));
+  const openP = useSharedValue(opened ? 1 : 0);
+  const [coverVisible, setCoverVisible] = useState(!opened);
+  const hideCover = useCallback(() => setCoverVisible(false), []);
 
+  useEffect(() => {
+    if (opened) {
+      openP.value = withTiming(
+        1,
+        { duration: 680, easing: Easing.inOut(Easing.cubic) },
+        (fin) => {
+          'worklet';
+          if (fin) scheduleOnRN(hideCover);
+        }
+      );
+    } else {
+      setCoverVisible(true);
+      openP.value = withTiming(0, { duration: 480, easing: Easing.inOut(Easing.cubic) });
+    }
+  }, [opened, openP, hideCover]);
 
-    const cur = spreadIndex;
-    const tgt = turning ? turning.target : cur;
-    const leftIdx = turning && turning.dir === 'prev' ? tgt : cur;
-    const rightIdx = turning && turning.dir === 'next' ? tgt : cur;
+  const coverLeafP = useDerivedValue(() => openP.value * 0.5);
 
-    const face = (idx: number, side: Side) => (
-        <Face side={side} w={pw} h={ph} paper={side === 'left' ? pageLeftSource : pageRightSource}>
-            {renderPage(idx, side, pw, ph)}
-        </Face>
-    );
+  const stageStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: -(gutterX + coverW / 2 - W / 2) * (1 - openP.value) }]
+  }));
 
-    return (
-        <Animated.View style={[{ width: W, height: H }, stageStyle]} {...pan.panHandlers}>
-            { }
-            <Animated.View
-                pointerEvents="none"
-                style={[
-                    {
-                        position: 'absolute',
-                        left: W * 0.04,
-                        right: W * 0.04,
-                        bottom: -6,
-                        height: 18,
-                        borderRadius: 40,
-                        backgroundColor: '#000',
-                        opacity: 0.5
-                    },
-                    spreadShadowStyle
-                ]}
+  const spreadLayerStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(openP.value, [0, 0.28, 0.8], [0, 0, 1])
+  }));
+
+  const spreadShadowStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(openP.value, [0, 1], [0, 0.5])
+  }));
+
+  const castStyle = useAnimatedStyle(() => ({
+    opacity: Math.sin(Math.PI * progress.value) * 0.85
+  }));
+
+  const cur = turning ? turning.from : spreadIndex;
+  const tgt = turning ? turning.target : cur;
+  const leftIdx = turning && turning.dir === 'prev' ? tgt : cur;
+  const rightIdx = turning && turning.dir === 'next' ? tgt : cur;
+
+  const face = (idx: number, side: Side) => (
+    <Face side={side} w={pw} h={ph} paper={side === 'left' ? pageLeftSource : pageRightSource}>
+      {renderPage(idx, side, pw, ph)}
+    </Face>
+  );
+
+  return (
+    <Animated.View style={[{ width: W, height: H }, stageStyle]} {...pan.panHandlers}>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.spreadShadow,
+          { left: W * 0.04, right: W * 0.04 },
+          spreadShadowStyle
+        ]}
+      />
+
+      <Animated.View style={[StyleSheet.absoluteFill, spreadLayerStyle]}>
+        <View style={{ width: W, height: H, overflow: 'hidden' }}>
+          <Image source={spreadSource} style={{ width: W, height: H }} resizeMode="stretch" />
+        </View>
+
+        <View
+          pointerEvents="none"
+          style={{ position: 'absolute', left: gutterX - 7, top: pTop + 6 }}
+        >
+          <Svg width={14} height={H - pTop + 8}>
+            <Defs>
+              <LinearGradient id={ribbonGradId} x1="0" y1="0" x2="1" y2="0">
+                <Stop offset="0" stopColor="#A07C42" />
+                <Stop offset="0.35" stopColor="#D2B173" />
+                <Stop offset="0.7" stopColor="#C9A86A" />
+                <Stop offset="1" stopColor="#8A6732" />
+              </LinearGradient>
+            </Defs>
+            <SvgPath
+              d={`M0 0 L14 0 L14 ${H - pTop + 8} L7 ${H - pTop - 2} L0 ${H - pTop + 8} Z`}
+              fill={`url(#${ribbonGradId})`}
             />
+          </Svg>
+        </View>
 
-            { }
-            <Animated.View style={[StyleSheet.absoluteFill, spreadLayerStyle]}>
-                <View style={{ width: W, height: H, overflow: 'hidden' }}>
-                    <Image source={spreadSource} style={{ width: W, height: H }} resizeMode="stretch" />
-                </View>
-
-                { }
-                <View
-                    pointerEvents="none"
-                    style={{ position: 'absolute', left: gutterX - 7, top: pTop + 6 }}
-                >
-                    <Svg width={14} height={H - pTop + 8}>
-                        <Defs>
-                            <LinearGradient id="rbn" x1="0" y1="0" x2="1" y2="0">
-                                <Stop offset="0" stopColor="#A07C42" />
-                                <Stop offset="0.35" stopColor="#D2B173" />
-                                <Stop offset="0.7" stopColor="#C9A86A" />
-                                <Stop offset="1" stopColor="#8A6732" />
-                            </LinearGradient>
-                        </Defs>
-                        <SvgPath
-                            d={`M0 0 L14 0 L14 ${H - pTop + 8} L7 ${H - pTop - 2} L0 ${H - pTop + 8} Z`}
-                            fill="url(#rbn)"
-                        />
-                    </Svg>
-                </View>
-
-                <Pressable
-                    style={{ position: 'absolute', left: leftX, top: pTop, width: pw, height: ph }}
-                    onPress={() => onPagePress?.('left')}
-                    disabled={!opened || !!turning}
-                >
-                    {face(leftIdx, 'left')}
-                    {turning?.dir === 'prev' && (
-                        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, castStyle]}>
-                            <EdgeShade w={pw} h={ph} from="right" strength={0.55} />
-                        </Animated.View>
-                    )}
-                    {turning?.dir === 'next' && (
-                        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, castStyle]}>
-                            <EdgeShade w={pw} h={ph} from="right" strength={0.4} />
-                        </Animated.View>
-                    )}
-                </Pressable>
-
-                <Pressable
-                    style={{ position: 'absolute', left: rightX, top: pTop, width: pw, height: ph }}
-                    onPress={() => onPagePress?.('right')}
-                    disabled={!opened || !!turning}
-                >
-                    {face(rightIdx, 'right')}
-                    {turning?.dir === 'next' && (
-                        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, castStyle]}>
-                            <EdgeShade w={pw} h={ph} from="left" strength={0.55} />
-                        </Animated.View>
-                    )}
-                    {turning?.dir === 'prev' && (
-                        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, castStyle]}>
-                            <EdgeShade w={pw} h={ph} from="left" strength={0.4} />
-                        </Animated.View>
-                    )}
-                </Pressable>
-
-                { }
-                {turning && (
-                    <View
-                        pointerEvents="none"
-                        style={{
-                            position: 'absolute',
-                            top: pTop,
-                            left: turning.dir === 'next' ? rightX : leftX,
-                            width: pw,
-                            height: ph
-                        }}
-                    >
-                        <Leaf
-                            dir={turning.dir}
-                            progress={progress}
-                            leafW={pw}
-                            leafH={ph}
-                            front={
-                                turning.dir === 'next' ? face(cur, 'right') : face(cur, 'left')
-                            }
-                            back={
-                                turning.dir === 'next' ? face(tgt, 'left') : face(tgt, 'right')
-                            }
-                        />
-                    </View>
-                )}
+        <Pressable
+          style={{ position: 'absolute', left: leftX, top: pTop, width: pw, height: ph }}
+          onPress={() => onPagePress?.('left')}
+          disabled={!opened || !!turning}
+        >
+          {face(leftIdx, 'left')}
+          {turning && (
+            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, castStyle]}>
+              <EdgeShade
+                w={pw}
+                h={ph}
+                from="right"
+                strength={turning.dir === 'prev' ? 0.48 : 0.32}
+              />
             </Animated.View>
+          )}
+        </Pressable>
 
-            { }
-            {coverVisible && (
-                <View
-                    style={{ position: 'absolute', left: gutterX, top: 0, width: coverW, height: H }}
-                >
-                    <Pressable
-                        onPress={onCoverPress}
-                        disabled={opened}
-                        style={{ width: coverW, height: H }}
-                        accessibilityLabel="Open Garden Diary"
-                    >
-                        <Leaf
-                            dir="next"
-                            progress={coverLeafP}
-                            leafW={coverW}
-                            leafH={H}
-                            front={
-                                <Image source={coverSource} style={{ width: coverW, height: H }} resizeMode="stretch" />
-                            }
-                            back={<View style={{ width: coverW, height: H, backgroundColor: '#3a2416' }} />}
-                        />
-                    </Pressable>
-                </View>
-            )}
-        </Animated.View>
-    );
+        <Pressable
+          style={{ position: 'absolute', left: rightX, top: pTop, width: pw, height: ph }}
+          onPress={() => onPagePress?.('right')}
+          disabled={!opened || !!turning}
+        >
+          {face(rightIdx, 'right')}
+          {turning && (
+            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, castStyle]}>
+              <EdgeShade
+                w={pw}
+                h={ph}
+                from="left"
+                strength={turning.dir === 'next' ? 0.48 : 0.32}
+              />
+            </Animated.View>
+          )}
+        </Pressable>
+
+        {turning && (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: pTop,
+              left: turning.dir === 'next' ? rightX : leftX,
+              width: pw,
+              height: ph
+            }}
+          >
+            <SingleLeaf
+              dir={turning.dir}
+              progress={progress}
+              leafW={pw}
+              leafH={ph}
+              front={turning.dir === 'next' ? face(cur, 'right') : face(cur, 'left')}
+              back={turning.dir === 'next' ? face(tgt, 'left') : face(tgt, 'right')}
+            />
+          </View>
+        )}
+      </Animated.View>
+
+      {coverVisible && (
+        <View style={{ position: 'absolute', left: gutterX, top: 0, width: coverW, height: H }}>
+          <Pressable
+            onPress={onCoverPress}
+            disabled={opened}
+            style={{ width: coverW, height: H }}
+            accessibilityLabel="Open Garden Diary"
+          >
+            <SingleLeaf
+              dir="next"
+              progress={coverLeafP}
+              leafW={coverW}
+              leafH={H}
+              front={
+                <Image
+                  source={coverSource}
+                  style={{ width: coverW, height: H }}
+                  resizeMode="stretch"
+                />
+              }
+              back={<View style={[styles.coverBack, { width: coverW, height: H }]} />}
+            />
+          </Pressable>
+        </View>
+      )}
+    </Animated.View>
+  );
+});
+
+const styles = StyleSheet.create({
+  spreadShadow: {
+    position: 'absolute',
+    bottom: -6,
+    height: 18,
+    borderRadius: 40,
+    backgroundColor: '#000'
+  },
+  leafShade: {
+    backgroundColor: '#1a0f06'
+  },
+  coverBack: {
+    backgroundColor: '#3a2416'
+  }
 });

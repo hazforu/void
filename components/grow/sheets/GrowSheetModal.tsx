@@ -3,6 +3,7 @@ import { Modal, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from '
 import { X } from 'lucide-react-native';
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
+import { MAX_APP_WIDTH } from '@/constants/Responsive';
 
 interface GrowSheetModalProps {
   visible: boolean;
@@ -54,13 +55,17 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(8, 6, 5, 0.78)',
-    justifyContent: 'flex-end'
+    justifyContent: 'flex-end',
+    alignItems: 'center'
   },
   sheetContainer: {
+    width: '100%',
+    maxWidth: MAX_APP_WIDTH,
     backgroundColor: '#16110E',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderWidth: 1,
+    borderBottomWidth: 0,
     borderColor: 'rgba(212, 163, 115, 0.3)',
     paddingHorizontal: 22,
     paddingTop: 12,
