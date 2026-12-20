@@ -21,7 +21,6 @@ import {
   ArrowDown
 } from 'lucide-react-native';
 import { font } from '@/constants/Theme';
-import { useSettings } from '@/constants/SettingsStore';
 import { DayActivity } from '@/services/garden/activityAdapter';
 import { formatLocalDate } from '@/utils/date';
 import { PathDaySheet } from './PathDaySheet';
@@ -62,12 +61,10 @@ export function PathScene({ days, latestDayNumber, onBack }: PathSceneProps) {
   const todayAnim = useRef(new Animated.Value(0)).current;
   const arrowAnim = useRef(new Animated.Value(1)).current;
   const pulseAnim = useRef(new Animated.Value(0)).current;
-  const { reducedMotion: appReducedMotion } = useSettings();
-  const [osReducedMotion, setOsReducedMotion] = useState(false);
-  const effectiveReducedMotion = appReducedMotion || osReducedMotion;
+  const [effectiveReducedMotion, setEffectiveReducedMotion] = useState(false);
 
   useEffect(() => {
-    AccessibilityInfo.isReduceMotionEnabled().then(setOsReducedMotion).catch(() => {});
+    AccessibilityInfo.isReduceMotionEnabled().then(setEffectiveReducedMotion).catch(() => {});
   }, []);
 
   useEffect(() => {

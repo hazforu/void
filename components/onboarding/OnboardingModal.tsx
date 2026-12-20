@@ -21,7 +21,7 @@ import { ChevronRight, Lock } from 'lucide-react-native';
 import { Palette } from '@/constants/Colors';
 import { font, Radius, Spacing } from '@/constants/Theme';
 import { MAX_APP_WIDTH } from '@/constants/Responsive';
-import { getSettings, updateSettings, useSettings } from '@/constants/SettingsStore';
+import { updateSettings, useSettings } from '@/constants/SettingsStore';
 import { authenticate, getLockAvailability, LockAvailability } from '@/services/security/biometrics';
 import { useAppLock } from '@/components/security/AppLockProvider';
 import { trackOnboarding } from '@/services/analytics/analytics';
@@ -86,11 +86,10 @@ function Backdrop() {
 function Dots({ step }: { step: number }) {
   const anims = useRef(Array.from({ length: STEP_COUNT }, (_, i) => new Animated.Value(i === step ? 1 : 0))).current;
   useEffect(() => {
-    const reduced = getSettings().reducedMotion;
     anims.forEach((v, i) => {
       Animated.timing(v, {
         toValue: i === step ? 1 : 0,
-        duration: reduced ? 0 : 240,
+        duration: 240,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: false,
       }).start();

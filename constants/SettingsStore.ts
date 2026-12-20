@@ -7,7 +7,6 @@ export type LockDelay = 0 | 60 | 300;
 export interface AppSettings {
   appLockEnabled: boolean;
   lockDelaySec: LockDelay;
-  reducedMotion: boolean;
   gentleRemindersEnabled: boolean;
   analyticsEnabled: boolean;
   hasCompletedOnboarding: boolean;
@@ -21,7 +20,6 @@ const STORAGE_KEY = '@void_settings_v1';
 const DEFAULTS: AppSettings = {
   appLockEnabled: false,
   lockDelaySec: 0,
-  reducedMotion: false,
   gentleRemindersEnabled: true,
   analyticsEnabled: ANALYTICS_DEFAULT_ENABLED,
   hasCompletedOnboarding: false,
@@ -47,7 +45,6 @@ function load(): AppSettings {
       return {
         appLockEnabled: p?.appLockEnabled === true,
         lockDelaySec: p?.lockDelaySec === 60 || p?.lockDelaySec === 300 ? p.lockDelaySec : 0,
-        reducedMotion: p?.reducedMotion === true,
         gentleRemindersEnabled: p?.gentleRemindersEnabled !== false,
         analyticsEnabled:
           typeof p?.analyticsEnabled === 'boolean' ? p.analyticsEnabled : ANALYTICS_DEFAULT_ENABLED,

@@ -85,7 +85,7 @@ export interface VoidBackupPayload {
   moods: ReturnType<typeof getAllRecordedMoods>;
   gardenSettings: ReturnType<typeof exportGardenSettings>;
   activityLog: ReturnType<typeof exportActivityLog>;
-  settings: Pick<AppSettings, 'reducedMotion' | 'gentleRemindersEnabled'>;
+  settings: Pick<AppSettings, 'gentleRemindersEnabled'>;
 }
 
 export type PickedBackupSource =
@@ -112,7 +112,6 @@ export function buildBackupPayload(): VoidBackupPayload {
     gardenSettings: exportGardenSettings(),
     activityLog: exportActivityLog(),
     settings: {
-      reducedMotion: settings.reducedMotion,
       gentleRemindersEnabled: settings.gentleRemindersEnabled
     }
   };
@@ -239,9 +238,6 @@ function applyValidatedPayload(parsed: Partial<VoidBackupPayload>) {
   if (parsed.tasksStore) importTasksData(parsed.tasksStore);
   if (parsed.settings) {
     const safePatch: Partial<AppSettings> = { hasCompletedOnboarding: true };
-    if (typeof parsed.settings.reducedMotion === 'boolean') {
-      safePatch.reducedMotion = parsed.settings.reducedMotion;
-    }
     if (typeof parsed.settings.gentleRemindersEnabled === 'boolean') {
       safePatch.gentleRemindersEnabled = parsed.settings.gentleRemindersEnabled;
     }

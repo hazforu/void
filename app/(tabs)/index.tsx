@@ -728,10 +728,10 @@ export default function HomeScreen() {
   } = useTasksStore();
   const { journalEntries, dreamEntries } = useJournalStore();
   const { notes, dumpItems } = useFolders();
-  const { reducedMotion, lastBackupAt, lastBackupPromptDismissedAt, update: updateAppSettings } = useSettings();
-  const motionPolicy = reducedMotion ? ReduceMotion.Always : ReduceMotion.System;
+  const { lastBackupAt, lastBackupPromptDismissedAt, update: updateAppSettings } = useSettings();
+  const motionPolicy = ReduceMotion.System;
 
-  const enterProgress = useSharedValue(reducedMotion ? 1 : 0);
+  const enterProgress = useSharedValue(0);
   useEffect(() => {
     enterProgress.value = withTiming(1, {
       duration: 240,

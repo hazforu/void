@@ -24,8 +24,7 @@ import {
   MessageSquare,
   ShieldCheck,
   Trash2,
-  Upload,
-  Waves
+  Upload
 } from 'lucide-react-native';
 
 import { Palette } from '@/constants/Colors';
@@ -155,7 +154,6 @@ export default function SettingsScreen() {
   const {
     appLockEnabled,
     lockDelaySec,
-    reducedMotion,
     gentleRemindersEnabled,
     analyticsEnabled,
     lastBackupAt,
@@ -356,7 +354,7 @@ export default function SettingsScreen() {
         if (availability === 'none') {
           showNotice(
             'Set up a screen lock first',
-            'Add a fingerprint, face unlock or PIN in your device settings, then come back to turn this on.'
+            'Set up a screen lock in your device settings, then come back to turn this on.'
           );
           return;
         }
@@ -431,7 +429,7 @@ export default function SettingsScreen() {
             <RowInfo
               icon={<Lock size={15} color={Palette.warmApricot} strokeWidth={1.9} />}
               title="App Lock"
-              sub="Face ID, fingerprint or passcode"
+              sub="Fingerprint, PIN or device lock"
             />
             <MinimalSwitch value={appLockEnabled} onValueChange={handleToggleLock} disabled={lockBusy} accessibilityLabel="App Lock" />
           </View>
@@ -568,17 +566,6 @@ export default function SettingsScreen() {
               sub="Quiet offline habit nudges"
             />
             <MinimalSwitch value={gentleRemindersEnabled} onValueChange={handleToggleReminders} accessibilityLabel="Gentle Reminders" />
-          </View>
-
-          <View style={styles.divider} />
-
-          <View style={styles.settingRow}>
-            <RowInfo
-              icon={<Waves size={15} color="#C7B9AB" strokeWidth={1.8} />}
-              title="Reduced Motion"
-              sub="Soften transitions & garden effects"
-            />
-            <MinimalSwitch value={reducedMotion} onValueChange={(v) => update({ reducedMotion: v })} accessibilityLabel="Reduced Motion" />
           </View>
 
           <View style={styles.divider} />

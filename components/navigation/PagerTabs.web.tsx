@@ -1,7 +1,6 @@
 import React, { forwardRef, useCallback, useImperativeHandle, useRef, useState } from 'react';
 import { Animated, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 
-import { useSettings } from '@/constants/SettingsStore';
 export { PagerTabBar } from './PagerTabBar';
 
 type WebPagerHandle = {
@@ -64,15 +63,13 @@ type Options = {
 };
 
 export function usePagerNav({ onIndexChange }: Options = {}) {
-  const { reducedMotion } = useSettings();
-
   const pagerRef = useRef<WebPagerHandle>(null);
   const positionAV = useRef(new Animated.Value(0)).current;
   const offsetAV = useRef(new Animated.Value(0)).current;
   const position = useRef(Animated.add(positionAV, offsetAV)).current;
 
-  const latest = useRef({ onIndexChange, reducedMotion });
-  latest.current = { onIndexChange, reducedMotion };
+  const latest = useRef({ onIndexChange });
+  latest.current = { onIndexChange };
 
   const onPageScroll = useCallback(() => {}, []);
   const onPageScrollStateChanged = useCallback(() => {}, []);
@@ -88,8 +85,7 @@ export function usePagerNav({ onIndexChange }: Options = {}) {
   );
 
   const goTo = useCallback((index: number) => {
-    if (latest.current.reducedMotion) pagerRef.current?.setPageWithoutAnimation(index);
-    else pagerRef.current?.setPage(index);
+    pagerRef.current?.setPage(index);
   }, []);
 
   return { pagerRef, position, onPageScroll, onPageScrollStateChanged, onPageSelected, goTo };

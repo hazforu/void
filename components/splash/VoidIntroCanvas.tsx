@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef } from 'react';
 import { Animated, Easing, Platform } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { getSettings } from '@/constants/SettingsStore';
 import { KEYS } from './voidIntroData';
 import { frame, INK, IntroTimeline, LINE, toPath } from './voidIntroMotion';
 
@@ -29,7 +28,6 @@ export function useVoidIntroTimeline(
   timeline: IntroTimeline,
   options?: {
     autoStart?: boolean;
-    onReducedMotion?: () => void;
     onComplete?: () => void;
   }
 ) {
@@ -47,8 +45,6 @@ export function useVoidIntroTimeline(
   const listenerRef = useRef<string | null>(null);
   const onCompleteRef = useRef(options?.onComplete);
   onCompleteRef.current = options?.onComplete;
-  const onReducedRef = useRef(options?.onReducedMotion);
-  onReducedRef.current = options?.onReducedMotion;
 
   const paint = useCallback(
     (t: number) => {
@@ -73,11 +69,6 @@ export function useVoidIntroTimeline(
 
   useEffect(() => {
     if (options?.autoStart === false) return;
-    if (getSettings().reducedMotion) {
-      paint(timeline.total);
-      onReducedRef.current?.();
-      return;
-    }
 
     listenerRef.current = clock.addListener(({ value }) => {
       if (value - last.current < 0.016 && value < timeline.total) return;

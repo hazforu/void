@@ -25,7 +25,6 @@ import {
 import { font } from '@/constants/Theme';
 import { useGardenStore } from '@/constants/GardenStore';
 import { moodConfig } from '@/constants/MoodStore';
-import { useSettings } from '@/constants/SettingsStore';
 import { DiaryDay } from '@/services/garden/deriveGarden';
 import { useFocusedHardwareBack } from '@/utils/useHardwareBack';
 import { MONTH_NAMES_FULL } from '@/utils/date';
@@ -79,9 +78,7 @@ export function DiaryBook({ onBack }: DiaryBookProps) {
   const rawDiaryDays = derived.diaryDays || [];
 
   const [isOpen, setIsOpen] = useState(false);
-  const [osReduceMotion, setOsReduceMotion] = useState(false);
-  const { reducedMotion: appReduceMotion } = useSettings();
-  const reduceMotion = osReduceMotion || appReduceMotion;
+  const [reduceMotion, setReduceMotion] = useState(false);
   const [showSwipeHint, setShowSwipeHint] = useState(true);
 
   const [zoomedPageIndex, setZoomedPageIndex] = useState<number | null>(null);
@@ -115,7 +112,7 @@ export function DiaryBook({ onBack }: DiaryBookProps) {
 
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
-      setOsReduceMotion(enabled);
+      setReduceMotion(enabled);
     }).catch(() => {});
   }, []);
 

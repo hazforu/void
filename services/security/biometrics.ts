@@ -28,17 +28,6 @@ export async function getLockAvailability(): Promise<LockAvailability> {
   }
 }
 
-export async function getUnlockLabel(): Promise<string> {
-  try {
-    const types = await LocalAuthentication.supportedAuthenticationTypesAsync();
-    const T = LocalAuthentication.AuthenticationType;
-    const ios = Platform.OS === 'ios';
-    if (types.includes(T.FACIAL_RECOGNITION)) return ios ? 'Face ID' : 'face unlock';
-    if (types.includes(T.FINGERPRINT)) return ios ? 'Touch ID' : 'fingerprint';
-  } catch {}
-  return 'device passcode';
-}
-
 export async function authenticate(promptMessage: string): Promise<AuthResult> {
   if (Platform.OS === 'web') return { ok: false, reason: 'unavailable' };
   if (inFlight) return { ok: false, reason: 'cancelled' };

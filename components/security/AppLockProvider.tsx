@@ -9,6 +9,7 @@ import {
 } from 'react';
 import {
   AppState,
+  Image,
   Modal,
   Platform,
   Pressable,
@@ -18,7 +19,7 @@ import {
 } from 'react-native';
 import { FullWindowOverlay } from 'react-native-screens';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Fingerprint, Lock } from 'lucide-react-native';
+import { Lock } from 'lucide-react-native';
 
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
@@ -27,10 +28,11 @@ import { getSettings, updateSettings, useSettings } from '@/constants/SettingsSt
 import {
   authenticate,
   getLockAvailability,
-  getUnlockLabel,
   isAuthInFlight,
   isAuthJustEnded,
 } from '@/services/security/biometrics';
+
+const LOCK_ICON = require('@/assets/images/splash-icon.png');
 
 type AppLockContextValue = {
   isLocked: boolean;
@@ -52,16 +54,11 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
   const [locked, setLocked] = useState<boolean>(() => SUPPORTED && getSettings().appLockEnabled);
   const [covered, setCovered] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [label, setLabel] = useState('device passcode');
   const [promptTick, setPromptTick] = useState(0);
 
   const backgroundedAt = useRef<number | null>(null);
   const lockedRef = useRef(locked);
   lockedRef.current = locked;
-
-  useEffect(() => {
-    getUnlockLabel().then(setLabel);
-  }, []);
 
   const unlock = useCallback(async () => {
     setMessage(null);
@@ -153,7 +150,7 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
         (Platform.OS === 'ios' ? (
           <FullWindowOverlay>
             <View style={StyleSheet.absoluteFill} pointerEvents="auto">
-              <LockSurface locked={locked} label={label} message={message} onUnlock={unlock} />
+              <LockSurface locked={locked} message={message} onUnlock={unlock} />
             </View>
           </FullWindowOverlay>
         ) : (
@@ -164,7 +161,7 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
             navigationBarTranslucent
             onRequestClose={() => {}}
           >
-            <LockSurface locked={locked} label={label} message={message} onUnlock={unlock} />
+            <LockSurface locked={locked} message={message} onUnlock={unlock} />
           </Modal>
         ))}
     </AppLockContext.Provider>
@@ -173,12 +170,10 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
 
 function LockSurface({
   locked,
-  label,
   message,
   onUnlock,
 }: {
   locked: boolean;
-  label: string;
   message: string | null;
   onUnlock: () => void;
 }) {
@@ -187,24 +182,22 @@ function LockSurface({
   return (
     <View style={styles.surface}>
       <View style={styles.center}>
-        <View style={styles.iconRing}>
-          <Lock size={22} color={Palette.warmApricot} strokeWidth={1.8} />
-        </View>
-        <VoidLogo variant="symbol" width={64} style={styles.brandLogo} />
+        <Image source={LOCK_ICON} style={styles.appMark} resizeMode="contain" />
+        <VoidLogo variant="wordmark" width={92} color={Palette.obsidianText} style={styles.wordmark} />
         <Text style={styles.tagline}>A little space to grow.</Text>
       </View>
 
       {locked && (
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 20) + 28 }]}>
-          {message ? <Text style={styles.message}>{message}</Text> : null}
+          <Text style={styles.message}>{message ?? 'Locked for your privacy'}</Text>
           <Pressable
             style={({ pressed }) => [styles.unlockBtn, pressed && { opacity: 0.85 }]}
             onPress={onUnlock}
             accessibilityRole="button"
-            accessibilityLabel={`Unlock with ${label}`}
+            accessibilityLabel="Unlock VOID"
           >
-            <Fingerprint size={18} color={Palette.ctaText} strokeWidth={2} />
-            <Text style={styles.unlockText}>Unlock with {label}</Text>
+            <Lock size={16} color={Palette.ctaText} strokeWidth={2.2} />
+            <Text style={styles.unlockText}>Unlock VOID</Text>
           </Pressable>
         </View>
       )}
@@ -221,26 +214,21 @@ const styles = StyleSheet.create({
   },
   center: {
     alignItems: 'center',
+    paddingBottom: 64,
   },
-  iconRing: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    borderWidth: 1,
-    borderColor: Palette.pillActiveBorder,
-    backgroundColor: Palette.pillActiveBg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 20,
+  appMark: {
+    width: 156,
+    height: 156,
+    marginBottom: -28,
   },
-  brandLogo: {
-    marginBottom: 4,
+  wordmark: {
+    opacity: 0.94,
   },
   tagline: {
     ...font('sans', '400'),
     fontSize: 13,
     color: Palette.obsidianTextMuted,
-    marginTop: 6,
+    marginTop: 10,
   },
   footer: {
     position: 'absolute',

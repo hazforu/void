@@ -14,7 +14,6 @@ const HERO_ASPECT = 780 / 370;
 
 export function ChaosToCalm({ width, onDone, style }: Props) {
   const { refs } = useVoidIntroTimeline(T_FULL, {
-    onReducedMotion: onDone,
     onComplete: onDone,
   });
 

@@ -1,0 +1,59 @@
+name: Release Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Setup EAS CLI
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build Android APK with EAS
+        run: eas build --platform android --profile preview --non-interactive --wait --json > build.json
+
+      - name: Download APK artifact
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          APK_URL=$(jq -r '.[0].artifacts.buildUrl // .[0].artifacts.applicationArchiveUrl // empty' build.json)
+          if [ -z "$APK_URL" ] || [[ "$APK_URL" != https://* ]]; then
+            echo "Could not find a valid HTTPS APK URL in build.json"
+            exit 1
+          fi
+          curl -fSL -o "void-${TAG}.apk" "$APK_URL"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          EXTRA_ARGS=""
+          if [[ "$TAG" == *-* ]]; then
+            EXTRA_ARGS="--prerelease"
+          fi
+          gh release create "$TAG" "void-${TAG}.apk" \
+            --title "VOID ${TAG}" \
+            --generate-notes \
+            $EXTRA_ARGS

@@ -22,7 +22,6 @@ import {
 import { Palette } from '@/constants/Colors';
 import { font, Radius } from '@/constants/Theme';
 import { MAX_APP_WIDTH } from '@/constants/Responsive';
-import { getSettings } from '@/constants/SettingsStore';
 import { ChaosToCalm } from '@/components/brand/ChaosToCalm';
 
 function Reveal({
@@ -36,7 +35,6 @@ function Reveal({
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
-  if (getSettings().reducedMotion) return <View style={style}>{children}</View>;
   return (
     <Animated.View entering={FadeInDown.delay(delay ?? 120 + i * 110).duration(620)} style={style}>
       {children}
@@ -317,7 +315,7 @@ const PRIVACY_POINTS = [
   {
     Icon: Fingerprint,
     title: 'Only you can enter',
-    desc: 'Unlock with Face ID, fingerprint, or your passcode.',
+    desc: 'Unlock with biometrics or your device lock.',
   },
   {
     Icon: ShieldCheck,

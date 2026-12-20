@@ -3,7 +3,6 @@ import { Animated, Pressable, StyleSheet, View, useWindowDimensions } from 'reac
 
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
-import { getSettings } from '@/constants/SettingsStore';
 import { T } from './voidIntroMotion';
 import { useVoidIntroTimeline, VoidIntroSvg } from './VoidIntroCanvas';
 
@@ -31,18 +30,15 @@ export function SplashIntro({ onDone }: Props) {
   };
 
   const { refs, paint, stop } = useVoidIntroTimeline(T, {
-    onReducedMotion: () => finish(500, 260),
     onComplete: () => finish(280, 340),
   });
 
   useEffect(() => {
-    if (!getSettings().reducedMotion) {
-      hintAnim.current = Animated.sequence([
-        Animated.delay(1100),
-        Animated.timing(hint, { toValue: 1, duration: 400, useNativeDriver: true }),
-      ]);
-      hintAnim.current.start();
-    }
+    hintAnim.current = Animated.sequence([
+      Animated.delay(1100),
+      Animated.timing(hint, { toValue: 1, duration: 400, useNativeDriver: true }),
+    ]);
+    hintAnim.current.start();
     return () => {
       fadeAnim.current?.stop();
       hintAnim.current?.stop();
