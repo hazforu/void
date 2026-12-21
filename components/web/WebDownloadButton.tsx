@@ -11,6 +11,10 @@ export function WebDownloadButton() {
   return null;
 }
 
+export function WebDownloadMobileBanner() {
+  return null;
+}
+
 export function WebDownloadSettingsRow() {
   if (!DOWNLOADS_URL) {
     return null;

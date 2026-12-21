@@ -1,10 +1,28 @@
-import { ChevronRight, Download } from 'lucide-react-native';
+import { ChevronRight, Download, X } from 'lucide-react-native';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 
 const DOWNLOADS_PATH = '/downloads/';
+const DISMISS_KEY = 'void_hide_dl_banner';
+
+function isBannerDismissed(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.sessionStorage.getItem(DISMISS_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function dismissBannerStorage() {
+  try {
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem(DISMISS_KEY, '1');
+    }
+  } catch {}
+}
 
 function openDownloadsPage() {
   if (typeof window !== 'undefined') {
@@ -38,6 +56,53 @@ export function WebDownloadButton() {
         <Text style={styles.floatingSub}>All versions</Text>
       </View>
     </Pressable>
+  );
+}
+
+export function WebDownloadMobileBanner() {
+  const { width } = useWindowDimensions();
+  const [dismissed, setDismissed] = useState(isBannerDismissed);
+
+  if (width >= 780 || dismissed) {
+    return null;
+  }
+
+  const handleDismiss = () => {
+    setDismissed(true);
+    dismissBannerStorage();
+  };
+
+  return (
+    <View style={styles.mobileBanner}>
+      <View style={styles.mobileBannerLeft}>
+        <View style={styles.mobileBannerIcon}>
+          <Download size={13} color={Palette.warmApricot} strokeWidth={2.2} />
+        </View>
+        <Text style={styles.mobileBannerTitle} numberOfLines={1}>
+          VOID for Android
+        </Text>
+      </View>
+
+      <View style={styles.mobileBannerRight}>
+        <Pressable
+          onPress={openDownloadsPage}
+          accessibilityRole="link"
+          accessibilityLabel="Download VOID Android APK"
+          style={({ pressed }) => [styles.mobileBannerCta, pressed && styles.floatingPillPressed]}
+        >
+          <Text style={styles.mobileBannerCtaText}>Get APK</Text>
+        </Pressable>
+        <Pressable
+          onPress={handleDismiss}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss download banner"
+          style={styles.mobileBannerClose}
+        >
+          <X size={15} color={Palette.obsidianTextMuted} strokeWidth={2} />
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
@@ -164,5 +229,56 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     color: '#8F857C',
     marginTop: 1,
+  },
+  mobileBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    backgroundColor: '#16110D',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(212, 163, 115, 0.2)',
+  },
+  mobileBannerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexShrink: 1,
+  },
+  mobileBannerIcon: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    backgroundColor: 'rgba(212, 163, 115, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mobileBannerTitle: {
+    ...font('sans', '500'),
+    fontSize: 13,
+    color: Palette.obsidianText,
+  },
+  mobileBannerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  mobileBannerCta: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: Palette.warmApricot,
+    cursor: 'pointer' as any,
+  },
+  mobileBannerCtaText: {
+    ...font('sans', '600'),
+    fontSize: 12,
+    color: Palette.obsidianBg,
+  },
+  mobileBannerClose: {
+    padding: 2,
+    cursor: 'pointer' as any,
   },
 });

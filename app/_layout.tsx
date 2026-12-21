@@ -53,8 +53,9 @@ import { MAX_APP_WIDTH } from '@/constants/Responsive';
 import { AppLockProvider } from '@/components/security/AppLockProvider';
 import { OnboardingModal } from '@/components/onboarding/OnboardingModal';
 import { SplashIntro } from '@/components/splash/SplashIntro';
-import { WebDownloadButton } from '@/components/web/WebDownloadButton';
+import { WebDownloadButton, WebDownloadMobileBanner } from '@/components/web/WebDownloadButton';
 import { getSettings } from '@/constants/SettingsStore';
+import { useQuickSaveImport } from '@/services/quickSave';
 import { initAnalytics, trackPath } from '@/services/analytics/analytics';
 
 export { ErrorBoundary } from 'expo-router';
@@ -101,6 +102,8 @@ export default function RootLayout() {
     Caveat_700Bold,
   });
 
+  useQuickSaveImport(loaded);
+
   useEffect(() => {
     initAnalytics();
   }, []);
@@ -129,6 +132,7 @@ export default function RootLayout() {
       <StatusBar style="light" />
       <View style={styles.canvasContainer}>
         <AppLockProvider>
+          {introDone && <WebDownloadMobileBanner />}
           <RootLayoutNav />
           {introDone && <OnboardingModal />}
         </AppLockProvider>

@@ -121,7 +121,7 @@ export default function DeveloperScreen() {
           ))}
         </View>
 
-        <Text style={styles.versionFooter}>VOID v1.0.0</Text>
+        <Text style={styles.versionFooter}>VOID v1.1.0</Text>
       </ScrollView>
     </View>
   );
