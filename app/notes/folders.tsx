@@ -4,9 +4,9 @@ import {
   ScrollView,
   View,
   Text,
-  Pressable,
-  Platform
+  Pressable
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, Plus } from 'lucide-react-native';
 
@@ -31,6 +31,7 @@ import { ThoughtDumpModal } from '@/components/journal/ThoughtDumpModal';
 
 export default function FoldersScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const {
     folders,
     notes,
@@ -113,28 +114,36 @@ export default function FoldersScreen() {
 
   return (
     <View style={styles.screenWrapper}>
-      <View style={styles.headerBar}>
-        <Pressable
-          style={styles.backButton}
-          onPress={() => {
-            if (selectedFolder) {
-              setSelectedFolder(null);
-            } else {
-              router.back();
-            }
-          }}
-          accessibilityLabel="Go back"
-        >
-          <ChevronLeft size={22} color="#FAF5EE" strokeWidth={2} />
-        </Pressable>
+      <View
+        style={[
+          styles.headerBar,
+          { paddingTop: Math.max(insets.top + 10, 18) }
+        ]}
+      >
+        <View style={styles.headerLeftGroup}>
+          <Pressable
+            style={styles.backButton}
+            onPress={() => {
+              if (selectedFolder) {
+                setSelectedFolder(null);
+              } else {
+                router.back();
+              }
+            }}
+            hitSlop={8}
+            accessibilityLabel="Go back"
+          >
+            <ChevronLeft size={20} color="#FAF5EE" strokeWidth={2} />
+          </Pressable>
 
-        <View style={styles.headerTitleRow}>
-          {selectedFolder && (
-            <FolderIconBadge iconName={selectedFolder.icon} size={18} />
-          )}
-          <Text style={styles.headerTitle} numberOfLines={1}>
-            {selectedFolder ? selectedFolder.name : 'Folders'}
-          </Text>
+          <View style={styles.headerTitleRow}>
+            {selectedFolder && (
+              <FolderIconBadge iconName={selectedFolder.icon} size={18} />
+            )}
+            <Text style={styles.headerTitle} numberOfLines={1} ellipsizeMode="tail">
+              {selectedFolder ? selectedFolder.name : 'Folders'}
+            </Text>
+          </View>
         </View>
 
         {selectedFolder ? (
@@ -143,7 +152,7 @@ export default function FoldersScreen() {
             onPress={handleCreateNewNote}
             accessibilityLabel="Create note in folder"
           >
-            <Plus size={15} color={Palette.warmApricot} strokeWidth={2.2} />
+            <Plus size={14} color={Palette.warmApricot} strokeWidth={2.2} />
             <Text style={styles.newFolderHeaderText}>New note</Text>
           </Pressable>
         ) : (
@@ -152,7 +161,7 @@ export default function FoldersScreen() {
             onPress={() => setCreateModalVisible(true)}
             accessibilityLabel="Create new folder"
           >
-            <Plus size={15} color={Palette.warmApricot} strokeWidth={2.2} />
+            <Plus size={14} color={Palette.warmApricot} strokeWidth={2.2} />
             <Text style={styles.newFolderHeaderText}>New folder</Text>
           </Pressable>
         )}
@@ -160,7 +169,10 @@ export default function FoldersScreen() {
 
       <ScrollView
         style={styles.scrollContainer}
-        contentContainerStyle={styles.contentContainer}
+        contentContainerStyle={[
+          styles.contentContainer,
+          { paddingBottom: Math.max(insets.bottom, 20) + 24 }
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {!selectedFolder ? (
@@ -288,45 +300,57 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
     paddingHorizontal: Spacing.base,
-    paddingTop: Platform.OS === 'ios' ? 52 : 24,
-    paddingBottom: 16,
+    paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: Palette.obsidianBorder,
+    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
     backgroundColor: Palette.obsidianBg
+  },
+  headerLeftGroup: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minWidth: 0
   },
   backButton: {
     width: 36,
     height: 36,
     borderRadius: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.07)',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.05)'
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    flexShrink: 0
   },
   headerTitleRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 8
+    minWidth: 0
   },
   headerTitle: {
     ...font('serif', '600'),
-    fontSize: 20,
+    fontSize: 21,
     color: '#FAF5EE',
-    letterSpacing: -0.3
+    letterSpacing: -0.3,
+    flexShrink: 1
   },
   newFolderHeaderButton: {
+    height: 36,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 5,
-    paddingVertical: 7,
-    paddingHorizontal: 12,
-    borderRadius: 20,
+    paddingHorizontal: 13,
+    borderRadius: 18,
     backgroundColor: Palette.pillActiveBg,
     borderWidth: 1,
-    borderColor: Palette.pillActiveBorder
+    borderColor: Palette.pillActiveBorder,
+    flexShrink: 0
   },
   newFolderHeaderText: {
     ...font('sans', '500'),
@@ -338,19 +362,20 @@ const styles = StyleSheet.create({
   },
   contentContainer: {
     paddingHorizontal: Spacing.base,
-    paddingTop: 16,
-    paddingBottom: 80
+    paddingTop: 18
   },
   folderCountLabel: {
-    ...font('sans', '500'),
-    fontSize: 12,
+    ...font('sans', '600'),
+    fontSize: 11,
+    letterSpacing: 1.1,
     color: '#8F857C',
     marginBottom: 14
   },
   folderGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 11
+    justifyContent: 'space-between',
+    rowGap: 11
   },
   folderDetailTopMeta: {
     flexDirection: 'row',

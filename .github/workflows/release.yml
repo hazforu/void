@@ -49,11 +49,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
         run: |
+          SHA256=$(sha256sum "void-${TAG}.apk" | awk '{print $1}')
+          NOTES=$(printf '### Android APK Checksum (SHA-256)\n`%s`' "$SHA256")
           EXTRA_ARGS=""
           if [[ "$TAG" == *-* ]]; then
             EXTRA_ARGS="--prerelease"
           fi
           gh release create "$TAG" "void-${TAG}.apk" \
             --title "VOID ${TAG}" \
+            --notes "$NOTES" \
             --generate-notes \
             $EXTRA_ARGS

@@ -17,10 +17,12 @@ import { Palette } from '@/constants/Colors';
 import { font, Spacing, Radius } from '@/constants/Theme';
 import { useFolders } from '@/constants/FoldersStore';
 import { formatRelativeDayTag, formatRelativeTimeLabel } from '@/utils/date';
+import { useKeyboardOffset } from '@/utils/useKeyboardOffset';
 
 export default function ThoughtDumpScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { keyboardOffset, onContainerLayout } = useKeyboardOffset(true);
   const [content, setContent] = useState('');
   const [saved, setSaved] = useState(false);
   const { dumpItems, addDumpItem, deleteDumpItem } = useFolders();
@@ -38,7 +40,11 @@ export default function ThoughtDumpScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={styles.root}
+      onLayout={onContainerLayout}
+      style={[
+        styles.root,
+        keyboardOffset > 0 ? { paddingBottom: keyboardOffset } : null
+      ]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View style={[styles.headerBar, { paddingTop: Math.max(insets.top, 16) + 8 }]}>

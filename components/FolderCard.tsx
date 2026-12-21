@@ -12,6 +12,7 @@ import {
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 import { FolderItem } from '@/constants/FoldersStore';
+import { useKeyboardOffset } from '@/utils/useKeyboardOffset';
 
 export function FolderIconBadge({
   iconName,
@@ -119,6 +120,7 @@ export function CreateFolderModal({
   onCreate: (name: string) => void;
 }) {
   const [folderName, setFolderName] = useState('');
+  const { keyboardOffset, onContainerLayout } = useKeyboardOffset(visible);
   const canCreate = folderName.trim().length > 0;
 
   const handleConfirm = () => {
@@ -134,9 +136,18 @@ export function CreateFolderModal({
       visible={visible}
       animationType="fade"
       transparent={true}
+      statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={onClose}
     >
-      <Pressable style={styles.modalBackdropOverlay} onPress={onClose}>
+      <Pressable
+        onLayout={onContainerLayout}
+        style={[
+          styles.modalBackdropOverlay,
+          keyboardOffset > 0 ? { paddingBottom: keyboardOffset + 24 } : null
+        ]}
+        onPress={onClose}
+      >
         <Pressable style={styles.newFolderDialog} onPress={() => { }}>
           <Text style={styles.newFolderDialogTitle}>Create New Folder</Text>
           <TextInput

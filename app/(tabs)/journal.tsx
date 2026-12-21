@@ -236,12 +236,12 @@ export default function JournalScreen() {
           prev.map((d) =>
             d.id === data.id
               ? {
-                  ...d,
-                  ...pickEditorFields(data, d.pinned),
-                  updatedAt: nowIso,
-                  theme: data.dreamTheme || d.theme,
-                  moodColor: data.moodColor
-                }
+                ...d,
+                ...pickEditorFields(data, d.pinned),
+                updatedAt: nowIso,
+                theme: data.dreamTheme || d.theme,
+                moodColor: data.moodColor
+              }
               : d
           )
         );
@@ -269,13 +269,13 @@ export default function JournalScreen() {
           prev.map((n) =>
             n.id === data.id
               ? {
-                  ...n,
-                  ...pickEditorFields(data, n.pinned),
-                  updatedAt: nowIso,
-                  folder: data.folder,
-                  isWritingType: isWriting,
-                  categoryColor: data.moodColor || ''
-                }
+                ...n,
+                ...pickEditorFields(data, n.pinned),
+                updatedAt: nowIso,
+                folder: data.folder,
+                isWritingType: isWriting,
+                categoryColor: data.moodColor || ''
+              }
               : n
           )
         );
@@ -480,7 +480,7 @@ export default function JournalScreen() {
         onPress={onPress}
         onLongPress={() => {
           if (!onLongPress) return;
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => { });
           onLongPress();
         }}
         delayLongPress={300}
@@ -816,7 +816,7 @@ export default function JournalScreen() {
                   </>
                 )}
               </View>
-          </View>
+            </View>
           </ScrollView>
         </View>
       </AnimatedPagerView>
@@ -881,11 +881,19 @@ export default function JournalScreen() {
       <Modal
         visible={actionTarget !== null}
         transparent
+        statusBarTranslucent
+        navigationBarTranslucent
         animationType="fade"
         onRequestClose={() => setActionTarget(null)}
       >
-        <Pressable style={styles.actionOverlay} onPress={() => setActionTarget(null)}>
-          <Pressable style={styles.actionSheet} onPress={() => {}}>
+        <Pressable
+          style={[
+            styles.actionOverlay,
+            { paddingBottom: Math.max(insets.bottom, 16) + 12 }
+          ]}
+          onPress={() => setActionTarget(null)}
+        >
+          <Pressable style={styles.actionSheet} onPress={() => { }}>
             <Text style={styles.actionSheetTitle} numberOfLines={1}>
               {actionTarget
                 ? deriveEntryDisplay(
@@ -993,6 +1001,8 @@ export default function JournalScreen() {
         visible={searchModalVisible}
         animationType="fade"
         transparent={true}
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => {
           setSearchModalVisible(false);
           setSearchQuery('');
@@ -1003,37 +1013,40 @@ export default function JournalScreen() {
             style={[
               styles.searchModalSheet,
               {
-                paddingTop: Platform.OS === 'ios' ? Math.max(insets.top + 8, 16) : 14,
+                paddingTop: Math.max(insets.top + 12, 20),
                 paddingBottom: Math.max(insets.bottom + 12, 20)
               }
             ]}
           >
             <View style={styles.searchHeaderBar}>
-              <Search size={19} color="#B7A99B" />
-              <TextInput
-                style={styles.searchModalInput}
-                placeholder="Search your pages..."
-                placeholderTextColor={Palette.obsidianTextSubtle}
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                onSubmitEditing={() => recordRecentSearch(searchQuery)}
-                returnKeyType="search"
-                autoFocus
-              />
-              {searchQuery.length > 0 && (
-                <Pressable onPress={() => setSearchQuery('')} hitSlop={8} accessibilityLabel="Clear search">
-                  <X size={17} color="#A89E96" />
-                </Pressable>
-              )}
+              <View style={styles.searchPill}>
+                <Search size={17} color="#A89E96" />
+                <TextInput
+                  style={styles.searchModalInput}
+                  placeholder="Search your pages..."
+                  placeholderTextColor={Palette.obsidianTextSubtle}
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  onSubmitEditing={() => recordRecentSearch(searchQuery)}
+                  returnKeyType="search"
+                  autoFocus
+                />
+                {searchQuery.length > 0 && (
+                  <Pressable onPress={() => setSearchQuery('')} hitSlop={8} accessibilityLabel="Clear search">
+                    <X size={16} color="#968C83" />
+                  </Pressable>
+                )}
+              </View>
               <Pressable
                 onPress={() => {
                   setSearchModalVisible(false);
                   setSearchQuery('');
                 }}
+                style={styles.searchCloseBtn}
                 hitSlop={8}
                 accessibilityLabel="Close search"
               >
-                <X size={19} color="#FAF5EE" />
+                <X size={18} color="#E6DDD3" />
               </Pressable>
             </View>
 
@@ -1303,16 +1316,35 @@ const styles = StyleSheet.create({
   undoButton: { backgroundColor: Palette.warmApricot, paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.full },
   undoButtonText: { ...font('sans', '600'), fontSize: 12, color: '#0C0A09' },
   fullModalOverlay: { flex: 1, backgroundColor: '#0C0A09', justifyContent: 'flex-start' },
-  searchModalSheet: { flex: 1, backgroundColor: '#0C0A09', paddingHorizontal: 22 },
+  searchModalSheet: { flex: 1, backgroundColor: '#0C0A09', paddingHorizontal: 18 },
   searchHeaderBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.06)',
   },
-  searchModalInput: { flex: 1, ...font('sans', '400'), fontSize: 14.5, color: '#FAF5EE' },
+  searchPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 46,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    backgroundColor: '#171310',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.22)',
+  },
+  searchModalInput: { flex: 1, ...font('sans', '400'), fontSize: 14.5, color: '#FAF5EE', paddingVertical: 0 },
+  searchCloseBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#171310',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
   searchFiltersScroll: { flexGrow: 0 },
   searchFilters: { gap: 8, paddingTop: 14, paddingBottom: 6 },
   searchFilterChip: { paddingHorizontal: 13, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: '#302720', backgroundColor: '#171310' },

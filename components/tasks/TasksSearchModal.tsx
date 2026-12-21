@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -78,6 +77,8 @@ export function TasksSearchModal({
       visible={visible}
       animationType="fade"
       transparent={true}
+      statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={handleClose}
     >
       <View style={styles.overlay}>
@@ -85,29 +86,36 @@ export function TasksSearchModal({
           style={[
             styles.sheet,
             {
-              paddingTop: Platform.OS === 'ios' ? Math.max(insets.top + 8, 16) : 14,
+              paddingTop: Math.max(insets.top + 12, 20),
               paddingBottom: Math.max(insets.bottom + 12, 20)
             }
           ]}
         >
           <View style={styles.headerBar}>
-            <Search size={19} color="#B7A99B" />
-            <TextInput
-              style={styles.input}
-              placeholder="Search tasks or habits..."
-              placeholderTextColor={Palette.obsidianTextSubtle}
-              value={query}
-              onChangeText={setQuery}
-              returnKeyType="search"
-              autoFocus
-            />
-            {query.length > 0 && (
-              <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel="Clear search">
-                <X size={17} color="#A89E96" />
-              </Pressable>
-            )}
-            <Pressable onPress={handleClose} hitSlop={8} accessibilityLabel="Close search">
-              <X size={19} color="#FAF5EE" />
+            <View style={styles.searchPill}>
+              <Search size={17} color="#A89E96" />
+              <TextInput
+                style={styles.input}
+                placeholder="Search tasks or habits..."
+                placeholderTextColor={Palette.obsidianTextSubtle}
+                value={query}
+                onChangeText={setQuery}
+                returnKeyType="search"
+                autoFocus
+              />
+              {query.length > 0 && (
+                <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel="Clear search">
+                  <X size={16} color="#968C83" />
+                </Pressable>
+              )}
+            </View>
+            <Pressable
+              onPress={handleClose}
+              style={styles.closeBtn}
+              hitSlop={8}
+              accessibilityLabel="Close search"
+            >
+              <X size={18} color="#E6DDD3" />
             </Pressable>
           </View>
 
@@ -281,21 +289,41 @@ const styles = StyleSheet.create({
   sheet: {
     flex: 1,
     backgroundColor: '#0C0A09',
-    paddingHorizontal: 22
+    paddingHorizontal: 18
   },
   headerBar: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 10
+  },
+  searchPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 10,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.06)'
+    height: 46,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    backgroundColor: '#171310',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 163, 115, 0.22)'
   },
   input: {
     flex: 1,
     ...font('sans', '400'),
     fontSize: 14.5,
-    color: '#FAF5EE'
+    color: '#FAF5EE',
+    paddingVertical: 0
+  },
+  closeBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#171310',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)'
   },
   filtersRow: {
     flexDirection: 'row',

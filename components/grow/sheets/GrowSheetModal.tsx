@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react';
 import { Modal, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
 import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
@@ -28,10 +29,25 @@ export function GrowSheetModal({
   sheetStyle,
   children
 }: GrowSheetModalProps) {
+  const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
       <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={[styles.sheetContainer, sheetStyle]} onPress={(e) => e.stopPropagation()}>
+        <Pressable
+          style={[
+            styles.sheetContainer,
+            { paddingBottom: Math.max(insets.bottom, 16) + 14 },
+            sheetStyle
+          ]}
+          onPress={(e) => e.stopPropagation()}
+        >
           <View style={styles.handleBar} />
           <View style={[styles.headerRow, { alignItems: headerAlign, marginBottom: headerMarginBottom }]}>
             {headerLeft ?? <Text style={styles.headerTitle}>{title}</Text>}
@@ -68,8 +84,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0,
     borderColor: 'rgba(212, 163, 115, 0.3)',
     paddingHorizontal: 22,
-    paddingTop: 12,
-    paddingBottom: 36
+    paddingTop: 12
   },
   handleBar: {
     width: 38,

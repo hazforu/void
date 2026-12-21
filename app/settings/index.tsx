@@ -662,7 +662,7 @@ export default function SettingsScreen() {
 
         <FeedbackModal visible={feedbackVisible} onClose={() => setFeedbackVisible(false)} />
 
-        <Modal visible={dataBusy && !passphraseModalVisible && progress !== null} transparent animationType="fade">
+        <Modal visible={dataBusy && !passphraseModalVisible && progress !== null} transparent statusBarTranslucent navigationBarTranslucent animationType="fade">
           <View style={styles.dialogBackdrop}>
             <View style={styles.dialogCard}>
               <Text style={styles.dialogTitle}>Working…</Text>
@@ -673,7 +673,7 @@ export default function SettingsScreen() {
           </View>
         </Modal>
 
-        <Modal visible={dialog !== null} transparent animationType="fade" onRequestClose={() => setDialog(null)}>
+        <Modal visible={dialog !== null} transparent statusBarTranslucent navigationBarTranslucent animationType="fade" onRequestClose={() => setDialog(null)}>
           <View style={styles.dialogBackdrop}>
             <View style={styles.dialogCard}>
               <Text style={styles.dialogTitle}>{dialog?.title}</Text>

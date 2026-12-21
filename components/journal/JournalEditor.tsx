@@ -57,6 +57,7 @@ import {
 import Svg, { Path, Circle, Line, Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 
 import { Palette } from '@/constants/Colors';
+import { useKeyboardOffset } from '@/utils/useKeyboardOffset';
 import { font, FontFamily, Radius } from '@/constants/Theme';
 import { DreamEntry } from '@/constants/JournalStore';
 import { FolderItem } from '@/constants/FoldersStore';
@@ -699,6 +700,9 @@ export function JournalEditor({
   onSendSelectionToDump
 }: JournalEditorProps) {
   const insets = useSafeAreaInsets();
+  const { keyboardOffset, onContainerLayout } = useKeyboardOffset(visible);
+  const headerTopInset = Math.max(insets.top + 8, 16);
+  const bottomDockInset = keyboardOffset > 0 ? 10 : Math.max(insets.bottom + 8, 12);
   const [title, setTitle] = useState('');
   const [blocks, setBlocks] = useState<EditorBlock[]>([{ id: 'init_0', kind: 'text', text: '', formats: [] }]);
   const [activeBlockId, setActiveBlockId] = useState<string>('init_0');
@@ -1770,13 +1774,22 @@ export function JournalEditor({
       visible={visible}
       animationType="slide"
       transparent={true}
+      statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={handleCloseAttempt}
     >
       <KeyboardAvoidingView
         style={styles.modalOverlay}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        onLayout={onContainerLayout}
       >
-        <View style={[styles.sheetContainer, { backgroundColor: '#0C0A09' }]}>
+        <View
+          style={[
+            styles.sheetContainer,
+            { backgroundColor: '#0C0A09' },
+            keyboardOffset > 0 ? { paddingBottom: keyboardOffset } : null
+          ]}
+        >
           {ambientLayers.map((layer) => (
             <AmbientWashLayer
               key={layer.key}
@@ -1789,7 +1802,7 @@ export function JournalEditor({
           <View
             style={[
               styles.headerRow,
-              { paddingTop: Platform.OS === 'ios' ? Math.max(insets.top, 8) : 6 }
+              { paddingTop: headerTopInset }
             ]}
           >
             {isExistingItem ? (
@@ -1807,13 +1820,15 @@ export function JournalEditor({
               pointerEvents="none"
               style={[
                 styles.headerTitleOverlay,
-                { top: Platform.OS === 'ios' ? Math.max(insets.top, 8) : 6 }
+                { top: headerTopInset }
               ]}
             >
-              <Text style={styles.headerTitle}>
+              <Text style={styles.headerTitle} numberOfLines={1} ellipsizeMode="tail">
                 {editorType === 'entry' ? 'Daily entry' : editorType === 'dream' ? 'Dream' : 'Note'}
               </Text>
               <Text
+                numberOfLines={1}
+                ellipsizeMode="tail"
                 style={[
                   styles.headerDate,
                   saveStatus === 'saving' && styles.headerStatusSaving,
@@ -2135,7 +2150,7 @@ export function JournalEditor({
               accessibilityLabel="Send to Thought Dump"
               style={[
                 styles.selectionDumpPill,
-                { bottom: Math.max(insets.bottom + 8, 12) + 56 }
+                { bottom: bottomDockInset + 56 }
               ]}
             >
               <ThoughtDumpIcon size={14} color={activeAccent} />
@@ -2148,7 +2163,7 @@ export function JournalEditor({
               style={[
                 styles.toolbarDockWrap,
                 openDropdown === 'typography' && styles.toolbarDockWrapExpanded,
-                { marginBottom: Math.max(insets.bottom + 8, 12) }
+                { marginBottom: bottomDockInset }
               ]}
               onLayout={(e) => {
                 const h = Math.round(e.nativeEvent.layout.height);
@@ -2282,7 +2297,7 @@ export function JournalEditor({
               <View
                 style={[
                   styles.floatingDropdownMenu,
-                  { bottom: Math.max(insets.bottom + 8, 12) + toolbarHeight + 8 },
+                  { bottom: bottomDockInset + toolbarHeight + 8 },
                   openSubPicker === 'font'
                     ? styles.floatingDropdownFont
                     : openSubPicker === 'list'
@@ -2380,6 +2395,8 @@ export function JournalEditor({
       <Modal
         visible={Boolean(lightboxUri)}
         transparent
+        statusBarTranslucent
+        navigationBarTranslucent
         animationType="fade"
         onRequestClose={() => {
           setLightboxUri(null);
@@ -2390,7 +2407,7 @@ export function JournalEditor({
           <View
             style={[
               styles.lightboxHeader,
-              { paddingTop: Platform.OS === 'ios' ? Math.max(insets.top, 14) : 14 }
+              { paddingTop: Math.max(insets.top + 10, 18) }
             ]}
           >
             <Pressable
@@ -2431,6 +2448,8 @@ export function JournalEditor({
       <Modal
         visible={Boolean(dialog)}
         transparent
+        statusBarTranslucent
+        navigationBarTranslucent
         animationType="fade"
         onRequestClose={() => setDialog(null)}
       >
@@ -2482,14 +2501,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingBottom: 8,
+    paddingBottom: 10,
     minHeight: 46,
     position: 'relative',
   },
   headerBtn: { paddingVertical: 6, paddingHorizontal: 2, zIndex: 2 },
   headerBackBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 6, paddingRight: 6, marginLeft: -4, zIndex: 2 },
   cancelText: { ...font('sans', '400'), fontSize: 15, color: '#A89E96' },
-  headerTitleOverlay: { position: 'absolute', left: 0, right: 0, bottom: 8, alignItems: 'center', justifyContent: 'center' },
+  headerTitleOverlay: { position: 'absolute', left: 0, right: 0, bottom: 10, paddingHorizontal: 96, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { ...font('serif', '600'), fontSize: 17.5, color: '#FAF5EE' },
   headerDate: { ...font('sans', '400'), fontSize: 11, color: '#A89E96', marginTop: 1, letterSpacing: 0.2 },
   headerStatusSaving: { color: '#D4C8BA' },

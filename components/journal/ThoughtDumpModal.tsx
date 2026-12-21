@@ -8,7 +8,8 @@ import {
   Modal,
   ScrollView,
   KeyboardAvoidingView,
-  Platform
+  Platform,
+  useWindowDimensions
 } from 'react-native';
 import { X, Trash2 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +17,7 @@ import { Palette } from '@/constants/Colors';
 import { font } from '@/constants/Theme';
 import { useFolders } from '@/constants/FoldersStore';
 import { formatRelativeDayTag, formatRelativeTimeLabel } from '@/utils/date';
+import { useKeyboardOffset } from '@/utils/useKeyboardOffset';
 
 interface ThoughtDumpModalProps {
   visible: boolean;
@@ -27,6 +29,12 @@ export function ThoughtDumpModal({ visible, onClose, onItemAdded }: ThoughtDumpM
   const [input, setInput] = useState('');
   const { dumpItems, addDumpItem, deleteDumpItem } = useFolders();
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const { keyboardOffset, onContainerLayout } = useKeyboardOffset(visible);
+  const availableSheetHeight = Math.max(
+    260,
+    windowHeight - keyboardOffset - insets.top - 16
+  );
 
   const handleSave = () => {
     const trimmed = input.trim();
@@ -41,13 +49,27 @@ export function ThoughtDumpModal({ visible, onClose, onItemAdded }: ThoughtDumpM
       visible={visible}
       animationType="slide"
       transparent={true}
+      statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={onClose}
     >
       <KeyboardAvoidingView
-        style={styles.overlay}
+        onLayout={onContainerLayout}
+        style={[
+          styles.overlay,
+          keyboardOffset > 0 ? { paddingBottom: keyboardOffset } : null
+        ]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={[styles.sheet, { paddingBottom: Math.max(24, insets.bottom + 12) }]}>
+        <View
+          style={[
+            styles.sheet,
+            {
+              maxHeight: availableSheetHeight,
+              paddingBottom: keyboardOffset > 0 ? 14 : Math.max(24, insets.bottom + 12)
+            }
+          ]}
+        >
           <View style={styles.headerRow}>
             <View>
               <Text style={styles.title}>Thought Dump</Text>

@@ -63,32 +63,32 @@ export const FLOWER_FAMILY: Record<'white' | 'lavender' | 'daisy' | 'chamomile',
 export const FLOWER_CHECKINS = [0, 3, 7, 14, 21];
 export const FLOWER_FRAMES: Record<FlowerFamily, SpriteFrame[]> = {
   tulip: [
-  { src: require('@/assets/illustration/grow/flowers/tulip_1.webp'), w: 308, h: 621, dw: 124, gap: 6, start: 1.0 },
-  { src: require('@/assets/illustration/grow/flowers/tulip_2.webp'), w: 308, h: 621, dw: 124, gap: 6, start: 0.6 },
-  { src: require('@/assets/illustration/grow/flowers/tulip_3.webp'), w: 308, h: 621, dw: 124, gap: 6, start: 0.62 },
-  { src: require('@/assets/illustration/grow/flowers/tulip_4.webp'), w: 308, h: 621, dw: 124, gap: 6, start: 0.92 },
-  { src: require('@/assets/illustration/grow/flowers/tulip_5.webp'), w: 308, h: 621, dw: 124, gap: 6, start: 0.91 },
+  { src: require('@/assets/illustration/grow/flowers/tulip_1.webp'), w: 308, h: 621, dw: 88, gap: 6, start: 1.0 },
+  { src: require('@/assets/illustration/grow/flowers/tulip_2.webp'), w: 308, h: 621, dw: 88, gap: 6, start: 0.6 },
+  { src: require('@/assets/illustration/grow/flowers/tulip_3.webp'), w: 308, h: 621, dw: 88, gap: 6, start: 0.62 },
+  { src: require('@/assets/illustration/grow/flowers/tulip_4.webp'), w: 308, h: 621, dw: 88, gap: 6, start: 0.92 },
+  { src: require('@/assets/illustration/grow/flowers/tulip_5.webp'), w: 308, h: 621, dw: 88, gap: 6, start: 0.91 },
   ],
   chamomile: [
-  { src: require('@/assets/illustration/grow/flowers/chamomile_1.webp'), w: 208, h: 300, dw: 128, gap: 5, start: 1.0 },
-  { src: require('@/assets/illustration/grow/flowers/chamomile_2.webp'), w: 208, h: 300, dw: 128, gap: 5, start: 0.6 },
-  { src: require('@/assets/illustration/grow/flowers/chamomile_3.webp'), w: 208, h: 300, dw: 128, gap: 5, start: 0.67 },
-  { src: require('@/assets/illustration/grow/flowers/chamomile_4.webp'), w: 208, h: 300, dw: 128, gap: 5, start: 0.82 },
-  { src: require('@/assets/illustration/grow/flowers/chamomile_5.webp'), w: 208, h: 300, dw: 128, gap: 5, start: 0.93 },
+  { src: require('@/assets/illustration/grow/flowers/chamomile_1.webp'), w: 208, h: 300, dw: 104, gap: 5, start: 1.0 },
+  { src: require('@/assets/illustration/grow/flowers/chamomile_2.webp'), w: 208, h: 300, dw: 104, gap: 5, start: 0.6 },
+  { src: require('@/assets/illustration/grow/flowers/chamomile_3.webp'), w: 208, h: 300, dw: 104, gap: 5, start: 0.67 },
+  { src: require('@/assets/illustration/grow/flowers/chamomile_4.webp'), w: 208, h: 300, dw: 104, gap: 5, start: 0.82 },
+  { src: require('@/assets/illustration/grow/flowers/chamomile_5.webp'), w: 208, h: 300, dw: 104, gap: 5, start: 0.93 },
   ],
   daisy: [
-  { src: require('@/assets/illustration/grow/flowers/daisy_1.webp'), w: 204, h: 312, dw: 124, gap: 5, start: 1.0 },
-  { src: require('@/assets/illustration/grow/flowers/daisy_2.webp'), w: 204, h: 312, dw: 124, gap: 5, start: 0.6 },
-  { src: require('@/assets/illustration/grow/flowers/daisy_3.webp'), w: 204, h: 312, dw: 124, gap: 5, start: 0.6 },
-  { src: require('@/assets/illustration/grow/flowers/daisy_4.webp'), w: 204, h: 312, dw: 124, gap: 5, start: 0.82 },
-  { src: require('@/assets/illustration/grow/flowers/daisy_5.webp'), w: 204, h: 312, dw: 124, gap: 5, start: 0.91 },
+  { src: require('@/assets/illustration/grow/flowers/daisy_1.webp'), w: 204, h: 312, dw: 102, gap: 5, start: 1.0 },
+  { src: require('@/assets/illustration/grow/flowers/daisy_2.webp'), w: 204, h: 312, dw: 102, gap: 5, start: 0.6 },
+  { src: require('@/assets/illustration/grow/flowers/daisy_3.webp'), w: 204, h: 312, dw: 102, gap: 5, start: 0.6 },
+  { src: require('@/assets/illustration/grow/flowers/daisy_4.webp'), w: 204, h: 312, dw: 102, gap: 5, start: 0.82 },
+  { src: require('@/assets/illustration/grow/flowers/daisy_5.webp'), w: 204, h: 312, dw: 102, gap: 5, start: 0.91 },
   ],
   lavender: [
-  { src: require('@/assets/illustration/grow/flowers/lavender_1.webp'), w: 182, h: 322, dw: 110, gap: 5, start: 1.0 },
-  { src: require('@/assets/illustration/grow/flowers/lavender_2.webp'), w: 182, h: 322, dw: 110, gap: 5, start: 0.6 },
-  { src: require('@/assets/illustration/grow/flowers/lavender_3.webp'), w: 182, h: 322, dw: 110, gap: 5, start: 0.61 },
-  { src: require('@/assets/illustration/grow/flowers/lavender_4.webp'), w: 182, h: 322, dw: 110, gap: 5, start: 0.84 },
-  { src: require('@/assets/illustration/grow/flowers/lavender_5.webp'), w: 182, h: 322, dw: 110, gap: 5, start: 0.89 },
+  { src: require('@/assets/illustration/grow/flowers/lavender_1.webp'), w: 182, h: 322, dw: 92, gap: 5, start: 1.0 },
+  { src: require('@/assets/illustration/grow/flowers/lavender_2.webp'), w: 182, h: 322, dw: 92, gap: 5, start: 0.6 },
+  { src: require('@/assets/illustration/grow/flowers/lavender_3.webp'), w: 182, h: 322, dw: 92, gap: 5, start: 0.61 },
+  { src: require('@/assets/illustration/grow/flowers/lavender_4.webp'), w: 182, h: 322, dw: 92, gap: 5, start: 0.84 },
+  { src: require('@/assets/illustration/grow/flowers/lavender_5.webp'), w: 182, h: 322, dw: 92, gap: 5, start: 0.89 },
   ],
 };
 
@@ -97,8 +97,8 @@ export const PATCHES = [{"x": 255, "y": 880}, {"x": 880, "y": 935}, {"x": 330, "
 export const MEMBERS: ReadonlyArray<readonly [number, number, number, number]> = [[0, 0, 1.0, 0.0], [-50, 9, 0.84, 0.75], [52, 13, 0.92, 0.45]] as any;
 
 export type TuftDef = readonly [keyof typeof GROUND, number, number, number, number];
-export const TUFTS: ReadonlyArray<TuftDef> = [["grass_a", -78, 16, 96, 0], ["fern", 70, 12, 118, 0], ["grass_b", -22, 20, 58, 0], ["broadleaf", 36, 22, 74, 1], ["grass_b", -104, 6, 52, 1], ["grass_a", 104, 24, 84, 1]] as any;
-export const TREE_TUFTS: ReadonlyArray<TuftDef> = [["grass_a", -150, 10, 120, 0], ["fern", 150, 6, 150, 0], ["grass_b", -60, 16, 66, 0], ["broadleaf", 70, 18, 84, 1], ["grass_b", -205, 4, 60, 1], ["grass_a", 215, 14, 110, 1]] as any;
+export const TUFTS: ReadonlyArray<TuftDef> = [["grass_a", -72, 16, 82, 0], ["fern", 64, 12, 98, 0], ["grass_b", -20, 19, 50, 0], ["broadleaf", 34, 21, 62, 1], ["grass_b", -96, 7, 46, 1], ["grass_a", 96, 22, 72, 1]] as any;
+export const TREE_TUFTS: ReadonlyArray<TuftDef> = [["grass_a", -138, 10, 104, 0], ["fern", 138, 6, 128, 0], ["grass_b", -56, 15, 58, 0], ["broadleaf", 66, 17, 72, 1], ["grass_b", -192, 5, 52, 1], ["grass_a", 198, 13, 94, 1]] as any;
 
 export const GROUND = {
   grass_a: { src: require('@/assets/illustration/grow/ground/grass_a.webp'), w: 181, h: 143 },
@@ -140,7 +140,7 @@ export interface AtmosConfig {
   glow: string; glowA: number; fog: number; fireflies: number; butterflies: number;
 }
 export const ATMOS: Record<AtmosphereType, AtmosConfig> = {
-  daylight: {"tint": "#FFF1CC", "tintA": 0.07, "top": "#BFD2E8", "topA": 0.1, "sky": "sun", "sunX": 640, "sunY": 110, "sunSize": 150, "sunA": 0.55, "glow": "#FFE7A8", "glowA": 0.3, "fog": 0.0, "fireflies": 0, "butterflies": 1},
+  daylight: {"tint": "#F5E7C6", "tintA": 0.11, "top": "#BFD2E8", "topA": 0.11, "sky": "sun", "sunX": 640, "sunY": 110, "sunSize": 150, "sunA": 0.55, "glow": "#FFE7A8", "glowA": 0.3, "fog": 0.04, "fireflies": 0, "butterflies": 1},
   morning: {"tint": "#FFB87A", "tintA": 0.16, "top": "#F6C9A0", "topA": 0.2, "sky": "sun", "sunX": 500, "sunY": 205, "sunSize": 190, "sunA": 0.62, "glow": "#FFC98A", "glowA": 0.38, "fog": 0.1, "fireflies": 0, "butterflies": 1},
   sunset: {"tint": "#FF7A3C", "tintA": 0.24, "top": "#7A2E4A", "topA": 0.34, "sky": "sun", "sunX": 760, "sunY": 260, "sunSize": 230, "sunA": 0.7, "glow": "#FF9A4D", "glowA": 0.46, "fog": 0.06, "fireflies": 4, "butterflies": 0},
   moonlit: {"tint": "#0C1238", "tintA": 0.46, "top": "#1B1F5A", "topA": 0.3, "sky": "moon", "sunX": 640, "sunY": 120, "sunSize": 150, "sunA": 0.82, "glow": "#B9C8FF", "glowA": 0.4, "fog": 0.1, "fireflies": 8, "butterflies": 0},

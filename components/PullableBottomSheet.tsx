@@ -6,6 +6,7 @@ import {
   Modal,
   Animated,
   Easing,
+  Keyboard,
   Platform,
   KeyboardAvoidingView,
   PanResponder,
@@ -14,6 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Palette } from '@/constants/Colors';
+import { useKeyboardOffset } from '@/utils/useKeyboardOffset';
 
 interface PullableBottomSheetProps {
   visible: boolean;
@@ -37,6 +39,9 @@ export function PullableBottomSheet({
 
   const [mounted, setMounted] = useState(visible);
   const [fixedHeight, setFixedHeight] = useState(false);
+  const { keyboardOffset, onContainerLayout } = useKeyboardOffset(
+    mounted && avoidKeyboard
+  );
 
   const translateY = useRef(new Animated.Value(windowHeight)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
@@ -50,9 +55,15 @@ export function PullableBottomSheet({
   const collapsedMaxRef = useRef(0);
   const expandedMaxRef = useRef(0);
 
-  const collapsedMax = Math.round(windowHeight * COLLAPSED_RATIO);
+  const availableHeight =
+    avoidKeyboard && Platform.OS === 'android'
+      ? Math.max(240, windowHeight - keyboardOffset)
+      : windowHeight;
+  const collapsedMax = Math.round(
+    Math.min(windowHeight * COLLAPSED_RATIO, availableHeight - insets.top - 16)
+  );
   const expandedMax = Math.round(
-    Math.min(windowHeight * EXPANDED_RATIO, windowHeight - insets.top - 12)
+    Math.min(availableHeight * EXPANDED_RATIO, availableHeight - insets.top - 12)
   );
 
   collapsedMaxRef.current = collapsedMax;
@@ -128,6 +139,7 @@ export function PullableBottomSheet({
   };
 
   const handleClose = () => {
+    Keyboard.dismiss();
     Animated.parallel([
       Animated.timing(translateY, {
         toValue: windowHeightRef.current,
@@ -208,7 +220,8 @@ export function PullableBottomSheet({
 
   if (!mounted) return null;
 
-  const bottomPadding = Math.max(insets.bottom, 12) + 16;
+  const bottomPadding =
+    keyboardOffset > 0 ? 14 : Math.max(insets.bottom, 12) + 16;
 
   return (
     <Modal
@@ -219,7 +232,13 @@ export function PullableBottomSheet({
       navigationBarTranslucent
       onRequestClose={handleClose}
     >
-      <View style={sheetStyles.rootBackdrop}>
+      <View
+        onLayout={onContainerLayout}
+        style={[
+          sheetStyles.rootBackdrop,
+          keyboardOffset > 0 ? { paddingBottom: keyboardOffset } : null
+        ]}
+      >
         <Animated.View
           style={[
             sheetStyles.dimOverlay,

@@ -400,7 +400,7 @@ export function GardenScene({
             phase={slot * 1.7 + mi * 2.3}
             delay={instant ? 0 : 700 + mi * 350 + slot * 180}
             duration={instant ? 90 : 3600}
-            opacity={h.isPaused ? 0.72 : 1}
+            opacity={h.isPaused ? 0.68 : 0.91}
           />
         )
       });
@@ -479,10 +479,10 @@ export function GardenScene({
         <Firefly key={`ff${i}`} left={px(x)} top={py(y)} duration={FIREFLY_MS[i]} faint={isDay} />
       ))}
       {butterflyCount >= 1 && (
-        <Butterfly left={px(330)} top={py(760)} color="#E8B868" duration={4200} />
+        <Butterfly left={px(330)} top={py(760)} color="#D4B57D" duration={4200} />
       )}
       {butterflyCount >= 2 && (
-        <Butterfly left={px(640)} top={py(720)} color="#FFE294" duration={5200} />
+        <Butterfly left={px(640)} top={py(720)} color="#E3CFA2" duration={5200} />
       )}
 
       <Pressable

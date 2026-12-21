@@ -106,7 +106,8 @@ const SpriteLayer = React.memo(function SpriteLayer({ f, i, n, k, progress }: Sp
     const enter = i === 0 ? clamp01(p + 1) : clamp01((p - (i - 1) - 0.45) / 0.55);
 
     const next = last ? 0 : clamp01((p - i - 0.45) / 0.55);
-    const opacity = smooth(enter) * (1 - clamp01(next * 1.5));
+    const fadeOut = clamp01((next - 0.75) / 0.25);
+    const opacity = smooth(enter) * (1 - smooth(fadeOut));
     const eased = 1 - (1 - enter) * (1 - enter);
     const scale = (start + (1 - start) * eased) * (1 + 0.03 * clamp01(p - i));
     return { opacity, transform: [{ scale }] };
@@ -298,6 +299,7 @@ export function Tuft({
           top: cam.oy + y * cam.s - dhPx,
           width: dwPx,
           height: dhPx,
+          opacity: 0.88,
           transformOrigin: '50% 100%'
         },
         style
@@ -338,10 +340,10 @@ export function SoilBed({
       easing: duration < 500 ? Easing.out(Easing.quad) : Easing.inOut(Easing.cubic)
     });
   }, [to, duration, p]);
-  const dw = 190 * cam.s * scale;
+  const dw = 162 * cam.s * scale;
   const dh = (dw * h) / w;
   const style = useAnimatedStyle(() => ({
-    opacity: 0.95 * (1 - clamp01((p.value - 1) / 2)) * clamp01(p.value + 1)
+    opacity: 0.78 * (1 - clamp01((p.value - 1) / 2)) * clamp01(p.value + 1)
   }));
   return (
     <Animated.Image
@@ -836,10 +838,13 @@ export function Butterfly({ left, top, color, duration }: { left: number; top: n
   return (
     <Animated.View pointerEvents="none" style={[styles.butterfly, { left, top }, drift]}>
       <Animated.View style={wings}>
-        <Svg width={24} height={16} viewBox="-20 -14 40 28">
-          <Path d="M0 0 C-6 -8, -14 -12, -18 -4 C-20 4, -8 8, 0 1" fill={color} />
-          <Path d="M0 0 C6 -8, 14 -12, 18 -4 C20 4, 8 8, 0 1" fill={color} />
-          <Path d="M0 -3 L0 4" stroke="#2B1D14" strokeWidth={1.4} />
+        <Svg width={18} height={15} viewBox="-18 -14 36 30">
+          <Path d="M0 -1 C-5 -9, -14 -11, -15 -3 C-16 2, -8 4, 0 0" fill={color} fillOpacity={0.78} />
+          <Path d="M0 -1 C5 -9, 14 -11, 15 -3 C16 2, 8 4, 0 0" fill={color} fillOpacity={0.78} />
+          <Path d="M0 1 C-4 1, -10 4, -8 9 C-6 12, -2 9, 0 3" fill={color} fillOpacity={0.62} />
+          <Path d="M0 1 C4 1, 10 4, 8 9 C6 12, 2 9, 0 3" fill={color} fillOpacity={0.62} />
+          <Path d="M0 -3 L0 5" stroke="#3B2B1F" strokeWidth={1.1} strokeLinecap="round" strokeOpacity={0.75} />
+          <Path d="M0 -3 C-1.5 -5, -2.5 -6.5, -3.2 -7.2 M0 -3 C1.5 -5, 2.5 -6.5, 3.2 -7.2" stroke="#3B2B1F" strokeWidth={0.7} strokeLinecap="round" strokeOpacity={0.55} />
         </Svg>
       </Animated.View>
     </Animated.View>
@@ -850,5 +855,5 @@ const styles = StyleSheet.create({
   firefly: { position: 'absolute', width: 12, height: 12, alignItems: 'center', justifyContent: 'center' },
   fireflyGlow: { position: 'absolute', width: 10, height: 10, borderRadius: 5, backgroundColor: 'rgba(255, 230, 130, 0.28)' },
   fireflyDot: { width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: '#FFFBE2' },
-  butterfly: { position: 'absolute', width: 24, height: 16 }
+  butterfly: { position: 'absolute', width: 18, height: 15 }
 });

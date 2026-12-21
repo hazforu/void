@@ -14,6 +14,7 @@ import { Eye, EyeOff, Lock, X } from 'lucide-react-native';
 
 import { Palette } from '@/constants/Colors';
 import { Radius, Spacing, Typography } from '@/constants/Theme';
+import { useKeyboardOffset } from '@/utils/useKeyboardOffset';
 
 interface BackupPassphraseModalProps {
   visible: boolean;
@@ -42,6 +43,7 @@ export function BackupPassphraseModal({
   const [confirm, setConfirm] = useState('');
   const [reveal, setReveal] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const { keyboardOffset, onContainerLayout } = useKeyboardOffset(visible);
 
   useEffect(() => {
     if (visible) {
@@ -74,9 +76,20 @@ export function BackupPassphraseModal({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
       <KeyboardAvoidingView
-        style={styles.backdrop}
+        onLayout={onContainerLayout}
+        style={[
+          styles.backdrop,
+          keyboardOffset > 0 ? { paddingBottom: keyboardOffset + Spacing.lg } : null
+        ]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.card}>

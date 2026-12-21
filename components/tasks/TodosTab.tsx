@@ -424,6 +424,7 @@ export function TodosTab({
       <PullableBottomSheet
         visible={!!activeSelectedTask}
         onClose={() => setSelectedTask(null)}
+        avoidKeyboard
       >
         {activeSelectedTask && (
           <>

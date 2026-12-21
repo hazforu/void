@@ -7,11 +7,13 @@ import { Palette } from '@/constants/Colors';
 import { font, Radius } from '@/constants/Theme';
 import { MAX_APP_WIDTH } from '@/constants/Responsive';
 import { sendFeedback } from '@/services/analytics/analytics';
+import { useKeyboardOffset } from '@/utils/useKeyboardOffset';
 
 const CATEGORIES = ['Idea', 'Bug', 'Something I love', 'Other'];
 
 export function FeedbackModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const insets = useSafeAreaInsets();
+  const { keyboardOffset, onContainerLayout } = useKeyboardOffset(visible);
   const [category, setCategory] = useState(CATEGORIES[0]);
   const [message, setMessage] = useState('');
   const [sent, setSent] = useState(false);
@@ -40,9 +42,16 @@ export function FeedbackModal({ visible, onClose }: { visible: boolean; onClose:
       animationType="fade"
       onRequestClose={close}
     >
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.backdrop}>
+      <KeyboardAvoidingView
+        onLayout={onContainerLayout}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={[
+          styles.backdrop,
+          keyboardOffset > 0 ? { paddingBottom: keyboardOffset } : null
+        ]}
+      >
         <Pressable style={StyleSheet.absoluteFill} onPress={close} />
-        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
+        <View style={[styles.sheet, { paddingBottom: keyboardOffset > 0 ? 14 : Math.max(insets.bottom, 16) + 8 }]}>
           <View style={styles.handle} />
           <View style={styles.headRow}>
             {sent ? <View /> : <Text style={styles.title}>Send feedback</Text>}
