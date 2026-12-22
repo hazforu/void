@@ -199,8 +199,17 @@
       color: var(--dim);
     }
 
+    .notes-label {
+      margin: 12px 0 3px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--dim);
+    }
+
     .notes {
-      margin: 10px 0 0;
+      margin: 0;
       white-space: pre-line;
       font-size: 13.5px;
       line-height: 1.55;
@@ -511,6 +520,7 @@
         body.append(titleRow, meta);
 
         if (parsed.text) {
+          body.appendChild(el('div', 'notes-label', "What's new"));
           body.appendChild(el('p', 'notes', parsed.text));
         }
 

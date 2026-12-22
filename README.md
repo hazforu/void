@@ -47,6 +47,25 @@
 
 <br />
 
+## Quick Save (Android) · `v1.1.0`
+
+Save a thought from **any app** — WhatsApp, Instagram, browsers, or PDFs — without opening VOID or unlocking your vault.
+
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/quick-save-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/brand/quick-save-light.svg" />
+    <img src="docs/brand/quick-save-dark.svg" alt="Quick Save flow" width="100%" />
+  </picture>
+</div>
+
+- **Text selection** — Highlight text → **Save to Void** *(or inside `⋮`)*
+- **Share sheet** — Tap **Share → Save to Void** for unselectable messages & links
+- **Quick Settings tile** — Swipe down, edit tiles, and drag **Save to Void** into your panel to save copied clipboard text from anywhere
+- **Move later inside VOID** — Open any note's menu inside **Quick Notes** to move it to **To-do**, **Journal**, or **Dream**
+
+<br />
+
 ## Features
 
 <table>
@@ -57,7 +76,7 @@
     </td>
     <td width="50%">
       <strong>Journal, Dreams & Notes</strong><br />
-      <sub>Rich-text writing with formatting, photos, folders, and Thought Dump for clearing your head quickly.</sub>
+      <sub>Rich-text writing with formatting, photos, folders, Quick Notes inbox, and Thought Dump for clearing your head quickly.</sub>
     </td>
   </tr>
   <tr>
@@ -134,6 +153,13 @@
 - **Additional Assets:** Canva, OpenAI
 
 **Artwork:** VOID's visual style is built on the creator's own hand-drawn work. Many Discover illustrations were generated with AI from that style, and key pieces are being redrawn by hand over time.
+
+<br />
+
+## Changelog
+
+- **v1.1.0** — Quick Save via text selection, Share sheet, and Quick Settings tile; minimal popup bar; in-app Move menu (`Quick Notes` → `To-do` / `Journal` / `Dream`); and mobile web APK download banner.
+- **v1.0.0** — Initial public release: Home & Mood Calendar, Journal/Dreams/Notes, Tasks/Habits/Let Go, Grow living garden, Discover, device lock, and passphrase-encrypted local backups.
 
 <br />
 

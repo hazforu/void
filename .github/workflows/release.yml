@@ -50,6 +50,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           SHA256=$(sha256sum "void-${TAG}.apk" | awk '{print $1}')
+          git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}" || true
           TAG_MSG=""
           if [ "$(git cat-file -t "refs/tags/${TAG}" 2>/dev/null)" = "tag" ]; then
             TAG_MSG=$(git for-each-ref --format='%(contents)' "refs/tags/${TAG}" | sed '/^[[:space:]]*$/d')

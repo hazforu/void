@@ -52,6 +52,7 @@ import {
   pickEditorFields
 } from '@/constants/JournalStore';
 import { useFolders } from '@/constants/FoldersStore';
+import { addNewTask } from '@/constants/TasksStore';
 import {
   FolderCard,
   FolderIconBadge,
@@ -64,7 +65,7 @@ import { ThoughtDumpModal } from '@/components/journal/ThoughtDumpModal';
 import { AnimatedPagerView, PagerTabBar, usePagerNav } from '@/components/navigation/PagerTabs';
 import { EditorBlock } from '@/components/richText';
 import { SearchMatch } from '@/components/SearchMatch';
-import { formatRelativeDayTag } from '@/utils/date';
+import { formatLocalDate, formatRelativeDayTag } from '@/utils/date';
 import { resolveJournalPhotoUri } from '@/utils/media';
 
 type JournalSegment = 'daily' | 'dream' | 'notes';
@@ -351,6 +352,55 @@ export default function JournalScreen() {
       )
     );
     showToast(`Moved to ${matched?.name || folderName}`);
+  };
+
+  const convertQuickNote = (note: NoteItem, target: 'todo' | 'entry' | 'dream') => {
+    const createdAt = note.createdAt || new Date().toISOString();
+    const createdDate = new Date(createdAt);
+    const richFields = {
+      pinned: note.pinned,
+      photos: note.photos,
+      fontFamily: note.fontFamily,
+      fontSize: note.fontSize,
+      dumpSnippets: note.dumpSnippets,
+      formats: note.formats,
+      blocks: note.blocks
+    };
+    const base = {
+      id: note.id,
+      title: note.title,
+      preview: note.preview,
+      createdAt,
+      dateTag: note.dateTag || formatRelativeDayTag(createdAt),
+      ...richFields
+    };
+    if (target === 'todo') {
+      addNewTask({
+        title: note.title,
+        description: note.preview === note.title ? undefined : note.preview,
+        dueDate: formatLocalDate(createdDate),
+        reminder: 'None',
+        priority: 'Medium',
+        list: 'Personal',
+        completed: false,
+        subtasks: []
+      });
+    } else if (target === 'entry') {
+      setJournalEntries((prev) => [base, ...prev.filter((e) => e.id !== note.id)]);
+    } else {
+      setDreamEntries((prev) => [
+        { ...base, theme: 'memories' as const },
+        ...prev.filter((d) => d.id !== note.id)
+      ]);
+    }
+    setNotes((prev) => prev.filter((n) => n.id !== note.id));
+    showToast(
+      target === 'todo'
+        ? 'Moved to To-do'
+        : target === 'entry'
+          ? 'Moved to Journal'
+          : 'Moved to Dream'
+    );
   };
 
   const openActionsFor = (type: 'entry' | 'dream' | 'note', item: any) => {
@@ -955,6 +1005,29 @@ export default function JournalScreen() {
               </>
             )}
 
+            {actionTarget?.type === 'note' &&
+              (actionTarget.item.folder || '').trim().toLowerCase() === 'quick notes' && (
+                <View style={styles.quickConvertWrap}>
+                  <Text style={styles.quickConvertLabel}>MOVE TO</Text>
+                  <View style={styles.moveFoldersWrap}>
+                    {([['todo', 'To-do'], ['entry', 'Journal'], ['dream', 'Dream']] as const).map(
+                      ([key, name]) => (
+                        <Pressable
+                          key={key}
+                          style={styles.moveFolderChip}
+                          onPress={() => {
+                            convertQuickNote(actionTarget.item, key);
+                            setActionTarget(null);
+                          }}
+                        >
+                          <Text style={styles.moveFolderText}>{name}</Text>
+                        </Pressable>
+                      )
+                    )}
+                  </View>
+                </View>
+              )}
+
             <Pressable
               style={styles.actionRow}
               onPress={() => setShowInfoDetails((prev) => !prev)}
@@ -1388,6 +1461,15 @@ const styles = StyleSheet.create({
   actionRowText: { ...font('sans', '500'), fontSize: 14.5, color: '#EAE2D7' },
   actionDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.07)', marginVertical: 4 },
   moveFoldersWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 6, paddingBottom: 10 },
+  quickConvertWrap: { paddingTop: 2 },
+  quickConvertLabel: {
+    ...font('sans', '600'),
+    fontSize: 10.5,
+    letterSpacing: 0.9,
+    color: '#8F857C',
+    paddingHorizontal: 6,
+    marginBottom: 8
+  },
   moveFolderChip: {
     flexDirection: 'row',
     alignItems: 'center',
